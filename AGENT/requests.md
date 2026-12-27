@@ -25,15 +25,19 @@ pushed nor released. For houston see [content.md](content.md). For the other pro
 |---|---------|-----|-----------|
 | N2 | Accept the WebSocket of a browser, for example with a one-time ticket from an authenticated call | A browser cannot send `Authorization` there | Phase 5, polling possible before |
 | N3 | Serve the client at `/play/` from a `go:embed` directory. **Done** on the branch `turn-state` of neper, with a copy of `build/neper`. To do when the client has releases: fetch it with vendir | Embedding | Phase 2 |
-| N6 | Generate turns with `stars-host`, natively, instead of `stars.exe` in Wine | Decision 14: faster, no Wine, no registration | With N5 |
+| N6 | Generate turns with `stars-host`, natively, instead of `stars.exe` in Wine. **Done** on the branch `turn-state` of neper, with the option `--stars-host` (`STARS_HOST`). `stars.exe` stays the default | Decision 14: faster, no Wine, no registration | With N5 |
 | N4 | Optional: replace orders until the turn is generated | A mistake cannot be corrected today | Optional |
-| **N5** | **Give turns and accept orders as JSON** (`engine/game`). Until tycho, neper converts them itself with `engine/legacy` | No file nor registration outside neper. MCP can start | **Phase 2 (turns): done** on the branch `turn-state` of neper, `GET /v1/sessions/{id}/turn/{year}/state` and `/turn/latest/state`. Phase 3 (orders) |
+| **N5** | **Give turns and accept orders as JSON** (`engine/game`). Until tycho, neper converts them itself with `engine/legacy` | No file nor registration outside neper. MCP can start | **Done** on the branch `turn-state` of neper: `GET /v1/sessions/{id}/turn/{year}/state` and `/turn/latest/state`, `PUT /v1/sessions/{id}/turn/{year}/orders` (only with `stars-host`) |
 
 N5 goes with **replacing `stars.exe` and Wine by `stars-host`** (decision 14): it accepts orders without
 registration, so neper no longer has to keep serials. `stars.exe` marks such players as cheaters.
 **The status of `stars-host` is 1 when a turn is generated, and 0 for a missing file** (see `docs/TOTALHOST.md` in
 `stars`): the usual test would take a failure for a success. Also check that the year advanced.
-To check in neper: starting a game (`stars-host -a game.def`) and its bots, that are changed in the host file.
+After starting a game (`-a game.def`) the status is always 0: look for the files.
+
+All the tests of neper pass with `stars-host`, also those that change the bots and that look for the orders blocking a
+turn. Missing: `stars-host` in the image of neper. It is a C program that also reads the order files uploaded by
+players, now without Wine around it, so neper must run with few rights.
 
 N1 (registration added to a submitted `.x`) and H2 (read an `.x` back) are dropped: players no longer send files.
 

@@ -94,10 +94,16 @@ Exit: a player can follow a complete game without opening the original, except t
 
 ## Phase 3: play a turn (XL)
 
-- [ ] List of orders, undo, drafts, `preview`, `compile`.
+- [x] Orders in the engine (`engine/game/orders.go`) and `compile`: research, settings and queues of planets, routes and
+      tasks, cargo, ships, merges, names. All are executed by `stars-host` in `tests/host`.
+- [x] neper takes them as JSON (request N5).
+- [ ] List of orders, undo, drafts, `preview`.
 - [ ] `forecast` in the engine: population (production and fuel are done), and for the queues that the player changes.
 - [ ] Waypoints and tasks, cargo, merge/split/rename, production, research, planet settings.
-- [ ] Submission, with the summary and the warnings. Needs neper to accept orders as JSON (request N5).
+- [ ] Submission, with the summary and the warnings.
+
+Not in the orders yet: cargo thrown away in space or taken from packets and salvage, battle plans of fleets (the turn
+only has their names), and transfers of more than 32 767 kT at once.
 
 Exit: a complete game of 50 years against computer players, played only with this client. After each
 turn, a tool compares the orders with their effect.

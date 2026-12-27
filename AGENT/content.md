@@ -34,6 +34,8 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
 - 2026-12-27: phase 1 done, except the try on a real phone. Phase 2 started: reports of planets, fleets and
   battles, messages, forecast of the production, command pane (read-only),
   scores, research, technologies, race.
+- 2026-12-27: phase 2 done, except the notifications of new turns and the tries in requests.md. Phase 3 started: the
+  engine has the orders and neper takes them as JSON. Next: the list of orders in the interface.
 
 ## Decisions
 
