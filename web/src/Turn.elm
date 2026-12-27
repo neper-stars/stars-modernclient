@@ -1,5 +1,7 @@
 module Turn exposing
-    ( Battle
+    ( Area
+    , Battle
+    , Blueprint
     , Buildable
     , Cargo
     , CargoKind(..)
@@ -11,12 +13,16 @@ module Turn exposing
     , Course
     , Coverage
     , Design
+    , DesignRules
+    , DesignScanner
     , Economy
     , Environment
+    , Fitting
     , Fleet
     , Forces
     , GateTrouble(..)
     , Goto(..)
+    , Hull
     , Installations
     , Message
     , Minefield
@@ -43,6 +49,7 @@ module Turn exposing
     , Score
     , SeenFleet
     , ShipClass(..)
+    , Slot
     , Squadron
     , Starbase
     , Target
@@ -59,12 +66,15 @@ module Turn exposing
     , Waypoint
     , Wormhole
     , apply
+    , blueprint
     , capacity
     , cargo
     , changes
     , courseTo
     , decoder
+    , design
     , designName
+    , encodeBlueprint
     , encodeCargo
     , encodeMinerals
     , encodeQueueItem
@@ -102,6 +112,9 @@ type alias Turn =
     , race : Race
     , players : List Player
     , designs : List Design
+    , starbaseDesigns : List Design
+    , otherDesigns : List Design
+    , designRules : DesignRules
     , planets : List Planet
     , fleets : List Fleet
     , minefields : List Minefield
@@ -148,7 +161,8 @@ type alias ResearchField =
 
 {-| A part, a hull, or something for planets, with the levels that it needs in some fields. `useful` is for this race.
 `research` is what the missing levels will cost: 0 when the player can use it now, and Nothing when the race never will.
-`fuel` is what an engine uses at each warp, from 0, in percents.
+`fuel` is what an engine uses at each warp, from 0, in percents. `hull` and `part`, the name of its kind, are for what
+makes a design.
 -}
 type alias Technology =
     { name : String
@@ -166,6 +180,39 @@ type alias Technology =
     , fuel : List Int
     , safeWarp : Int
     , coverage : List Coverage
+    , hull : Maybe Hull
+    , part : Maybe String
+    }
+
+
+{-| `dock` is the mass of the ships that a starbase builds: 0 for none, and Nothing without limit. `refuses` are the names
+of parts, with what the game says about them. It is empty when the game does not propose them.
+-}
+type alias Hull =
+    { starbase : Bool
+    , slots : List Slot
+    , hold : Maybe Area
+    , dock : Maybe Int
+    , refuses : Dict String String
+    }
+
+
+{-| `x` and `y` are on the schematic, in halves of the side of a slot. A `required` one must be full.
+-}
+type alias Slot =
+    { x : Int
+    , y : Int
+    , kinds : List String
+    , count : Int
+    , required : Bool
+    }
+
+
+type alias Area =
+    { x : Int
+    , y : Int
+    , width : Int
+    , height : Int
     }
 
 
@@ -241,13 +288,72 @@ type Relation
     | Enemy
 
 
-{-| A model of ship of the player.
+{-| A model of ship or starbase. `slots` is Nothing when the player only knows the hull of somebody's. `moves` is in quarters
+of a square. `received` is for the ships that somebody gave, and the player can neither change nor delete a `permanent` one.
 -}
 type alias Design =
     { id : Int
+    , owner : Int
     , name : String
+    , hull : String
+    , picture : Int
+    , slots : Maybe (List Fitting)
+    , cost : Cost
+    , mass : Int
+    , fuelCapacity : Int
+    , cargoCapacity : Int
+    , armor : Int
+    , shields : Int
+    , rating : Int
+    , cloak : Int
+    , jamming : Int
+    , initiative : Int
+    , moves : Int
+    , scanner : Maybe DesignScanner
     , robots : Int
     , colonizes : Bool
+    , maxPopulation : Int
+    , existing : Int
+    , built : Int
+    , received : Bool
+    , permanent : Bool
+    }
+
+
+{-| `cloaks` is how much of the cloak of the others still works against it, in percent.
+-}
+type alias DesignScanner =
+    { normal : Int
+    , penetrating : Int
+    , cloaks : Int
+    }
+
+
+{-| What the player chooses in the designer. The slots are those of the hull.
+-}
+type alias Blueprint =
+    { name : String
+    , hull : String
+    , picture : Int
+    , slots : List Fitting
+    }
+
+
+{-| The `count` of an empty slot is 0.
+-}
+type alias Fitting =
+    { part : String
+    , count : Int
+    }
+
+
+{-| How many designs the player can have. Their numbers are below that.
+-}
+type alias DesignRules =
+    { ships : Int
+    , starbases : Int
+    , nameLength : Int
+    , pictures : Int
     }
 
 
@@ -553,6 +659,8 @@ type alias Changes =
     { planets : List Planet
     , fleets : List Fleet
     , gone : List Int
+    , designs : List Design
+    , starbaseDesigns : List Design
     , research : ResearchStatus
     , colonies : Colonies
     }
@@ -785,6 +893,8 @@ apply new turn =
     { turn
         | research = new.research
         , colonies = new.colonies
+        , designs = new.designs
+        , starbaseDesigns = new.starbaseDesigns
         , planets = List.map (\one -> Dict.get (idOf one) planets |> Maybe.withDefault one) turn.planets
         , fleets = Dict.union fleets present |> Dict.values
     }
@@ -891,7 +1001,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    23
+    24
 
 
 decoder : Decoder Turn
@@ -922,6 +1032,9 @@ turnDecoder =
         |> field "race" race
         |> field "players" (Decode.list player)
         |> field "designs" (Decode.list design)
+        |> field "starbaseDesigns" (Decode.list design)
+        |> field "otherDesigns" (Decode.list design)
+        |> field "designRules" designRules
         |> field "planets" (Decode.list planet)
         |> field "fleets" (Decode.list fleet)
         |> field "minefields" (Decode.list minefield)
@@ -941,12 +1054,14 @@ turnDecoder =
 
 changes : Decoder Changes
 changes =
-    Decode.map5 Changes
-        (Decode.field "planets" (Decode.list planet))
-        (Decode.field "fleets" (Decode.list fleet))
-        (Decode.field "gone" (Decode.list Decode.int))
-        (Decode.field "research" research)
-        (Decode.field "colonies" colonies)
+    Decode.succeed Changes
+        |> field "planets" (Decode.list planet)
+        |> field "fleets" (Decode.list fleet)
+        |> field "gone" (Decode.list Decode.int)
+        |> field "designs" (Decode.list design)
+        |> field "starbaseDesigns" (Decode.list design)
+        |> field "research" research
+        |> field "colonies" colonies
 
 
 colonies : Decoder Colonies
@@ -1002,6 +1117,34 @@ technology =
         |> field "fuel" (list Decode.int)
         |> field "safeWarp" Decode.int
         |> field "coverage" (list (Decode.map3 Coverage (Decode.field "defenses" Decode.int) (Decode.field "standard" Decode.float) (Decode.field "smart" Decode.float)))
+        |> field "hull" (Decode.nullable hull)
+        |> field "part" (Decode.nullable (Decode.field "kind" Decode.string))
+
+
+hull : Decoder Hull
+hull =
+    let
+        slot =
+            Decode.map5 Slot
+                (Decode.field "x" Decode.int)
+                (Decode.field "y" Decode.int)
+                (Decode.field "kinds" (Decode.list Decode.string))
+                (Decode.field "count" Decode.int)
+                (Decode.field "required" Decode.bool)
+
+        area =
+            Decode.map4 Area
+                (Decode.field "x" Decode.int)
+                (Decode.field "y" Decode.int)
+                (Decode.field "width" Decode.int)
+                (Decode.field "height" Decode.int)
+    in
+    Decode.map5 Hull
+        (Decode.field "starbase" Decode.bool)
+        (Decode.field "slots" (Decode.list slot))
+        (Decode.field "hold" (Decode.nullable area))
+        (Decode.field "dock" (Decode.nullable Decode.int))
+        (Decode.field "refuses" (Decode.dict Decode.string))
 
 
 cost : Decoder Cost
@@ -1356,11 +1499,69 @@ fleet =
 
 design : Decoder Design
 design =
-    Decode.map4 Design
-        (Decode.field "id" Decode.int)
+    Decode.succeed Design
+        |> field "id" Decode.int
+        |> field "owner" Decode.int
+        |> field "name" Decode.string
+        |> field "hull" Decode.string
+        |> field "picture" Decode.int
+        |> field "slots" (Decode.nullable (Decode.list fitting))
+        |> field "cost" cost
+        |> field "mass" Decode.int
+        |> field "fuelCapacity" Decode.int
+        |> field "cargoCapacity" Decode.int
+        |> field "armor" Decode.int
+        |> field "shields" Decode.int
+        |> field "rating" Decode.int
+        |> field "cloakPercent" Decode.int
+        |> field "jamming" Decode.int
+        |> field "initiative" Decode.int
+        |> field "moves" Decode.int
+        |> field "scanner"
+            (Decode.nullable
+                (Decode.map3 DesignScanner (Decode.field "normal" Decode.int) (Decode.field "penetrating" Decode.int) (Decode.field "cloaks" Decode.int))
+            )
+        |> field "robots" Decode.int
+        |> field "colonizes" Decode.bool
+        |> field "maxPopulation" Decode.int
+        |> field "existing" Decode.int
+        |> field "built" Decode.int
+        |> field "received" Decode.bool
+        |> field "permanent" Decode.bool
+
+
+designRules : Decoder DesignRules
+designRules =
+    Decode.map4 DesignRules
+        (Decode.field "ships" Decode.int)
+        (Decode.field "starbases" Decode.int)
+        (Decode.field "nameLength" Decode.int)
+        (Decode.field "pictures" Decode.int)
+
+
+fitting : Decoder Fitting
+fitting =
+    Decode.map2 Fitting (Decode.field "part" Decode.string) (Decode.field "count" Decode.int)
+
+
+blueprint : Decoder Blueprint
+blueprint =
+    Decode.map4 Blueprint
         (Decode.field "name" Decode.string)
-        (Decode.field "robots" Decode.int)
-        (Decode.field "colonizes" Decode.bool)
+        (Decode.field "hull" Decode.string)
+        (Decode.field "picture" Decode.int)
+        (Decode.field "slots" (Decode.list fitting))
+
+
+{-| The fields, for the orders that have others.
+-}
+encodeBlueprint : Blueprint -> List ( String, Encode.Value )
+encodeBlueprint plan =
+    [ ( "name", Encode.string plan.name )
+    , ( "hull", Encode.string plan.hull )
+    , ( "picture", Encode.int plan.picture )
+    , ( "slots", Encode.list (\one -> Encode.object [ ( "part", Encode.string one.part ), ( "count", Encode.int one.count ) ]) plan.slots )
+    ]
 
 
 squadron : Decoder Squadron

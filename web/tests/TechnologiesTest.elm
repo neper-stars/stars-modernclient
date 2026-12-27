@@ -24,6 +24,8 @@ technology category name research =
     , fuel = []
     , safeWarp = 0
     , coverage = []
+    , hull = Nothing
+    , part = Nothing
     }
 
 

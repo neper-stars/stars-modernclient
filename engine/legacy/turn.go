@@ -106,25 +106,29 @@ func load(universe, turn []byte, past func(*blocks.FileHeader) (history, error))
 	if r.history, err = past(turnHeader); err != nil {
 		return nil, err
 	}
+	r.drawn = r.drawings()
 	result = &game.Turn{
-		Schema:     game.Schema,
-		Game:       strings.TrimRight(gs.GameName, "\x00"), // the file has a field of fixed size
-		Year:       firstYear + int(gs.Turn),
-		Player:     player,
-		Race:       r.race(),
-		Players:    r.players(),
-		Designs:    r.designs(),
-		Planets:    r.planets(),
-		Fleets:     r.fleets(),
-		Minefields: []game.Minefield{},
-		Packets:    []game.Packet{},
-		Salvages:   []game.Salvage{},
-		Wormholes:  []game.Wormhole{},
-		Traders:    []game.Trader{},
-		Scanners:   r.scanners(),
-		Battles:    r.battlesReport(),
-		Scores:     r.scoresReport(),
-		Victory:    victory(places),
+		Schema:          game.Schema,
+		Game:            strings.TrimRight(gs.GameName, "\x00"), // the file has a field of fixed size
+		Year:            firstYear + int(gs.Turn),
+		Player:          player,
+		Race:            r.race(),
+		Players:         r.players(),
+		Designs:         r.drawn.ships,
+		StarbaseDesigns: r.drawn.starbases,
+		OtherDesigns:    r.drawn.others,
+		DesignRules:     r.designRules(),
+		Planets:         r.planets(),
+		Fleets:          r.fleets(),
+		Minefields:      []game.Minefield{},
+		Packets:         []game.Packet{},
+		Salvages:        []game.Salvage{},
+		Wormholes:       []game.Wormhole{},
+		Traders:         []game.Trader{},
+		Scanners:        r.scanners(),
+		Battles:         r.battlesReport(),
+		Scores:          r.scoresReport(),
+		Victory:         victory(places),
 
 		Research:     r.research(),
 		Colonies:     r.colonies(),

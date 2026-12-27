@@ -52,18 +52,24 @@ func Compile(universe, turn []byte, list []game.Order) (file []byte, err error) 
 	return file, nil
 }
 
-// compiler writes orders one by one. The fleets change with them.
+// compiler writes orders one by one. The fleets, the queues and the designs change with them.
 type compiler struct {
 	reader
 	file   *orders.File
 	fleets map[int]*squad
 	// places are the targets of the present routes. The player may not see them any more.
-	places map[game.Target]orders.Target
-	given  map[gift]int
+	places  map[game.Target]orders.Target
+	given   map[gift]int
+	queues  map[int]*lines // by planet
+	designs map[game.DesignID]game.Design
 }
 
 func newCompiler(r reader, f *orders.File) *compiler {
-	c := &compiler{reader: r, file: f, fleets: map[int]*squad{}, places: map[game.Target]orders.Target{}, given: map[gift]int{}}
+	c := &compiler{
+		reader: r, file: f, fleets: map[int]*squad{}, places: map[game.Target]orders.Target{}, given: map[gift]int{},
+		queues: map[int]*lines{}, designs: map[game.DesignID]game.Design{},
+	}
+	c.addDesigns()
 	c.addFleets()
 	return c
 }
@@ -72,7 +78,7 @@ func (c *compiler) add(o game.Order) error {
 	set := 0
 	for _, field := range []bool{
 		o.Research != nil, o.Colonies != nil, o.Settings != nil, o.Production != nil, o.Route != nil,
-		o.Rename != nil, o.Transfer != nil, o.Gift != nil, o.Ships != nil, o.Merge != nil,
+		o.Rename != nil, o.Transfer != nil, o.Gift != nil, o.Ships != nil, o.Merge != nil, o.Design != nil, o.DeleteDesign != nil,
 	} {
 		if field {
 			set++
@@ -103,6 +109,10 @@ func (c *compiler) add(o game.Order) error {
 		return c.gift(o.Gift)
 	case o.Ships != nil:
 		return c.moveShips(o.Ships)
+	case o.Design != nil:
+		return c.design(o.Design)
+	case o.DeleteDesign != nil:
+		return c.deleteDesign(*o.DeleteDesign)
 	default:
 		return c.merge(o.Merge)
 	}
@@ -180,19 +190,17 @@ func (c *compiler) production(q *game.Queue) error {
 	if len(q.Items) > maxQueue {
 		return fmt.Errorf("%d lines in a queue, more than %d", len(q.Items), maxQueue)
 	}
-	var started []blocks.QueueItem
-	if present, ok := c.store.ProductionQueue(q.Planet); ok {
-		for _, item := range present.Items {
-			if item.CompletePercent > 0 {
-				started = append(started, blocks.QueueItem(item))
-			}
-		}
-	}
+	queue := c.queues[q.Planet]
+	started := slices.Clone(queue.started)
 	list := make([]blocks.QueueItem, 0, len(q.Items))
 	for _, wanted := range q.Items {
 		item, err := c.queueItem(wanted)
 		if err != nil {
 			return err
+		}
+		if id := (game.DesignID{Starbase: wanted.Kind == game.ProductStarbase, Number: wanted.Design}); item.IsShipDesign() &&
+			!c.builds(queue, id) && !slices.ContainsFunc(queue.present, itemOf(id)) {
+			return fmt.Errorf("planet %d cannot build the %s %d", q.Planet, wanted.Kind, wanted.Design)
 		}
 		same := slices.IndexFunc(started, func(s blocks.QueueItem) bool {
 			product, auto := productOf(s.ItemId, s.IsShipDesign())
@@ -204,6 +212,7 @@ func (c *compiler) production(q *game.Queue) error {
 		}
 		list = append(list, item)
 	}
+	queue.present = list
 	return c.file.Production(q.Planet, list)
 }
 
@@ -211,10 +220,9 @@ func (c *compiler) queueItem(wanted game.QueueItem) (blocks.QueueItem, error) {
 	item := blocks.QueueItem{Count: wanted.Count, ItemType: blocks.ProductionItemTypeStandard}
 	switch wanted.Kind {
 	case game.ProductShip, game.ProductStarbase:
-		_, exists := c.store.Design(c.player.PlayerNumber, wanted.Design)
+		_, exists := c.designs[game.DesignID{Starbase: wanted.Kind == game.ProductStarbase, Number: wanted.Design}]
 		item.ItemId, item.ItemType = wanted.Design, blocks.ProductionItemTypeCustom
 		if wanted.Kind == game.ProductStarbase {
-			_, exists = c.store.StarbaseDesign(c.player.PlayerNumber, wanted.Design)
 			item.ItemId += firstStarbase
 		}
 		if !exists || wanted.Auto {

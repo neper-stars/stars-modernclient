@@ -107,6 +107,9 @@ func TestCompileRefuses(t *testing.T) {
 	product := func(p game.Product, auto bool, count int) game.Order {
 		return game.Order{Production: &game.Queue{Planet: home, Items: []game.QueueItem{{Product: p, Auto: auto, Count: count}}}}
 	}
+	design := func(number int, hull string, slots ...game.Fitting) game.Order {
+		return game.Order{Design: &game.DesignChange{DesignID: game.DesignID{Number: number}, Blueprint: game.Blueprint{Name: "New", Hull: hull, Slots: slots}}}
+	}
 	doing := func(task game.Task) game.Order { return game.Order{Route: &game.Route{Here: &task}} }
 	number := func(n int) *int { return &n }
 	atHome := game.Target{Kind: game.TargetPlanet, Number: home}
@@ -156,6 +159,14 @@ func TestCompileRefuses(t *testing.T) {
 		"merged with itself":   {Merge: &game.Merge{Fleets: []int{0}}},
 		"merged twice":         {Merge: &game.Merge{Fleets: []int{1, 1}}},
 		"merged with nobody":   {Merge: &game.Merge{}},
+		"design in use":        design(0, "Scout", game.Fitting{Part: "Quick Jump 5", Count: 1}, game.Fitting{}, game.Fitting{}),
+		"design number 16":     design(16, "Scout", game.Fitting{Part: "Quick Jump 5", Count: 1}, game.Fitting{}, game.Fitting{}),
+		"no engine":            design(7, "Scout", game.Fitting{}, game.Fitting{}, game.Fitting{}),
+		"no such part":         design(7, "Scout", game.Fitting{Part: "Oar", Count: 1}, game.Fitting{}, game.Fitting{}),
+		"future part":          design(7, "Scout", game.Fitting{Part: "Trans-Star 10", Count: 1}, game.Fitting{}, game.Fitting{}),
+		"starbase as a ship":   design(7, "Orbital Fort", game.Fitting{}, game.Fitting{}, game.Fitting{}, game.Fitting{}, game.Fitting{}),
+		"no such hull":         design(7, "Raft"),
+		"deletes nothing":      {DeleteDesign: &game.DesignID{Number: 7}},
 	}
 	for name, order := range tests {
 		t.Run(name, func(t *testing.T) {

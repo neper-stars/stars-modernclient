@@ -285,10 +285,11 @@ func TestTechnologies(t *testing.T) {
 	assert.Len(t, technologies, len(turn.Technologies), "the names are unique")
 	number := func(n int) *int { return &n }
 
+	cost := game.Cost{Minerals: game.Minerals{Ironium: 4, Germanium: 4}, Resources: 10}
 	assert.Equal(t, game.Technology{
 		Name: "Cow-hide Shield", Category: "Shields", Levels: map[game.TechField]int{game.Energy: 3}, Useful: true, Research: number(0),
-		BleedingEdge: true, Cost: game.Cost{Minerals: game.Minerals{Ironium: 4, Germanium: 4}, Resources: 10}, Mass: 1,
-		Stats: []game.Stat{{Name: "Shield Strength", Value: "40"}},
+		BleedingEdge: true, Cost: cost, Mass: 1,
+		Stats: []game.Stat{{Name: "Shield Strength", Value: "40"}}, Part: &game.Part{Kind: game.ShieldPart, Cost: cost, Shields: 40},
 	}, technologies["Cow-hide Shield"])
 	fort := technologies["Orbital Fort"]
 	assert.Equal(t, 34, fort.Cost.Resources, "half of the price, as the game shows it")

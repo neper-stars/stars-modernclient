@@ -24,12 +24,13 @@ func follow(turn *game.Turn, list []game.Order) (*game.Turn, error) {
 func clone(turn *game.Turn) *game.Turn {
 	after := *turn
 	after.Research.Fields = slices.Clone(turn.Research.Fields)
+	after.Designs, after.StarbaseDesigns = slices.Clone(turn.Designs), slices.Clone(turn.StarbaseDesigns)
 	after.Planets = slices.Clone(turn.Planets)
 	for i := range after.Planets {
 		p := &after.Planets[i]
 		p.Surface = copied(p.Surface)
 		if p.Economy = copied(p.Economy); p.Economy != nil {
-			p.Economy.Queue = slices.Clone(p.Economy.Queue)
+			p.Economy.Queue, p.Economy.Products = slices.Clone(p.Economy.Queue), slices.Clone(p.Economy.Products)
 		}
 	}
 	after.Fleets = slices.Clone(turn.Fleets)
@@ -86,6 +87,10 @@ func (w *world) apply(order game.Order) error {
 		return w.moveShips(order.Ships)
 	case order.Merge != nil:
 		return w.merge(order.Merge)
+	case order.Design != nil:
+		return w.changeDesign(order.Design)
+	case order.DeleteDesign != nil:
+		return w.deleteDesign(*order.DeleteDesign)
 	default:
 		return errors.New("no preview for this order")
 	}

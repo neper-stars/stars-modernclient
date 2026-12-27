@@ -39,7 +39,8 @@ func Preview(turn *game.Turn, list []game.Order) (*game.Changes, error) {
 	}
 	Forecast(after)
 
-	changes := &game.Changes{Planets: []game.Planet{}, Fleets: []game.Fleet{}, Gone: []int{}, Research: after.Research, Colonies: after.Colonies}
+	changes := &game.Changes{Planets: []game.Planet{}, Fleets: []game.Fleet{}, Gone: []int{}, Research: after.Research, Colonies: after.Colonies,
+		Designs: after.Designs, StarbaseDesigns: after.StarbaseDesigns}
 	for i, p := range after.Planets {
 		if !reflect.DeepEqual(p, turn.Planets[i]) {
 			changes.Planets = append(changes.Planets, p)

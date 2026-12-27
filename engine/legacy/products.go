@@ -17,13 +17,14 @@ const (
 
 // products are what the player can add to the queue of a planet, in the order of the original (InitProduction).
 func (r reader) products(p *store.PlanetEntity) []game.Buildable {
-	list := []game.Buildable{}
+	list := r.drawn.workshop.Offers(r.drawn.ships, r.drawn.starbases, r.presentBase(p))
 	add := func(item store.ProductionItem, most int) {
 		if most <= 0 {
 			return
 		}
 		product, auto := productOf(item.ItemId, item.IsShipDesign())
-		line := game.Buildable{Product: product, Auto: auto, Name: r.production(p, item), Cost: r.gameCost(p, item), InLine: mostInLine}
+		name, cost := r.production(p, item)
+		line := game.Buildable{Product: product, Auto: auto, Name: name, Cost: cost, InLine: mostInLine}
 		if auto && product.Kind == game.ProductAlchemy { // as much as needed: a number has no meaning
 			line.InLine = 1
 		}
@@ -32,29 +33,11 @@ func (r reader) products(p *store.PlanetEntity) []game.Buildable {
 		}
 		list = append(list, line)
 	}
-	design := func(id, most int) {
-		add(store.ProductionItem{ItemId: id, ItemType: blocks.ProductionItemTypeCustom}, most)
-	}
 	other := func(id, most int) {
 		add(store.ProductionItem{ItemId: id, ItemType: blocks.ProductionItemTypeStandard}, most)
 	}
 
-	owner, orbital := r.player.PlayerNumber, r.player.PRT == blocks.PRTAlternateReality
-	base, hasBase := r.store.StarbaseDesign(owner, p.StarbaseDesign)
-	hasBase = hasBase && p.HasStarbase
-	if hasBase {
-		dock := base.Hull().CargoCapacity
-		for i := range shipDesigns {
-			if d, ok := r.store.Design(owner, i); ok && !received(d) && dock > 0 && (dock == anyDock || dock >= d.Mass()) {
-				design(i, anyNumber)
-			}
-		}
-	}
-	for i := range starbaseDesigns {
-		if d, ok := r.store.StarbaseDesign(owner, i); ok && !received(d) && (!hasBase || i != p.StarbaseDesign) {
-			design(firstStarbase+i, 1)
-		}
-	}
+	orbital := r.player.PRT == blocks.PRTAlternateReality
 	if r.player.Traits().CanUsePlanetary(data.DefenseGenesisDevice) &&
 		data.GetPlanetaryDefense(data.DefenseGenesisDevice).Tech.CanBuildWith(r.player.Tech) {
 		other(genesisDevice, 1)
@@ -88,26 +71,48 @@ func (r reader) products(p *store.PlanetEntity) []game.Buildable {
 // anyNumber is for products that only have the limit of a line.
 const anyNumber = 1 << 20
 
-// received is true for the designs of ships that another player gave.
-func received(d *store.DesignEntity) bool {
-	for _, b := range d.RawBlocks() {
-		if block, ok := b.(blocks.DesignBlock); ok && block.IsTransferred {
-			return true
-		}
-	}
-	return false
-}
-
 func terraformable(now, best store.Environment) int {
 	return distance(now.Gravity, best.Gravity) + distance(now.Temperature, best.Temperature) + distance(now.Radiation, best.Radiation)
 }
 
 func distance(a, b int) int { return max(a-b, b-a) }
 
-func (r reader) gameCost(p *store.PlanetEntity, item store.ProductionItem) game.Cost {
-	cost := r.cost(p, item)
+func (r reader) productCost(item store.ProductionItem) game.Cost {
+	cost := r.cost(item)
 	return game.Cost{
 		Minerals:  game.Minerals{Ironium: cost.Minerals[0], Boranium: cost.Minerals[1], Germanium: cost.Minerals[2]},
 		Resources: cost.Resources,
 	}
+}
+
+func gameCost(c data.Cost) game.Cost {
+	return game.Cost{Minerals: game.Minerals{Ironium: c.Ironium, Boranium: c.Boranium, Germanium: c.Germanium}, Resources: c.Resources}
+}
+
+// design is the ship or the starbase of a queue.
+func (r reader) design(p *store.PlanetEntity, id int) (name string, cost game.Cost) {
+	from, number := r.drawn.ships, id
+	if id >= firstStarbase {
+		from, number = r.drawn.starbases, id-firstStarbase
+	}
+	for _, d := range from {
+		if d.ID != number {
+			continue
+		}
+		if id >= firstStarbase {
+			return r.drawn.workshop.Starbase(d, r.presentBase(p))
+		}
+		return d.Name, d.Cost
+	}
+	return "Unknown design", cost
+}
+
+// presentBase is the design of the starbase of a planet of the player, nil without any.
+func (r reader) presentBase(p *store.PlanetEntity) *game.Design {
+	for i, d := range r.drawn.starbases {
+		if p.HasStarbase && d.ID == p.StarbaseDesign {
+			return &r.drawn.starbases[i]
+		}
+	}
+	return nil
 }

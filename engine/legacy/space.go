@@ -19,6 +19,7 @@ type reader struct {
 	history history
 	battles []blocks.BattleBlock
 	scores  []yearScore
+	drawn   drawings
 }
 
 func (r reader) mine(owner int) bool { return owner == r.player.PlayerNumber }

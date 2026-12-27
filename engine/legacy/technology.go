@@ -53,11 +53,21 @@ type technology struct {
 	cost   data.Cost
 	usable bool
 	about  description
+	hull   *data.Hull // of a hull
 }
 
 // technologies are all those that the race can use one day, and those that other races can use, but the ones of the
 // Mystery Trader are secret until the player has them.
 func (r reader) technologies() []game.Technology {
+	return r.list(false, false)
+}
+
+// catalog has all that a design can hold, with the secrets. A stranger is somebody whose race the player does not know.
+func (r reader) catalog(stranger bool) []game.Technology {
+	return r.list(true, stranger)
+}
+
+func (r reader) list(secrets, stranger bool) []game.Technology {
 	list := []game.Technology{}
 	for _, kind := range technologyKinds {
 		for item := 0; ; item++ {
@@ -65,10 +75,17 @@ func (r reader) technologies() []game.Technology {
 			if !exists {
 				break
 			}
-			if !t.usable && t.about.requirement == unknownOrigin(kind.kind) {
+			if !secrets && !t.usable && t.about.requirement == unknownOrigin(kind.kind) {
 				continue
 			}
-			list = append(list, r.shown(kind.kind, kind.name, item, t))
+			shown := r.shown(kind.kind, kind.name, item, t)
+			if t.hull != nil {
+				shown.Hull = r.hullOf(t.hull, stranger)
+				shown.Hull.Cost = gameCost(t.cost)
+			} else if shown.Part = partOf(kind.kind, item+1); shown.Part != nil {
+				shown.Part.Cost = gameCost(t.cost)
+			}
+			list = append(list, shown)
 		}
 	}
 	return list
@@ -86,7 +103,7 @@ func (r reader) technology(kind uint16, names data.ItemCategory, item int) (t te
 		if hull == nil || hull.IsStarbase != (kind == starbaseHull) {
 			return t, false
 		}
-		t = technology{name: hull.Name, need: hull.Tech(), mass: hull.Mass, usable: race.CanUseHull(item), about: describeHull(hull)}
+		t = technology{name: hull.Name, need: hull.Tech(), mass: hull.Mass, usable: race.CanUseHull(item), about: describeHull(hull), hull: hull}
 		t.cost, _ = race.TrueHullCost(item, have)
 	case terraforming:
 		terraformer := data.GetTerraformer(id)
@@ -130,13 +147,8 @@ func (r reader) shown(kind uint16, category string, item int, t technology) game
 	if kind == starbaseHull || kind == data.SlotOrbital {
 		t.cost = each(t.cost, t.cost, func(c, _ int) int { return c - c/2 })
 	}
-	cost := converted(t.cost)
 	result := game.Technology{
-		Name: t.name, Category: category, Levels: map[game.TechField]int{}, Mass: t.mass,
-		Cost: game.Cost{
-			Minerals:  game.Minerals{Ironium: cost.Minerals[0], Boranium: cost.Minerals[1], Germanium: cost.Minerals[2]},
-			Resources: cost.Resources,
-		},
+		Name: t.name, Category: category, Levels: map[game.TechField]int{}, Mass: t.mass, Cost: gameCost(t.cost),
 		Stats: t.about.stats, Texts: t.about.texts, Warning: t.about.warning, Requirement: t.about.requirement,
 		Fuel: t.about.fuel, SafeWarp: t.about.safeWarp, Coverage: t.about.coverage,
 	}

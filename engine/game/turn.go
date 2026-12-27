@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 23
+const Schema = 24
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -23,16 +23,20 @@ type Turn struct {
 	Race Race `json:"race"`
 
 	Players []Player `json:"players"`
-	// Designs are the ships that the player can build or has.
-	Designs    []Design    `json:"designs"`
-	Planets    []Planet    `json:"planets"`
-	Fleets     []Fleet     `json:"fleets"`
-	Minefields []Minefield `json:"minefields"`
-	Packets    []Packet    `json:"packets"`
-	Salvages   []Salvage   `json:"salvages"`
-	Wormholes  []Wormhole  `json:"wormholes"`
-	Traders    []Trader    `json:"traders"`
-	Scanners   []Scanner   `json:"scanners"`
+	// Designs are the ships that the player can build or has, and StarbaseDesigns their starbases, both by ID.
+	// OtherDesigns are the ships and the starbases of the others that the player saw.
+	Designs         []Design    `json:"designs"`
+	StarbaseDesigns []Design    `json:"starbaseDesigns"`
+	OtherDesigns    []Design    `json:"otherDesigns"`
+	DesignRules     DesignRules `json:"designRules"`
+	Planets         []Planet    `json:"planets"`
+	Fleets          []Fleet     `json:"fleets"`
+	Minefields      []Minefield `json:"minefields"`
+	Packets         []Packet    `json:"packets"`
+	Salvages        []Salvage   `json:"salvages"`
+	Wormholes       []Wormhole  `json:"wormholes"`
+	Traders         []Trader    `json:"traders"`
+	Scanners        []Scanner   `json:"scanners"`
 	// Messages are in the order that the player reads them.
 	Messages []Message `json:"messages"`
 	Battles  []Battle  `json:"battles"`
@@ -115,6 +119,10 @@ type Technology struct {
 	SafeWarp int   `json:"safeWarp"`
 	// Coverage is for the defenses of a planet.
 	Coverage []Coverage `json:"coverage"`
+
+	// Hull and Part are for the technologies that make a design. Both are nil for the others.
+	Hull *Hull `json:"hull"`
+	Part *Part `json:"part"`
 }
 
 // Cost is what the player pays.
@@ -281,46 +289,6 @@ const (
 	Neutral Relation = "neutral"
 	Enemy   Relation = "enemy"
 )
-
-// Design is a model of ship of the player. The numbers are for one ship.
-type Design struct {
-	ID   int    `json:"id"`
-	Name string `json:"name"`
-	// Class is nil for the hulls that this version does not know.
-	Class *ShipClass `json:"class"`
-	Mass  int        `json:"mass"` // kT, empty
-	// FuelCapacity is in mg, and CargoCapacity in kT.
-	FuelCapacity  int `json:"fuelCapacity"`
-	CargoCapacity int `json:"cargoCapacity"`
-	// Robots is how much it mines, in the unit of a mine. Mines is how many it lays in a year, and Sweeps how many it
-	// can remove.
-	Robots int `json:"robots"`
-	Mines  int `json:"mines"`
-	Sweeps int `json:"sweeps"`
-	// Cloak is in the unit of the game: more units for each kT hide a fleet better.
-	Cloak int `json:"cloak"`
-	// Colonizes is true with a colonization module.
-	Colonizes bool `json:"colonizes"`
-	// Jumps is true for a ship that needs no stargate where it leaves.
-	Jumps bool `json:"jumps"`
-	// Tanker is true for the ships that make fuel while they fly.
-	Tanker bool `json:"tanker"`
-	// Engine is nil without any.
-	Engine *Engine `json:"engine"`
-}
-
-// Engine is what propels a ship.
-type Engine struct {
-	// Count is how many of them there are, out of the Needed ones.
-	Count  int `json:"count"`
-	Needed int `json:"needed"`
-	// Burns is the fuel for each warp, from 0, in percent of what the mass and the distance would need.
-	Burns []int `json:"burns"`
-	// Steady is true for the engines that are not slowed down to reach a warp that burns nothing.
-	Steady bool `json:"steady"`
-	// Safe is true for those that can fly at the fastest warp without danger.
-	Safe bool `json:"safe"`
-}
 
 // ShipClass is what a ship is for, according to its hull.
 type ShipClass string
@@ -546,9 +514,12 @@ type Changes struct {
 	Planets []Planet `json:"planets"`
 	Fleets  []Fleet  `json:"fleets"`
 	// Gone are the numbers of the fleets of the player that do not exist any more.
-	Gone     []int          `json:"gone"`
-	Research ResearchStatus `json:"research"`
-	Colonies ColoniesPlan   `json:"colonies"`
+	Gone []int `json:"gone"`
+	// Designs and StarbaseDesigns are all those of the player.
+	Designs         []Design       `json:"designs"`
+	StarbaseDesigns []Design       `json:"starbaseDesigns"`
+	Research        ResearchStatus `json:"research"`
+	Colonies        ColoniesPlan   `json:"colonies"`
 }
 
 // Buildable is something that a planet can add to its queue.
@@ -572,6 +543,8 @@ type PlanetScanner struct {
 
 // Starbase is one of the player.
 type Starbase struct {
+	// Design is the ID of its design.
+	Design int `json:"design"`
 	// Dock is the mass of the ships that it can build, in kT: 0 for none, nil for any.
 	Dock    *int `json:"dock"`
 	Armor   int  `json:"armor"`

@@ -46,11 +46,8 @@ func (r reader) alchemyCost() int {
 	return 100
 }
 
-// cost is GetProductionCosts of the original, for one item.
-func (r reader) cost(p *store.PlanetEntity, item store.ProductionItem) rules.Cost {
-	if item.IsShipDesign() {
-		return r.designCost(p, item.ItemId)
-	}
+// cost is GetProductionCosts of the original, for what is not a design.
+func (r reader) cost(item store.ProductionItem) rules.Cost {
 	prt := r.player.PRT
 	switch kind := kinds[item.ItemId]; {
 	case kind == rules.Factory:
@@ -116,64 +113,4 @@ func each(a, b data.Cost, change func(a, b int) int) data.Cost {
 		Resources: change(a.Resources, b.Resources), Ironium: change(a.Ironium, b.Ironium),
 		Boranium: change(a.Boranium, b.Boranium), Germanium: change(a.Germanium, b.Germanium),
 	}
-}
-
-// designCost is less for a starbase that replaces another.
-func (r reader) designCost(p *store.PlanetEntity, number int) rules.Cost {
-	owner := r.player.PlayerNumber
-	if number < firstStarbase {
-		d, ok := r.store.Design(owner, number)
-		if !ok {
-			return rules.Cost{}
-		}
-		return converted(d.Cost(r.player))
-	}
-	d, ok := r.store.StarbaseDesign(owner, number-firstStarbase)
-	if !ok {
-		return rules.Cost{}
-	}
-	cost := d.Cost(r.player)
-	if old, ok := r.store.StarbaseDesign(owner, p.StarbaseDesign); ok && p.HasStarbase {
-		if old.HullId != d.HullId {
-			cost = each(cost, old.Cost(r.player), func(now, before int) int { return max(now/2, now-before/2) })
-		} else {
-			cost = r.refitCost(cost, old, d)
-		}
-	}
-	if r.player.HasLRT(blocks.LRTImprovedStarbases) || r.player.PRT == blocks.PRTAlternateReality {
-		cost = each(cost, cost, func(c, _ int) int { return c - c/5 })
-	}
-	return converted(each(cost, cost, func(c, _ int) int { return (c + 1) / 2 }))
-}
-
-// refitCost is for a starbase of the same hull: the parts that change are paid in part, the others are not.
-func (r reader) refitCost(cost data.Cost, before, after *store.DesignEntity) data.Cost {
-	race, tech := r.player.Traits(), r.player.Tech
-	hull, _ := race.TrueHullCost(before.HullId, tech)
-	minus := func(a, b int) int { return a - b }
-	cost = each(cost, hull, minus)
-	kept := map[int]store.EquippedItem{}
-	for _, item := range before.EquippedItems() {
-		kept[item.SlotIndex] = item
-	}
-	for _, item := range after.EquippedItems() {
-		was, ok := kept[item.SlotIndex]
-		if !ok {
-			continue
-		}
-		oldCost, _ := race.TruePartCost(was.Category, was.ItemID, tech)
-		newCost, _ := race.TruePartCost(item.Category, item.ItemID, tech)
-		least, credit := 0, 10
-		switch {
-		case was.Category != item.Category:
-			least, credit = 3, 7
-		case was.ItemID != item.ItemID:
-			least, credit = 2, 8
-		}
-		saved := each(newCost.Times(item.Count), oldCost.Times(was.Count), func(now, old int) int {
-			return now - max(least*now/10, now-credit*old/10)
-		})
-		cost = each(cost, saved, func(c, s int) int { return max(0, c-s) })
-	}
-	return cost
 }

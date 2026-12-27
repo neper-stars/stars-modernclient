@@ -9,6 +9,7 @@ import (
 	"github.com/neper-stars/houston/store"
 
 	"github.com/neper-stars/stars-modernclient/engine/game"
+	"github.com/neper-stars/stars-modernclient/engine/rules"
 )
 
 // classes is imdCategory in the table of hulls of the original (data/parts/hulls.yaml of stars).
@@ -47,52 +48,85 @@ var classes = map[int]game.ShipClass{
 	data.HullMetaMorph:       game.Utility,
 }
 
-func (r reader) designs() []game.Design {
+// stealthUnits hide each kT of the ships of a Super Stealth race.
+const stealthUnits = 300
+
+// drawings are the designs of the turn, and what it takes to make them.
+type drawings struct {
+	workshop         *rules.Workshop
+	ships, starbases []game.Design
+	others           []game.Design
+}
+
+func (r reader) drawings() drawings {
+	owner := r.player.PlayerNumber
+	d := drawings{workshop: rules.NewWorkshop(r.catalog(false), r.designRules()), others: []game.Design{}}
+	d.ships = designs(d.workshop, r.store.ShipDesignsByOwner(owner))
+	d.starbases = designs(d.workshop, r.store.StarbaseDesignsByOwner(owner))
+	if r.player.PRT == blocks.PRTAlternateReality {
+		// It lives in them
+		for i := range d.starbases {
+			d.starbases[i].Permanent = i == 0 || d.starbases[i].Existing > 0
+		}
+	}
+	abroad := rules.NewWorkshop(r.catalog(true), game.DesignRules{ScannerFactor: 1})
+	for _, p := range r.store.AllPlayers() {
+		if p.PlayerNumber != owner {
+			d.others = append(d.others, designs(abroad, r.store.ShipDesignsByOwner(p.PlayerNumber))...)
+			d.others = append(d.others, designs(abroad, r.store.StarbaseDesignsByOwner(p.PlayerNumber))...)
+		}
+	}
+	return d
+}
+
+func designs(w *rules.Workshop, from []*store.DesignEntity) []game.Design {
 	list := []game.Design{}
-	for _, d := range r.store.ShipDesignsByOwner(r.player.PlayerNumber) {
-		list = append(list, r.design(d))
+	for _, d := range from {
+		list = append(list, design(w, d))
 	}
 	slices.SortFunc(list, func(a, b game.Design) int { return cmp.Compare(a.ID, b.ID) })
 	return list
 }
 
-// stealthUnits hide each kT of the ships of a Super Stealth race.
-const stealthUnits = 300
-
-func (r reader) design(d *store.DesignEntity) game.Design {
-	normal, heavy, speed := d.GetMinelayingRate()
-	design := game.Design{
-		ID: d.DesignNumber, Name: d.Name, Mass: d.Mass(), FuelCapacity: d.GetFuelCapacity(), CargoCapacity: d.GetCargoCapacity(),
-		Robots: d.GetMiningRate(), Mines: normal + heavy + speed, Sweeps: d.GetMinesweepRate(), Cloak: d.GetCloakPercent(),
-		Colonizes: d.CanColonize() || d.CanBuildStarbase(), Tanker: tankers[d.HullId], Engine: engine(d),
-	}
-	if class, known := classes[d.HullId]; known {
-		design.Class = &class
-	}
-	if r.player.PRT == blocks.PRTSuperStealth {
-		design.Cloak += stealthUnits
-	}
-	for _, item := range d.ItemsByCategory(blocks.ItemCategoryMechanical) {
-		design.Jumps = design.Jumps || item.ItemID == data.MechJumpGate
-	}
-	return design
-}
-
-func engine(d *store.DesignEntity) *game.Engine {
-	model := d.GetEngine()
-	if model == nil {
-		return nil
-	}
-	e := &game.Engine{Burns: model.FuelPerMg[:], Steady: steadyEngines[model.ID], Safe: safeEngines[model.ID]}
-	for _, item := range d.ItemsByCategory(blocks.ItemCategoryEngine) {
-		e.Count += item.Count
-	}
-	for _, slot := range d.Hull().Slots {
-		if slot.Category == blocks.ItemCategoryEngine {
-			e.Needed += slot.MaxItems
+func design(w *rules.Workshop, from *store.DesignEntity) game.Design {
+	plan := game.Blueprint{Name: from.Name}
+	block, full := blocks.DesignBlock{}, false
+	for _, b := range from.RawBlocks() {
+		if found, ok := b.(blocks.DesignBlock); ok {
+			block, full = found, found.IsFullDesign
 		}
 	}
-	return e
+	hull := from.Hull()
+	if hull != nil {
+		plan.Hull, plan.Picture = hull.Name, block.Pic%hullPictures
+		if full {
+			plan.Slots = make([]game.Fitting, len(hull.Slots))
+			for _, item := range from.EquippedItems() {
+				if item.SlotIndex < len(plan.Slots) {
+					plan.Slots[item.SlotIndex] = game.Fitting{Part: partName(item.Category, item.ItemID), Count: item.Count}
+				}
+			}
+		}
+	}
+	d, err := w.Design(plan)
+	if err != nil { // a hull or a part that this version does not know
+		d = game.Design{Blueprint: plan}
+	}
+	d.ID, d.Owner, d.Received = from.DesignNumber, from.Owner, block.IsTransferred
+	d.Existing, d.Built = int(block.TotalRemaining), int(block.TotalBuilt)
+	if !full || err != nil {
+		d.Mass = from.Mass()
+	}
+	return d
+}
+
+func partName(category uint16, id int) string {
+	for _, kind := range technologyKinds {
+		if kind.kind == category {
+			return data.GetItemName(kind.names, id)
+		}
+	}
+	return ""
 }
 
 func (r reader) composition(f *store.FleetEntity) []game.Squadron {

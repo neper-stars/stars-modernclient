@@ -28,6 +28,9 @@ type Order struct {
 	Gift       *Gift           `json:"gift,omitempty"`
 	Ships      *ShipTransfer   `json:"ships,omitempty"`
 	Merge      *Merge          `json:"merge,omitempty"`
+	Design     *DesignChange   `json:"design,omitempty"`
+	// DeleteDesign also destroys all that was built with it.
+	DeleteDesign *DesignID `json:"deleteDesign,omitempty"`
 }
 
 // Research changes the share of the resources for research, and its fields.

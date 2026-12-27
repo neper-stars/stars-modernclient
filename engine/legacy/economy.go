@@ -126,7 +126,7 @@ func (r reader) starbase(p *store.PlanetEntity) *game.Starbase {
 	if !ok {
 		return nil
 	}
-	s := &game.Starbase{Armor: d.ArmorFor(r.player), Shields: d.ShieldsFor(r.player)}
+	s := &game.Starbase{Design: d.DesignNumber, Armor: d.ArmorFor(r.player), Shields: d.ShieldsFor(r.player)}
 	if dock := d.Hull().CargoCapacity; dock != anyDock {
 		s.Dock = &dock
 	}
@@ -162,9 +162,10 @@ func (r reader) queue(p *store.PlanetEntity) []game.Production {
 	}
 	for _, item := range queue.Items {
 		product, auto := productOf(item.ItemId, item.IsShipDesign())
+		name, cost := r.production(p, item)
 		list = append(list, game.Production{
 			QueueItem: game.QueueItem{Product: product, Auto: auto, Count: item.Count},
-			Name:      r.production(p, item), Cost: r.gameCost(p, item), Percent: item.CompletePercent,
+			Name:      name, Cost: cost, Percent: item.CompletePercent,
 		})
 	}
 	return list
@@ -219,31 +220,16 @@ func productOf(id int, design bool) (product game.Product, auto bool) {
 	return game.Product{Kind: game.ProductUnknown}, false
 }
 
-func (r reader) production(p *store.PlanetEntity, item store.ProductionItem) string {
-	owner := r.player.PlayerNumber
+func (r reader) production(p *store.PlanetEntity, item store.ProductionItem) (string, game.Cost) {
 	if item.IsShipDesign() {
-		d, ok := r.store.Design(owner, item.ItemId)
-		if item.ItemId >= firstStarbase {
-			d, ok = r.store.StarbaseDesign(owner, item.ItemId-firstStarbase)
-		}
-		if !ok {
-			return "Unknown design"
-		}
-		if present, exists := r.store.StarbaseDesign(owner, p.StarbaseDesign); item.ItemId >= firstStarbase && p.HasStarbase && exists {
-			switch {
-			case d.HullId < present.HullId:
-				return d.Name + " (downgrade)"
-			case d.HullId > present.HullId:
-				return d.Name + " (upgrade)"
-			}
-		}
-		return d.Name
+		return r.design(p, item.ItemId)
 	}
+	cost := r.productCost(item)
 	if name, ok := productions[item.ItemId]; ok {
-		return name
+		return name, cost
 	}
 	if scanner := data.GetPlanetaryScanner(item.ItemId - firstScanner + data.PlanetaryScannerViewer50); scanner != nil {
-		return scanner.Name
+		return scanner.Name, cost
 	}
-	return "Unknown"
+	return "Unknown", cost
 }
