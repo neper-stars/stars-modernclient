@@ -92,9 +92,13 @@ states and orders, never bytes.
 | `loadTurn()` | turn as JSON (request N5) |
 | `loadHistory(year)` | turn of another year as JSON (request N5) |
 | `loadDraft()` / `saveDraft(json)` | `localStorage` |
-| `loadSettings()` / `saveSettings(json)` | `localStorage`, with `host/settings.js`, the same for all games. Read at start, so not a promise |
+| `loadSettings()` / `saveSettings(json)` | `localStorage`, with `host/settings.js`. Read at start, so not a promise |
 | `submit(orders)` | orders as JSON (request N5) |
 | `onChange(callback)` | WebSocket (request N2), polling before |
+
+`id` in the turn tells the games apart: what is remembered for a game (`Settings.Storage`) depends on it. The number
+that the original gives to a game is not enough: it is the clock of the computer, and two games created together
+have the same. `legacy` adds the places of the planets. When neper gives turns, the id of its session can replace it.
 
 A second adapter, `file.js`, opens files of the original game with a file picker. It serves for development
 until neper gives turns as JSON, and will be deleted with `engine/legacy`. It cannot submit.

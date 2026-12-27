@@ -10,6 +10,8 @@
 package legacy
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -78,7 +80,19 @@ func Load(universe, turn []byte) (result *game.Turn, err error) {
 		Scanners:   r.scanners(),
 	}
 	r.objects(result)
+	result.ID = identifier(mapHeader.GameID, result.Planets)
 	return result, nil
+}
+
+// identifier completes the number that the original gives to a game: it is the clock of the computer
+// in milliseconds since its start, and two games created together have the same. The planets never move.
+func identifier(number uint32, planets []game.Planet) string {
+	hash := sha256.New()
+	_, _ = fmt.Fprintln(hash, number)
+	for _, p := range planets {
+		_, _ = fmt.Fprintln(hash, p.ID, p.X, p.Y)
+	}
+	return hex.EncodeToString(hash.Sum(nil)[:8])
 }
 
 // header checks the kind of a file, whatever its name.

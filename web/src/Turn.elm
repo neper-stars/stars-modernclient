@@ -37,7 +37,8 @@ import Json.Decode as Decode exposing (Decoder)
 
 
 type alias Turn =
-    { game : String
+    { id : String
+    , game : String
     , year : Int
     , player : Int
     , race : Race
@@ -282,7 +283,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    4
+    5
 
 
 decoder : Decoder Turn
@@ -306,6 +307,7 @@ decoder =
 turnDecoder : Decoder Turn
 turnDecoder =
     Decode.succeed Turn
+        |> field "id" Decode.string
         |> field "game" Decode.string
         |> field "year" Decode.int
         |> field "player" Decode.int

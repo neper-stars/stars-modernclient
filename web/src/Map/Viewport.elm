@@ -1,4 +1,4 @@
-module Map.Viewport exposing (Size, Viewport, center, contains, covers, fit, moveBy, pinch, toScreen, transform, zoomAt)
+module Map.Viewport exposing (Place, Size, Viewport, at, center, contains, covers, fit, moveBy, pinch, place, toScreen, transform, zoomAt)
 
 {-| Which part of the map is on the screen.
 -}
@@ -90,6 +90,35 @@ center size point viewport =
             toScreen viewport point
     in
     moveBy (size.width / 2 - x) (size.height / 2 - y) viewport
+
+
+{-| What is in the middle of the screen, in light-years: it does not depend on the size of the screen.
+-}
+type alias Place =
+    { x : Float
+    , y : Float
+    , scale : Float
+    }
+
+
+place : Size -> Viewport -> Place
+place size { x, y, scale } =
+    { x = (size.width / 2 - x) / scale
+    , y = (y - size.height / 2) / scale
+    , scale = scale
+    }
+
+
+at : Size -> Place -> Viewport
+at size wanted =
+    let
+        scale =
+            clamp 0.1 20 wanted.scale
+    in
+    { scale = scale
+    , x = size.width / 2 - wanted.x * scale
+    , y = size.height / 2 + wanted.y * scale
+    }
 
 
 {-| Shows all these points.

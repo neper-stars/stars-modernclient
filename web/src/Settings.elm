@@ -6,7 +6,6 @@ module Settings exposing
     , chooseDesigns
     , chooseMinefields
     , flip
-    , forGame
     , init
     , isOn
     , mineralScales
@@ -23,7 +22,7 @@ import Turn exposing (Fleet, Relation(..), ShipClass, Turn)
 
 
 {-| The choices of designs and classes only count when their filter is on. The numbers of designs only have a meaning
-in a game, named `designsOf`.
+in a game: Settings.Storage keeps them apart.
 -}
 type alias Settings =
     { view : View
@@ -35,7 +34,6 @@ type alias Settings =
     , minefieldsOf : Choice Relation
     , scannerPercent : Int
     , idleOnly : Bool
-    , designsOf : String
     , designFilter : Bool
     , designs : Choice Int
     , classFilter : Bool
@@ -77,24 +75,12 @@ init =
     , minefieldsOf = Choice.all
     , scannerPercent = 100
     , idleOnly = False
-    , designsOf = ""
     , designFilter = False
     , designs = Choice.none
     , classFilter = False
     , classes = Choice.none
     , mineralScale = 5000
     }
-
-
-{-| Forgets the designs chosen in another game. The original does not, and would hide other ships.
--}
-forGame : String -> Settings -> Settings
-forGame game settings =
-    if game == settings.designsOf then
-        settings
-
-    else
-        { settings | designsOf = game, designFilter = init.designFilter, designs = init.designs }
 
 
 isOn : Switch -> Settings -> Bool

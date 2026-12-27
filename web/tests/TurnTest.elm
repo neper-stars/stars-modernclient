@@ -15,7 +15,8 @@ suite =
                 case Decode.decodeString Turn.decoder Example.turn of
                     Ok turn ->
                         Expect.all
-                            [ .game >> Expect.equal "Minefield01"
+                            [ .id >> String.length >> Expect.equal 16
+                            , .game >> Expect.equal "Minefield01"
                             , .year >> Expect.equal 2480
                             , .player >> Expect.equal 0
                             , .planets >> List.length >> Expect.equal 32

@@ -11,7 +11,7 @@ import Keyboard
 import Map
 import Map.Object as Object exposing (Object)
 import Settings exposing (Settings)
-import Settings.Storage
+import Settings.Storage exposing (Saved)
 import Summary
 import Toolbar
 import Turn exposing (Turn)
@@ -20,7 +20,7 @@ import Turn exposing (Turn)
 main : Program Decode.Value Model Msg
 main =
     Browser.element
-        { init = \saved -> ( { lastRequest = Bridge.first, loading = False, problem = Nothing, settings = Settings.Storage.decode saved, game = Nothing }, Cmd.none )
+        { init = \saved -> ( { lastRequest = Bridge.first, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing }, Cmd.none )
         , update = update
         , subscriptions = subscriptions
         , view = view
@@ -31,6 +31,7 @@ type alias Model =
     { lastRequest : RequestId
     , loading : Bool
     , problem : Maybe String
+    , saved : Saved
     , settings : Settings
     , game : Maybe Game
     }
@@ -86,11 +87,11 @@ update msg model =
                 case result of
                     Ok turn ->
                         let
-                            ( map, cmd ) =
-                                Map.init
+                            ( settings, place ) =
+                                Settings.Storage.open turn model.saved
 
-                            settings =
-                                Settings.forGame turn.game model.settings
+                            ( map, cmd ) =
+                                Map.init place
                         in
                         ( { model | loading = False, settings = settings, game = Just { turn = turn, shown = Settings.shown settings turn, map = map } }, Cmd.map MapMsg cmd )
 
@@ -111,7 +112,12 @@ update msg model =
                         ( map, cmd ) =
                             Map.update game.shown mapMsg game.map
                     in
-                    ( { model | game = Just { game | map = map } }, Cmd.map MapMsg cmd )
+                    if Map.place map == Map.place game.map then
+                        ( { model | game = Just { game | map = map } }, Cmd.map MapMsg cmd )
+
+                    else
+                        save { model | game = Just { game | map = map } }
+                            |> Tuple.mapSecond (\saving -> Cmd.batch [ saving, Cmd.map MapMsg cmd ])
 
                 Nothing ->
                     ( model, Cmd.none )
@@ -120,15 +126,30 @@ update msg model =
             ( { model | game = Maybe.map (\game -> { game | map = Map.select object game.map }) model.game }, Cmd.none )
 
         SetSettings settings ->
-            ( { model
-                | settings = settings
-                , game = Maybe.map (\game -> { game | shown = Settings.shown settings game.turn }) model.game
-              }
-            , Bridge.saveSettings (Settings.Storage.encode settings)
-            )
+            save
+                { model
+                    | settings = settings
+                    , game = Maybe.map (\game -> { game | shown = Settings.shown settings game.turn }) model.game
+                }
 
         KeyPressed action ->
             press action model
+
+
+{-| Settings are only changed when a game is open.
+-}
+save : Model -> ( Model, Cmd Msg )
+save model =
+    case model.game of
+        Just { turn, map } ->
+            let
+                saved =
+                    Settings.Storage.remember turn model.settings (Map.place map) model.saved
+            in
+            ( { model | saved = saved }, Bridge.saveSettings (Settings.Storage.encode saved) )
+
+        Nothing ->
+            ( model, Cmd.none )
 
 
 press : Keyboard.Action -> Model -> ( Model, Cmd Msg )

@@ -6,12 +6,15 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 4
+const Schema = 5
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
 type Turn struct {
-	Schema int    `json:"schema"`
+	Schema int `json:"schema"`
+	// ID is the same for all the years and players of a game, and different for
+	// another game, even with the same name.
+	ID     string `json:"id"`
 	Game   string `json:"game"`
 	Year   int    `json:"year"`
 	Player int    `json:"player"` // an ID of Players

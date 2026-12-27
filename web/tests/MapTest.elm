@@ -72,6 +72,21 @@ suite =
                     , \() -> Viewport.toScreen after right |> near (Tuple.second fingers)
                     ]
                     ()
+        , test "a place is the same after the map is closed" <|
+            \() ->
+                let
+                    size =
+                        { width = 1000, height = 700 }
+
+                    again =
+                        Viewport.at size (Viewport.place size viewport)
+                in
+                Viewport.toScreen again { x = 1201, y = 1307 } |> near (Viewport.toScreen viewport { x = 1201, y = 1307 })
+        , test "the middle of the screen stays there in another window" <|
+            \() ->
+                Viewport.at { width = 390, height = 440 } { x = 1201, y = 1307, scale = 3 }
+                    |> (\small -> Viewport.toScreen small { x = 1201, y = 1307 })
+                    |> near ( 195, 220 )
         , test "a point off the screen can be centered" <|
             \() ->
                 let

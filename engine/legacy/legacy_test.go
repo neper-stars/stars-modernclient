@@ -60,6 +60,17 @@ func TestLoad(t *testing.T) {
 	assert.Equal(t, game.Self, turn.Players[0].Relation)
 }
 
+func TestIdentifier(t *testing.T) {
+	id := func(folder, turn string) string {
+		loaded, err := legacy.Load(read(t, folder, "game.xy"), read(t, folder, turn))
+		require.NoError(t, err)
+		return loaded.ID
+	}
+	assert.Len(t, id("map", "game.m1"), 16)
+	assert.Equal(t, id("engine", "game.m1"), id("engine", "game.m2"), "two players of a game")
+	assert.NotEqual(t, id("map", "game.m1"), id("objects", "game.m1"))
+}
+
 func TestShips(t *testing.T) {
 	turn, err := legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"))
 	require.NoError(t, err)

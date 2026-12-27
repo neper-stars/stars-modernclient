@@ -1,4 +1,4 @@
-module Map exposing (Model, Msg, init, locate, pan, reveal, select, selected, subscriptions, update, view, zoomIn, zoomOut)
+module Map exposing (Model, Msg, init, locate, pan, place, reveal, select, selected, subscriptions, update, view, zoomIn, zoomOut)
 
 {-| The map: moving, zooming, selecting.
 
@@ -19,7 +19,7 @@ import Html.Lazy
 import Json.Decode as Decode exposing (Decoder)
 import Map.Draw
 import Map.Object as Object exposing (Object)
-import Map.Viewport as Viewport exposing (Size, Viewport)
+import Map.Viewport as Viewport exposing (Place, Size, Viewport)
 import Process
 import Settings exposing (Settings)
 import Task
@@ -27,12 +27,15 @@ import Turn exposing (Turn)
 
 
 type Model
-    = Measuring (Maybe Object)
+    = Measuring { selected : Maybe Object, place : Maybe Place }
     | Ready State
 
 
+{-| `whole` is true until the player moves the map: then it is shown whole in any window.
+-}
 type alias State =
     { size : Size
+    , whole : Bool
     , now : Viewport
     , drawn : Viewport
     , pointers : Dict Int ( Float, Float )
@@ -55,7 +58,7 @@ type alias Press =
 type alias Pointer =
     { id : Int
     , touch : Bool
-    , place : ( Float, Float )
+    , at : ( Float, Float )
     }
 
 
@@ -107,9 +110,27 @@ locate =
     Locate
 
 
-init : ( Model, Cmd Msg )
-init =
-    ( Measuring Nothing, measure )
+{-| Shows the whole map, or the place where it was.
+-}
+init : Maybe Place -> ( Model, Cmd Msg )
+init wanted =
+    ( Measuring { selected = Nothing, place = wanted }, measure )
+
+
+{-| Where the map is, to give it to `init` later. Nothing for the whole map. It changes when a movement stops.
+-}
+place : Model -> Maybe Place
+place model =
+    case model of
+        Measuring measuring ->
+            measuring.place
+
+        Ready state ->
+            if state.whole then
+                Nothing
+
+            else
+                Just (Viewport.place state.size state.drawn)
 
 
 measure : Cmd Msg
@@ -130,8 +151,8 @@ subscriptions =
 selected : Model -> Maybe Object
 selected model =
     case model of
-        Measuring object ->
-            object
+        Measuring measuring ->
+            measuring.selected
 
         Ready state ->
             state.selected
@@ -140,8 +161,8 @@ selected model =
 select : Object -> Model -> Model
 select object model =
     case model of
-        Measuring _ ->
-            Measuring (Just object)
+        Measuring measuring ->
+            Measuring { measuring | selected = Just object }
 
         Ready state ->
             Ready { state | selected = Just object }
@@ -159,20 +180,21 @@ update turn msg model =
                     { width = element.width, height = element.height }
             in
             case model of
-                Measuring object ->
+                Measuring measuring ->
                     let
                         viewport =
-                            showAll size turn
+                            measuring.place |> Maybe.map (Viewport.at size) |> Maybe.withDefault (showAll size turn)
                     in
                     ( Ready
                         { size = size
+                        , whole = measuring.place == Nothing
                         , now = viewport
                         , drawn = viewport
                         , pointers = Dict.empty
                         , press = Nothing
                         , movements = 0
                         , flashing = False
-                        , selected = object
+                        , selected = measuring.selected
                         }
                     , Cmd.none
                     )
@@ -193,10 +215,10 @@ update turn msg model =
 updateReady : Turn -> Msg -> State -> ( State, Cmd Msg )
 updateReady turn msg state =
     case msg of
-        PointerDown { id, touch, place } ->
+        PointerDown { id, touch, at } ->
             if Dict.size state.pointers < 2 then
                 ( { state
-                    | pointers = Dict.insert id place state.pointers
+                    | pointers = Dict.insert id at state.pointers
                     , press =
                         case state.press of
                             Just press ->
@@ -204,7 +226,7 @@ updateReady turn msg state =
                                 Just { press | moved = True }
 
                             Nothing ->
-                                Just { start = place, touch = touch, moved = False }
+                                Just { start = at, touch = touch, moved = False }
                   }
                 , Cmd.none
                 )
@@ -212,20 +234,20 @@ updateReady turn msg state =
             else
                 ( state, Cmd.none )
 
-        PointerMoved { id, place } ->
+        PointerMoved { id, at } ->
             case ( Dict.get id state.pointers, state.press ) of
                 ( Just last, Just press ) ->
                     let
                         moved =
-                            { state | pointers = Dict.insert id place state.pointers, press = Just { press | moved = True } }
+                            { state | pointers = Dict.insert id at state.pointers, press = Just { press | moved = True } }
                     in
                     case Dict.values (Dict.remove id state.pointers) of
                         other :: _ ->
-                            moveTo (Viewport.pinch ( last, other ) ( place, other ) state.now) moved
+                            moveTo (Viewport.pinch ( last, other ) ( at, other ) state.now) moved
 
                         [] ->
-                            if press.moved || distance press.start place > tremble press then
-                                moveTo (Viewport.moveBy (Tuple.first place - Tuple.first last) (Tuple.second place - Tuple.second last) state.now) moved
+                            if press.moved || distance press.start at > tremble press then
+                                moveTo (Viewport.moveBy (Tuple.first at - Tuple.first last) (Tuple.second at - Tuple.second last) state.now) moved
 
                             else
                                 ( state, Cmd.none )
@@ -261,7 +283,7 @@ updateReady turn msg state =
             moveTo (Viewport.zoomAt ( state.size.width / 2, state.size.height / 2 ) factor state.now) state
 
         ShowAll ->
-            moveTo (showAll state.size turn) state
+            moveTo (showAll state.size turn) state |> Tuple.mapFirst (\moved -> { moved | whole = True })
 
         Pan x y ->
             moveTo (Viewport.moveBy (x * state.size.width) (y * state.size.height) state.now) state
@@ -302,12 +324,12 @@ updateReady turn msg state =
 revealSelected : State -> ( State, Cmd Msg )
 revealSelected state =
     case Maybe.map Object.position state.selected of
-        Just place ->
-            if Viewport.contains state.size state.now place then
+        Just point ->
+            if Viewport.contains state.size state.now point then
                 ( state, Cmd.none )
 
             else
-                moveTo (Viewport.center state.size place state.now) state
+                moveTo (Viewport.center state.size point state.now) state
 
         Nothing ->
             ( state, Cmd.none )
@@ -363,6 +385,7 @@ moveTo viewport state =
     in
     ( { state
         | now = viewport
+        , whole = False
         , movements = movements
         , drawn =
             if Viewport.covers state.size margin state.drawn viewport then

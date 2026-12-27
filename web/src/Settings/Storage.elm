@@ -1,21 +1,75 @@
-module Settings.Storage exposing (decode, encode)
+module Settings.Storage exposing (Saved, decode, encode, open, remember)
 
-{-| The settings as JSON, to find them again next time.
+{-| The settings as JSON, to find them again next time, and what is only for a game: the chosen designs, and the
+place of the map.
 
 What cannot be read gets its first value, alone: the settings of an older or newer version of the client are still
 good for the rest.
 
 -}
 
-import Choice
+import Choice exposing (Choice)
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
+import Map.Viewport exposing (Place)
 import Settings exposing (Settings, View(..))
-import Turn exposing (Relation(..), ShipClass(..))
+import Turn exposing (Relation(..), ShipClass(..), Turn)
 
 
-encode : Settings -> Encode.Value
-encode settings =
+type alias Saved =
+    { settings : Settings
+    , games : List Game
+    }
+
+
+{-| `place` is Nothing for the whole map.
+-}
+type alias Game =
+    { key : String
+    , designFilter : Bool
+    , designs : Choice Int
+    , place : Maybe Place
+    }
+
+
+{-| A player of a game: friends can play on the same computer.
+-}
+keyOf : Turn -> String
+keyOf turn =
+    turn.id ++ "/" ++ String.fromInt turn.player
+
+
+{-| The settings for a game, and where its map was.
+-}
+open : Turn -> Saved -> ( Settings, Maybe Place )
+open turn { settings, games } =
+    case List.filter (\game -> game.key == keyOf turn) games of
+        game :: _ ->
+            ( { settings | designFilter = game.designFilter, designs = game.designs }, game.place )
+
+        [] ->
+            ( { settings | designFilter = Settings.init.designFilter, designs = Settings.init.designs }, Nothing )
+
+
+{-| The last games come first.
+-}
+remember : Turn -> Settings -> Maybe Place -> Saved -> Saved
+remember turn settings where_ { games } =
+    { settings = settings
+    , games =
+        { key = keyOf turn, designFilter = settings.designFilter, designs = settings.designs, place = where_ }
+            :: List.filter (\game -> game.key /= keyOf turn) games
+            |> List.take mostGames
+    }
+
+
+mostGames : Int
+mostGames =
+    50
+
+
+encode : Saved -> Encode.Value
+encode { settings, games } =
     Encode.object
         [ ( "view", encodeNamed views settings.view )
         , ( "names", Encode.bool settings.names )
@@ -26,17 +80,57 @@ encode settings =
         , ( "minefields", Encode.bool settings.minefields )
         , ( "minefieldsOf", Choice.encode (encodeNamed relations) settings.minefieldsOf )
         , ( "idleOnly", Encode.bool settings.idleOnly )
-        , ( "designsOf", Encode.string settings.designsOf )
-        , ( "designFilter", Encode.bool settings.designFilter )
-        , ( "designs", Choice.encode Encode.int settings.designs )
         , ( "classFilter", Encode.bool settings.classFilter )
         , ( "classes", Choice.encode (encodeNamed classes) settings.classes )
         , ( "mineralScale", Encode.int settings.mineralScale )
+        , ( "games", Encode.list encodeGame games )
         ]
 
 
-decode : Decode.Value -> Settings
+encodeGame : Game -> Encode.Value
+encodeGame game =
+    Encode.object
+        [ ( "key", Encode.string game.key )
+        , ( "designFilter", Encode.bool game.designFilter )
+        , ( "designs", Choice.encode Encode.int game.designs )
+        , ( "place", game.place |> Maybe.map encodePlace |> Maybe.withDefault Encode.null )
+        ]
+
+
+encodePlace : Place -> Encode.Value
+encodePlace { x, y, scale } =
+    Encode.object [ ( "x", Encode.float x ), ( "y", Encode.float y ), ( "scale", Encode.float scale ) ]
+
+
+decode : Decode.Value -> Saved
 decode value =
+    { settings = decodeSettings value
+    , games = Decode.decodeValue (Decode.field "games" (Decode.list Decode.value)) value |> Result.withDefault [] |> List.filterMap decodeGame
+    }
+
+
+decodeGame : Decode.Value -> Maybe Game
+decodeGame =
+    Decode.decodeValue
+        (Decode.map4 Game
+            (Decode.field "key" Decode.string)
+            (Decode.field "designFilter" Decode.bool)
+            (Decode.field "designs" (Choice.decoder Decode.int))
+            (Decode.field "place" (Decode.nullable place))
+        )
+        >> Result.toMaybe
+
+
+place : Decoder Place
+place =
+    Decode.map3 Place
+        (Decode.field "x" Decode.float)
+        (Decode.field "y" Decode.float)
+        (Decode.field "scale" Decode.float)
+
+
+decodeSettings : Decode.Value -> Settings
+decodeSettings value =
     let
         first =
             Settings.init
@@ -53,9 +147,8 @@ decode value =
     , minefields = read "minefields" Decode.bool first.minefields
     , minefieldsOf = read "minefieldsOf" (Choice.decoder (named relations)) first.minefieldsOf
     , idleOnly = read "idleOnly" Decode.bool first.idleOnly
-    , designsOf = read "designsOf" Decode.string first.designsOf
-    , designFilter = read "designFilter" Decode.bool first.designFilter
-    , designs = read "designs" (Choice.decoder Decode.int) first.designs
+    , designFilter = first.designFilter
+    , designs = first.designs
     , classFilter = read "classFilter" Decode.bool first.classFilter
     , classes = read "classes" (Choice.decoder (named classes)) first.classes
     , mineralScale = read "mineralScale" (only (\amount -> List.member amount Settings.mineralScales) Decode.int) first.mineralScale

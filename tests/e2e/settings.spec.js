@@ -47,3 +47,46 @@ test("damaged settings, or no storage, do not stop the client", async ({ page })
   await page.keyboard.press("Digit4");
   await expect(page.getByRole("button", { name: "Value", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("a game opens at the place where its map was left", async ({ page }) => {
+  const map = page.locator("#map[data-scale]");
+  const place = async () => {
+    await map.waitFor();
+    return map.evaluate(({ dataset }) => [dataset.scale, dataset.x, dataset.y].map((value) => Number(Number(value).toFixed(3))));
+  };
+  // It is saved when the movement stops
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("stars-modernclient.settings"))?.games[0].place ?? null);
+  await page.goto("/");
+  await open(page, "map");
+  const whole = await place();
+  for (let i = 0; i < 3; i++) await page.keyboard.press("+");
+  await page.keyboard.press("Shift+ArrowLeft");
+  const left = await place();
+  expect(left).not.toEqual(whole);
+  // Where the saved place is on the screen: in the middle once the last movement is saved
+  const { width } = await map.boundingBox();
+  const middle = async () => {
+    const { x } = (await saved()) ?? { x: 0 };
+    return map.evaluate(({ dataset }, x) => Number(dataset.x) + x * Number(dataset.scale), x);
+  };
+  await expect.poll(middle).toBeCloseTo(width / 2, 1);
+
+  await page.reload();
+  await open(page, "map");
+  expect(await place()).toEqual(left);
+
+  // Another game has its own place
+  await open(page, "objects");
+  await expect(page.getByRole("heading", { level: 1 })).not.toContainText("Minefield01");
+  await expect.poll(place).not.toEqual(left);
+  await open(page, "map");
+  await expect.poll(place).toEqual(left);
+
+  // The whole map is still whole in another window
+  await page.getByRole("button", { name: "Show the whole map" }).click();
+  await expect.poll(saved).toBe(null);
+  await page.setViewportSize({ width: 700, height: 500 });
+  await page.reload();
+  await open(page, "map");
+  expect((await place())[0]).toBeLessThan(whole[0]);
+});
