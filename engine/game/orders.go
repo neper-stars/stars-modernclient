@@ -5,6 +5,14 @@ import "errors"
 // ErrInvalidOrder is returned for orders the game would not accept.
 var ErrInvalidOrder = errors.New("invalid order")
 
+// Submission is what a player sends at the end of their turn.
+type Submission struct {
+	// Schema is the version of the format that the client knows. The server refuses another one: it could understand
+	// the orders in another way.
+	Schema int     `json:"schema"`
+	Orders []Order `json:"orders"`
+}
+
 // Order is one order of the list kept by the interface. Exactly one field is set.
 //
 // Research, Settings, Production, Route and Rename say what the player wants, not what changes: the last one for the
