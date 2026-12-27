@@ -1,4 +1,4 @@
-module Map.Viewport exposing (Place, Size, Viewport, at, center, contains, covers, fit, moveBy, pinch, place, toScreen, transform, zoomAt)
+module Map.Viewport exposing (Place, Size, Viewport, at, center, contains, covers, fit, fromScreen, moveBy, pinch, place, toScreen, transform, zoomAt)
 
 {-| Which part of the map is on the screen.
 -}
@@ -25,6 +25,11 @@ type alias Size =
 toScreen : Viewport -> Point -> ( Float, Float )
 toScreen { scale, x, y } point =
     ( x + toFloat point.x * scale, y - toFloat point.y * scale )
+
+
+fromScreen : Viewport -> ( Float, Float ) -> Point
+fromScreen { scale, x, y } ( px, py ) =
+    { x = round ((px - x) / scale), y = round ((y - py) / scale) }
 
 
 moveBy : Float -> Float -> Viewport -> Viewport

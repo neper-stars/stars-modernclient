@@ -14,6 +14,7 @@ module Turn exposing
     , Environment
     , Fleet
     , Forces
+    , GateTrouble(..)
     , Goto(..)
     , Installations
     , Message
@@ -43,6 +44,8 @@ module Turn exposing
     , ShipClass(..)
     , Squadron
     , Starbase
+    , Target
+    , TargetKind(..)
     , Task(..)
     , Technology
     , Terraformed
@@ -60,6 +63,9 @@ module Turn exposing
     , courseTo
     , decoder
     , encodeQueueItem
+    , encodeTarget
+    , encodeTask
+    , fleetWith
     , nameIn
     , planetAt
     , planetWith
@@ -68,6 +74,8 @@ module Turn exposing
     , queueItem
     , relation
     , schema
+    , target
+    , task
     )
 
 {-| What the player knows this year, as described in engine/game/turn.go.
@@ -229,6 +237,8 @@ type Relation
 type alias Design =
     { id : Int
     , name : String
+    , robots : Int
+    , colonizes : Bool
     }
 
 
@@ -578,20 +588,54 @@ type alias Orders =
 
 
 {-| `name` is what is there, empty in deep space. `years` is how long the flight from the previous waypoint lasts:
-nothing for a stargate, or when the fleet does not move.
+nothing when the fleet does not move, or when `gate` tells why it could not go through a stargate.
 -}
 type alias Waypoint =
     { position : Point
     , name : String
+    , to : Target
     , warp : Int
     , stargate : Bool
     , years : Maybe Int
+    , gate : GateTrouble
     , fuel : Int
     , task : Maybe Task
     }
 
 
-{-| Mines are laid during some years, or until another order. A patrol has a range in light-years, or none.
+{-| A stargate can damage the ships, or refuse their cargo. It is uncertain when the player does not know the stargates.
+-}
+type GateTrouble
+    = GateFine
+    | GateNever
+    | GateDanger
+    | GateUnload
+    | GateUncertain
+
+
+{-| Where a fleet goes: `owner` and `number` identify it. Planets have no owner here, and a place has none of them.
+-}
+type alias Target =
+    { kind : TargetKind
+    , owner : Int
+    , number : Int
+    , position : Point
+    }
+
+
+type TargetKind
+    = ToSpace
+    | ToPlanet
+    | ToFleet
+    | ToMinefield
+    | ToPacket
+    | ToSalvage
+    | ToWormhole
+    | ToTrader
+
+
+{-| Mines are laid during some years, or until another order. A patrol has a range in light-years, or none, and a warp, or
+the one that the game chooses. A fleet is transferred to a player.
 -}
 type Task
     = Transport (List TransportOrder)
@@ -600,9 +644,9 @@ type Task
     | Merge
     | Scrap
     | LayMines (Maybe Int)
-    | Patrol (Maybe Int)
+    | Patrol { range : Maybe Int, warp : Maybe Int }
     | Route
-    | Transfer
+    | Transfer Int
 
 
 {-| `amount` is in kT, in mg of fuel, or in percent.
@@ -644,6 +688,7 @@ type alias SeenFleet =
 type alias Minefield =
     { position : Point
     , owner : Int
+    , number : Int
     , radius : Int
     }
 
@@ -651,6 +696,7 @@ type alias Minefield =
 type alias Packet =
     { position : Point
     , owner : Int
+    , number : Int
     , warp : Int
     , destination : PlanetId
     , minerals : Minerals
@@ -660,18 +706,25 @@ type alias Packet =
 type alias Salvage =
     { position : Point
     , owner : Int
+    , number : Int
     , minerals : Minerals
     }
 
 
+{-| `owner` and `number` only identify it, like for a trader.
+-}
 type alias Wormhole =
     { position : Point
+    , owner : Int
+    , number : Int
     , destination : Maybe Point
     }
 
 
 type alias Trader =
     { position : Point
+    , owner : Int
+    , number : Int
     , warp : Int
     , course : Maybe Course
     }
@@ -751,6 +804,11 @@ playerName turn id =
         |> List.head
         |> Maybe.map .name
         |> Maybe.withDefault ("Player " ++ String.fromInt (id + 1))
+
+
+fleetWith : { owner : Int, number : Int } -> Turn -> Maybe Fleet
+fleetWith { owner, number } turn =
+    turn.fleets |> List.filter (\one -> one.owner == owner && one.number == number) |> List.head
 
 
 planetWith : PlanetId -> Turn -> Maybe Planet
@@ -1259,9 +1317,11 @@ fleet =
 
 design : Decoder Design
 design =
-    Decode.map2 Design
+    Decode.map4 Design
         (Decode.field "id" Decode.int)
         (Decode.field "name" Decode.string)
+        (Decode.field "robots" Decode.int)
+        (Decode.field "colonizes" Decode.bool)
 
 
 squadron : Decoder Squadron
@@ -1380,14 +1440,52 @@ goto =
 
 waypoint : Decoder Waypoint
 waypoint =
-    Decode.map7 Waypoint
+    Decode.succeed Waypoint
+        |> with point
+        |> field "name" Decode.string
+        |> field "to" target
+        |> field "warp" Decode.int
+        |> field "stargate" Decode.bool
+        |> field "years" (Decode.nullable Decode.int)
+        |> field "gate"
+            (named "gate"
+                [ ( "", GateFine ), ( "never", GateNever ), ( "danger", GateDanger ), ( "unload", GateUnload ), ( "uncertain", GateUncertain ) ]
+            )
+        |> field "fuel" Decode.int
+        |> field "task" (Decode.nullable task)
+
+
+target : Decoder Target
+target =
+    Decode.map4 Target
+        (Decode.field "kind" (named "target" targetKinds))
+        (Decode.field "owner" Decode.int)
+        (Decode.field "number" Decode.int)
         point
-        (Decode.field "name" Decode.string)
-        (Decode.field "warp" Decode.int)
-        (Decode.field "stargate" Decode.bool)
-        (Decode.field "years" (Decode.nullable Decode.int))
-        (Decode.field "fuel" Decode.int)
-        (Decode.field "task" (Decode.nullable task))
+
+
+targetKinds : List ( String, TargetKind )
+targetKinds =
+    [ ( "space", ToSpace )
+    , ( "planet", ToPlanet )
+    , ( "fleet", ToFleet )
+    , ( "minefield", ToMinefield )
+    , ( "packet", ToPacket )
+    , ( "salvage", ToSalvage )
+    , ( "wormhole", ToWormhole )
+    , ( "trader", ToTrader )
+    ]
+
+
+encodeTarget : Target -> Encode.Value
+encodeTarget { kind, owner, number, position } =
+    Encode.object
+        [ ( "kind", encodeNamed targetKinds kind )
+        , ( "owner", Encode.int owner )
+        , ( "number", Encode.int number )
+        , ( "x", Encode.int position.x )
+        , ( "y", Encode.int position.y )
+        ]
 
 
 orders : Decoder Orders
@@ -1430,42 +1528,112 @@ task =
                         Decode.map LayMines (Decode.field "years" (Decode.nullable Decode.int))
 
                     "patrol" ->
-                        Decode.map Patrol (Decode.field "range" (Decode.nullable Decode.int))
+                        Decode.map2 (\distance warp -> Patrol { range = distance, warp = warp })
+                            (Decode.field "range" (Decode.nullable Decode.int))
+                            (Decode.field "warp" (Decode.nullable Decode.int))
 
                     "route" ->
                         Decode.succeed Route
 
                     "transfer" ->
-                        Decode.succeed Transfer
+                        Decode.map Transfer (Decode.field "player" Decode.int)
 
                     _ ->
                         Decode.fail ("Unknown task: " ++ kind)
             )
 
 
+{-| With all the fields that the engine gives.
+-}
+encodeTask : Task -> Encode.Value
+encodeTask order =
+    let
+        encoded kind { transports, years, distance, warp, to } =
+            Encode.object
+                [ ( "kind", Encode.string kind )
+                , ( "transports", Encode.list encodeTransport transports )
+                , ( "years", nullable years )
+                , ( "range", nullable distance )
+                , ( "warp", nullable warp )
+                , ( "player", nullable to )
+                ]
+
+        nullable =
+            Maybe.map Encode.int >> Maybe.withDefault Encode.null
+
+        plain =
+            { transports = [], years = Nothing, distance = Nothing, warp = Nothing, to = Nothing }
+    in
+    case order of
+        Transport list ->
+            encoded "transport" { plain | transports = list }
+
+        Colonize ->
+            encoded "colonize" plain
+
+        RemoteMine ->
+            encoded "remoteMine" plain
+
+        Merge ->
+            encoded "merge" plain
+
+        Scrap ->
+            encoded "scrap" plain
+
+        LayMines years ->
+            encoded "layMines" { plain | years = years }
+
+        Patrol patrol ->
+            encoded "patrol" { plain | distance = patrol.range, warp = patrol.warp }
+
+        Route ->
+            encoded "route" plain
+
+        Transfer to ->
+            encoded "transfer" { plain | to = Just to }
+
+
 transportOrder : Decoder TransportOrder
 transportOrder =
     Decode.map3 TransportOrder
-        (Decode.field "cargo"
-            (named "cargo"
-                [ ( "ironium", Ironium ), ( "boranium", Boranium ), ( "germanium", Germanium ), ( "colonists", Colonists ), ( "fuel", Fuel ) ]
-            )
-        )
-        (Decode.field "action"
-            (named "action"
-                [ ( "loadAll", LoadAll )
-                , ( "unloadAll", UnloadAll )
-                , ( "loadExactly", LoadExactly )
-                , ( "unloadExactly", UnloadExactly )
-                , ( "fillTo", FillTo )
-                , ( "waitFor", WaitFor )
-                , ( "loadDunnage", LoadDunnage )
-                , ( "setAmountTo", SetAmountTo )
-                , ( "setWaypointTo", SetWaypointTo )
-                ]
-            )
-        )
+        (Decode.field "cargo" (named "cargo" cargoKinds))
+        (Decode.field "action" (named "action" transportActions))
         (Decode.field "amount" Decode.int)
+
+
+encodeTransport : TransportOrder -> Encode.Value
+encodeTransport order =
+    Encode.object
+        [ ( "cargo", encodeNamed cargoKinds order.cargo )
+        , ( "action", encodeNamed transportActions order.action )
+        , ( "amount", Encode.int order.amount )
+        ]
+
+
+cargoKinds : List ( String, CargoKind )
+cargoKinds =
+    [ ( "ironium", Ironium ), ( "boranium", Boranium ), ( "germanium", Germanium ), ( "colonists", Colonists ), ( "fuel", Fuel ) ]
+
+
+transportActions : List ( String, TransportAction )
+transportActions =
+    [ ( "loadAll", LoadAll )
+    , ( "unloadAll", UnloadAll )
+    , ( "loadExactly", LoadExactly )
+    , ( "unloadExactly", UnloadExactly )
+    , ( "fillTo", FillTo )
+    , ( "waitFor", WaitFor )
+    , ( "loadDunnage", LoadDunnage )
+    , ( "setAmountTo", SetAmountTo )
+    , ( "setWaypointTo", SetWaypointTo )
+    ]
+
+
+{-| The tests check that no value is missing in the lists: it would be null.
+-}
+encodeNamed : List ( String, a ) -> a -> Encode.Value
+encodeNamed values value =
+    values |> List.filter (Tuple.second >> (==) value) |> List.head |> Maybe.map (Tuple.first >> Encode.string) |> Maybe.withDefault Encode.null
 
 
 named : String -> List ( String, a ) -> Decoder a
@@ -1492,17 +1660,19 @@ seenFleet =
 
 minefield : Decoder Minefield
 minefield =
-    Decode.map3 Minefield
+    Decode.map4 Minefield
         point
         (Decode.field "owner" Decode.int)
+        (Decode.field "number" Decode.int)
         (Decode.field "radius" Decode.int)
 
 
 packet : Decoder Packet
 packet =
-    Decode.map5 Packet
+    Decode.map6 Packet
         point
         (Decode.field "owner" Decode.int)
+        (Decode.field "number" Decode.int)
         (Decode.field "warp" Decode.int)
         (Decode.field "destination" (Decode.map PlanetId Decode.int))
         (Decode.field "minerals" minerals)
@@ -1510,23 +1680,28 @@ packet =
 
 salvage : Decoder Salvage
 salvage =
-    Decode.map3 Salvage
+    Decode.map4 Salvage
         point
         (Decode.field "owner" Decode.int)
+        (Decode.field "number" Decode.int)
         (Decode.field "minerals" minerals)
 
 
 wormhole : Decoder Wormhole
 wormhole =
-    Decode.map2 Wormhole
+    Decode.map4 Wormhole
         point
+        (Decode.field "owner" Decode.int)
+        (Decode.field "number" Decode.int)
         (Decode.field "destination" (Decode.nullable point))
 
 
 trader : Decoder Trader
 trader =
-    Decode.map3 Trader
+    Decode.map5 Trader
         point
+        (Decode.field "owner" Decode.int)
+        (Decode.field "number" Decode.int)
         (Decode.field "warp" Decode.int)
         (Decode.field "course" (Decode.nullable course))
 

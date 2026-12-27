@@ -20,6 +20,7 @@ type Action
     | SelectFirst
     | MoveMessage Messages.Move
     | GotoMessage
+    | DeleteWaypoint { previous : Bool }
 
 
 {-| `code` is the place of the key on the keyboard, and `key` what it writes.
@@ -127,6 +128,12 @@ action { code, key, shift, repeated } =
 
                 ( "enter", False ) ->
                     once GotoMessage
+
+                ( "delete", False ) ->
+                    Just (DeleteWaypoint { previous = False })
+
+                ( "backspace", False ) ->
+                    Just (DeleteWaypoint { previous = True })
 
                 _ ->
                     Nothing

@@ -1,4 +1,4 @@
-module Pane exposing (Bar, cargoGauge, fuelGauge, gauge, mineralColor, minerals, rows, scheduleColor, section)
+module Pane exposing (Bar, cargoGauge, fuelGauge, gauge, mineralColor, mineralText, minerals, rows, scheduleColor, section)
 
 {-| What the command pane and the summary draw in the same way.
 -}
@@ -6,6 +6,7 @@ module Pane exposing (Bar, cargoGauge, fuelGauge, gauge, mineralColor, minerals,
 import Format exposing (number)
 import Html exposing (Html, dd, div, dl, dt, h3, span, text)
 import Html.Attributes exposing (attribute, class, style)
+import Orders
 import Turn exposing (CargoKind(..), Fleet, Production)
 
 
@@ -29,18 +30,7 @@ minerals : List ( String, Int ) -> Html msg
 minerals list =
     let
         color name =
-            case name of
-                "Ironium" ->
-                    "text-blue-400"
-
-                "Boranium" ->
-                    "text-green-400"
-
-                "Germanium" ->
-                    "text-yellow-300"
-
-                _ ->
-                    ""
+            [ Ironium, Boranium, Germanium ] |> List.filter (Orders.cargoName >> (==) name) |> List.map mineralText |> String.concat
     in
     dl [ class "grid grid-cols-2" ]
         (List.concatMap (\( name, amount ) -> [ dt [ class (color name) ] [ text name ], dd [ class "text-right" ] [ text (number amount ++ "kT") ] ]) list)
@@ -116,6 +106,22 @@ cargoGauge fleet =
 
         _ ->
             text ""
+
+
+mineralText : CargoKind -> String
+mineralText kind =
+    case kind of
+        Ironium ->
+            "text-blue-400"
+
+        Boranium ->
+            "text-green-400"
+
+        Germanium ->
+            "text-yellow-300"
+
+        _ ->
+            ""
 
 
 {-| Those of the original, darker for the ones under a white text.

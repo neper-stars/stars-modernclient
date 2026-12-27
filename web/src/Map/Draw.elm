@@ -26,8 +26,17 @@ roomForLabels size =
     round (size.width * size.height / 8000)
 
 
-draw : Settings -> Size -> Viewport -> Maybe Object -> Turn -> List Renderable
-draw settings size viewport selected turn =
+{-| `commanded` receives the orders: its route is shown, with its selected waypoint.
+-}
+type alias Marked =
+    { selected : Maybe Object
+    , commanded : Maybe Object
+    , waypoint : Int
+    }
+
+
+draw : Settings -> Size -> Viewport -> Marked -> Turn -> List Renderable
+draw settings size viewport ({ selected } as marked) turn =
     let
         project =
             Viewport.toScreen viewport
@@ -129,6 +138,7 @@ draw settings size viewport selected turn =
 
           else
             []
+        , drawCommanded project marked
         , drawSelected viewport.scale project turn selected
         ]
 
@@ -585,6 +595,28 @@ label align =
         , Text.font { size = 12, family = "'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" }
         , Text.align align
         ]
+
+
+drawCommanded : (Point -> Canvas.Point) -> Marked -> List Renderable
+drawCommanded project { commanded, waypoint } =
+    case commanded of
+        Just (Object.Fleet fleet) ->
+            [ Canvas.shapes [ stroke (Color.rgb255 0 255 255), lineWidth 1.5 ] (List.filterMap (route project) [ fleet ])
+            , fleet.route
+                |> List.map (\{ position } -> diamond 3 (project position))
+                |> Canvas.shapes [ fill (Color.rgb255 0 255 255) ]
+            , (if waypoint < 1 then
+                []
+
+               else
+                List.drop (waypoint - 1) fleet.route |> List.take 1
+              )
+                |> List.map (\{ position } -> diamond 7 (project position))
+                |> Canvas.shapes [ stroke Color.white, lineWidth 1.5 ]
+            ]
+
+        _ ->
+            []
 
 
 drawSelected : Float -> (Point -> Canvas.Point) -> Turn -> Maybe Object -> List Renderable

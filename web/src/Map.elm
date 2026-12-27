@@ -1,4 +1,4 @@
-module Map exposing (Model, Msg, commanded, init, locate, pan, place, refresh, reveal, select, selected, show, subscriptions, update, view, zoomIn, zoomOut)
+module Map exposing (Click, Event(..), Model, Msg, click, commanded, init, locate, pan, place, refresh, reveal, select, selected, show, subscriptions, update, view, zoomIn, zoomOut)
 
 {-| The map: moving, zooming, selecting.
 
@@ -22,6 +22,8 @@ import Map.Object as Object exposing (Object)
 import Map.Viewport as Viewport exposing (Place, Size, Viewport)
 import Process
 import Settings exposing (Settings)
+import Svg
+import Svg.Attributes
 import Task
 import Turn exposing (Point, Turn)
 
@@ -53,13 +55,48 @@ type alias Press =
     { start : ( Float, Float )
     , touch : Bool
     , moved : Bool
+    , keys : Keys
+    , handle : Maybe Handle
     }
+
+
+{-| A waypoint that the player moves, instead of the map: its number, the places before and after it, and where the
+pointer is.
+-}
+type alias Handle =
+    { waypoint : Int
+    , neighbours : List Point
+    , at : ( Float, Float )
+    }
+
+
+type alias Keys =
+    { shift : Bool, alt : Bool }
 
 
 type alias Pointer =
     { id : Int
     , touch : Bool
     , at : ( Float, Float )
+    , keys : Keys
+    }
+
+
+{-| What the player asks on the map. A click selects something, or not: see `click`.
+-}
+type Event
+    = Clicked Click
+    | DroppedWaypoint Int Click
+
+
+{-| `place` is under the pointer, and `objects` are those of the nearest place. `isNear` tells if the pointer is close enough to
+another place.
+-}
+type alias Click =
+    { place : Point
+    , objects : List Object
+    , isNear : Point -> Bool
+    , keys : Keys
     }
 
 
@@ -215,8 +252,50 @@ select turn object model =
             Ready { state | selected = Just object, commanded = orElse state.commanded }
 
 
-update : Turn -> Msg -> Model -> ( Model, Cmd Msg )
-update turn msg model =
+{-| `stops` are the places of the route that the player can change, the first one is where the fleet is.
+-}
+update : Turn -> List Point -> Msg -> Model -> ( Model, Cmd Msg, Maybe Event )
+update turn stops msg model =
+    let
+        ( updated, cmd ) =
+            move turn stops msg model
+    in
+    ( updated, cmd, event turn msg model )
+
+
+event : Turn -> Msg -> Model -> Maybe Event
+event turn msg model =
+    case ( msg, model ) of
+        ( PointerUp id, Ready { pointers, press, now } ) ->
+            case ( Dict.get id pointers, press ) of
+                ( Just at, Just one ) ->
+                    let
+                        clickAt point =
+                            { place = Viewport.fromScreen now point
+                            , objects = Object.near (reach one) now point turn
+                            , isNear = \other -> distance point (Viewport.toScreen now other) <= reach one
+                            , keys = one.keys
+                            }
+                    in
+                    case ( one.moved, one.handle ) of
+                        ( False, _ ) ->
+                            Just (Clicked (clickAt one.start))
+
+                        ( True, Just { waypoint } ) ->
+                            Just (DroppedWaypoint waypoint (clickAt at))
+
+                        ( True, Nothing ) ->
+                            Nothing
+
+                _ ->
+                    Nothing
+
+        _ ->
+            Nothing
+
+
+move : Turn -> List Point -> Msg -> Model -> ( Model, Cmd Msg )
+move turn stops msg model =
     case ( msg, model ) of
         ( Resized, _ ) ->
             ( model, measure )
@@ -257,13 +336,13 @@ update turn msg model =
             ( model, Cmd.none )
 
         ( _, Ready state ) ->
-            updateReady turn msg state |> Tuple.mapFirst Ready
+            updateReady turn stops msg state |> Tuple.mapFirst Ready
 
 
-updateReady : Turn -> Msg -> State -> ( State, Cmd Msg )
-updateReady turn msg state =
+updateReady : Turn -> List Point -> Msg -> State -> ( State, Cmd Msg )
+updateReady turn stops msg state =
     case msg of
-        PointerDown { id, touch, at } ->
+        PointerDown { id, touch, at, keys } ->
             if Dict.size state.pointers < 2 then
                 ( { state
                     | pointers = Dict.insert id at state.pointers
@@ -271,10 +350,14 @@ updateReady turn msg state =
                         case state.press of
                             Just press ->
                                 -- A second finger
-                                Just { press | moved = True }
+                                Just { press | moved = True, handle = Nothing }
 
                             Nothing ->
-                                Just { start = at, touch = touch, moved = False }
+                                let
+                                    press =
+                                        { start = at, touch = touch, moved = False, keys = keys, handle = Nothing }
+                                in
+                                Just { press | handle = handleAt at (reach press) state.now stops }
                   }
                 , Cmd.none
                 )
@@ -294,30 +377,20 @@ updateReady turn msg state =
                             moveTo (Viewport.pinch ( last, other ) ( at, other ) state.now) moved
 
                         [] ->
-                            if press.moved || distance press.start at > tremble press then
-                                moveTo (Viewport.moveBy (Tuple.first at - Tuple.first last) (Tuple.second at - Tuple.second last) state.now) moved
+                            if not press.moved && distance press.start at <= tremble press then
+                                ( state, Cmd.none )
+
+                            else if press.handle /= Nothing then
+                                ( { moved | press = Just { press | moved = True, handle = Maybe.map (\handle -> { handle | at = at }) press.handle } }, Cmd.none )
 
                             else
-                                ( state, Cmd.none )
+                                moveTo (Viewport.moveBy (Tuple.first at - Tuple.first last) (Tuple.second at - Tuple.second last) state.now) moved
 
                 _ ->
                     ( state, Cmd.none )
 
         PointerUp id ->
-            case ( Dict.member id state.pointers, state.press ) of
-                ( True, Just press ) ->
-                    ( release id
-                        (if press.moved then
-                            state
-
-                         else
-                            click turn (Object.near (reach press) state.now press.start turn) state
-                        )
-                    , Cmd.none
-                    )
-
-                _ ->
-                    ( state, Cmd.none )
+            ( release id state, Cmd.none )
 
         PointerLost id ->
             ( release id state, Cmd.none )
@@ -392,18 +465,39 @@ revealPoint point state =
 {-| As in the original, the first click on a place shows what is there, and the others give the orders to what the player
 has there. Without anything of the player, they show the rest of what is there.
 -}
-click : Turn -> List Object -> State -> State
-click turn objects state =
+click : Turn -> List Object -> Model -> Model
+click turn objects model =
     let
         again =
-            Maybe.map Object.position state.selected == (List.head objects |> Maybe.map Object.position)
+            Maybe.map Object.position (selected model) == (List.head objects |> Maybe.map Object.position)
     in
-    case ( again, Object.command turn.player state.commanded objects ) of
-        ( True, Just object ) ->
-            { state | selected = Just object, commanded = Just object }
+    case ( again, Object.command turn.player (commanded model) objects, model ) of
+        ( True, Just object, Ready state ) ->
+            Ready { state | selected = Just object, commanded = Just object }
 
-        _ ->
-            { state | selected = Object.next state.selected objects }
+        ( _, _, Ready state ) ->
+            Ready { state | selected = Object.next state.selected objects }
+
+        ( _, _, Measuring _ ) ->
+            model
+
+
+{-| The waypoint under the pointer, but not where the fleet is.
+-}
+handleAt : ( Float, Float ) -> Float -> Viewport -> List Point -> Maybe Handle
+handleAt at within viewport stops =
+    stops
+        |> List.indexedMap (\index stop -> { waypoint = index, distance = distance at (Viewport.toScreen viewport stop) })
+        |> List.filter (\stop -> stop.waypoint > 0 && stop.distance <= within)
+        |> List.sortBy .distance
+        |> List.head
+        |> Maybe.map
+            (\{ waypoint } ->
+                { waypoint = waypoint
+                , neighbours = List.take 1 (List.drop (waypoint - 1) stops) ++ List.take 1 (List.drop (waypoint + 1) stops)
+                , at = at
+                }
+            )
 
 
 release : Int -> State -> State
@@ -487,8 +581,8 @@ margin =
 
 {-| The turn is the one of `Settings.shown`, and changes with the settings only.
 -}
-view : Settings -> Turn -> Model -> Html Msg
-view settings turn model =
+view : Settings -> Turn -> Int -> Model -> Html Msg
+view settings turn waypoint model =
     case model of
         Measuring _ ->
             div [ id mapId, class "relative size-full bg-black" ] []
@@ -513,13 +607,45 @@ view settings turn model =
                      ]
                         ++ pointerEvents
                     )
-                    [ viewImage settings turn state, viewFlash state ]
+                    [ viewImage settings turn waypoint state, viewFlash state, viewHandle state ]
                 , viewButtons
                 ]
 
 
-viewImage : Settings -> Turn -> State -> Html Msg
-viewImage settings turn state =
+{-| The flights to a waypoint and from it, while the player moves it.
+-}
+viewHandle : State -> Html msg
+viewHandle { now, press } =
+    case press |> Maybe.andThen .handle of
+        Just { neighbours, at } ->
+            let
+                ( x, y ) =
+                    at
+
+                line other =
+                    let
+                        ( ox, oy ) =
+                            Viewport.toScreen now other
+                    in
+                    Svg.line
+                        [ Svg.Attributes.x1 (String.fromFloat ox)
+                        , Svg.Attributes.y1 (String.fromFloat oy)
+                        , Svg.Attributes.x2 (String.fromFloat x)
+                        , Svg.Attributes.y2 (String.fromFloat y)
+                        , Svg.Attributes.stroke "#0ff"
+                        , Svg.Attributes.strokeWidth "1.5"
+                        , Svg.Attributes.strokeDasharray "6 4"
+                        ]
+                        []
+            in
+            Svg.svg [ Svg.Attributes.class "absolute inset-0 size-full pointer-events-none" ] (List.map line neighbours)
+
+        Nothing ->
+            text ""
+
+
+viewImage : Settings -> Turn -> Int -> State -> Html Msg
+viewImage settings turn waypoint state =
     let
         { x, y, scale } =
             Viewport.transform state.drawn state.now
@@ -538,11 +664,11 @@ viewImage settings turn state =
                 ++ ")"
             )
         ]
-        [ Html.Lazy.lazy5 viewCanvas settings state.size state.drawn state.selected turn ]
+        [ Html.Lazy.lazy7 viewCanvas settings state.size state.drawn state.selected state.commanded waypoint turn ]
 
 
-viewCanvas : Settings -> Size -> Viewport -> Maybe Object -> Turn -> Html Msg
-viewCanvas settings size drawn object turn =
+viewCanvas : Settings -> Size -> Viewport -> Maybe Object -> Maybe Object -> Int -> Turn -> Html Msg
+viewCanvas settings size drawn object receiver waypoint turn =
     let
         larger =
             { width = size.width + 2 * margin, height = size.height + 2 * margin }
@@ -550,7 +676,7 @@ viewCanvas settings size drawn object turn =
     div [ class "absolute", style "top" (px -margin), style "left" (px -margin) ]
         [ Canvas.toHtml ( round larger.width, round larger.height )
             []
-            (Map.Draw.draw settings larger (Viewport.moveBy margin margin drawn) object turn)
+            (Map.Draw.draw settings larger (Viewport.moveBy margin margin drawn) { selected = object, commanded = receiver, waypoint = waypoint } turn)
         ]
 
 
@@ -605,10 +731,11 @@ pointerEvents =
 
 pointer : Decoder Pointer
 pointer =
-    Decode.map3 Pointer
+    Decode.map4 Pointer
         pointerId
         (Decode.field "pointerType" (Decode.map ((==) "touch") Decode.string))
         offset
+        (Decode.map2 Keys (Decode.field "shiftKey" Decode.bool) (Decode.field "altKey" Decode.bool))
 
 
 pointerId : Decoder Int

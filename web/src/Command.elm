@@ -1,21 +1,24 @@
 module Command exposing (view)
 
-{-| The command pane of the original: the planet or the fleet of the player that receives the orders. Those for fleets cannot
-be given yet.
+{-| The command pane of the original: the planet or the fleet of the player that receives the orders.
 -}
 
 import Format exposing (number)
-import Html exposing (Html, button, dd, div, dl, dt, h2, li, section, span, text, ul)
-import Html.Attributes exposing (attribute, class, classList, disabled)
-import Html.Events exposing (onClick)
+import Html exposing (Html, button, div, h2, input, label, li, option, section, select, span, text, ul)
+import Html.Attributes as Attributes exposing (attribute, checked, class, classList, disabled, selected, type_, value)
+import Html.Events exposing (on, onCheck, onClick, targetValue)
+import Json.Decode as Decode
 import Map.Object as Object exposing (Object)
 import Orders
 import Pane
-import Turn exposing (Cargo, Economy, Fleet, Installations, Orders, Planet, PlanetId, PlanetScanner, Starbase, Turn, Waypoint)
+import Route
+import Turn exposing (Cargo, Economy, Fleet, Installations, Orders, Planet, PlanetId, PlanetScanner, Starbase, TargetKind(..), Turn, Waypoint)
+import WaypointTask
 
 
 {-| `previous` and `next` are the neighbours of the object in the report. `waypoint` is the selected one: 0 is where the
-fleet is. `production` is Nothing when the player cannot change anything.
+fleet is. `production` and `route` are Nothing when the player cannot change anything. `adding` is true when a click on the map
+adds a waypoint.
 -}
 type alias Config msg =
     { select : Object -> msg
@@ -24,6 +27,7 @@ type alias Config msg =
     , next : Maybe Object
     , waypoint : Int
     , production : Maybe { change : Planet -> msg, clear : Planet -> msg }
+    , route : Maybe { edit : Route.Edit -> msg, adding : Bool, setAdding : Bool -> msg }
     }
 
 
@@ -237,15 +241,15 @@ fleetTiles config turn fleet orders cargo =
             div [ class "font-bold opacity-70" ] [ text "In Deep Space" ]
     , Pane.section "Fleet Waypoints" (waypoints config turn fleet orders cargo)
     , Pane.section "Waypoint Task"
-        (text
-            ((if config.waypoint == 0 then
-                orders.here
+        (WaypointTask.view { change = config.route |> Maybe.map (\{ edit } -> Route.SetTask >> edit) }
+            turn
+            fleet
+            (case selectedWaypoint config fleet of
+                Just { position, to, task } ->
+                    { position = position, target = Just to, task = task }
 
-              else
-                fleet.route |> List.drop (config.waypoint - 1) |> List.head |> Maybe.andThen .task
-             )
-                |> Maybe.map Orders.describe
-                |> Maybe.withDefault "(no task here)"
+                Nothing ->
+                    { position = fleet.position, target = Nothing, task = orders.here }
             )
         )
     , Pane.section "Fuel & Cargo"
@@ -277,6 +281,17 @@ fleetTiles config turn fleet orders cargo =
         )
     , fleetsHere config "Other Fleets Here" turn (Object.Fleet fleet)
     ]
+
+
+{-| Nothing where the fleet is.
+-}
+selectedWaypoint : Config msg -> Fleet -> Maybe Waypoint
+selectedWaypoint { waypoint } fleet =
+    if waypoint == 0 then
+        Nothing
+
+    else
+        fleet.route |> List.drop (waypoint - 1) |> List.head
 
 
 {-| The selected waypoint tells the flight to it, and the first one, where the fleet is, the flight to the next one.
@@ -338,12 +353,114 @@ waypoints config turn fleet orders cargo =
 
             Nothing ->
                 Pane.rows [ ( "Next Way Pt", "" ) ]
-        , if orders.repeat then
-            div [ class "opacity-70" ] [ text "Repeat Orders" ]
+        , case config.route of
+            Just { edit, adding, setAdding } ->
+                div [ class "flex flex-col gap-1" ]
+                    [ selectedWaypoint config fleet |> Maybe.map (\waypoint -> div [ class "flex flex-col gap-1" ] [ targetChoice edit config.waypoint turn fleet waypoint, warpGauge edit waypoint ]) |> Maybe.withDefault (text "")
+                    , label [ class "flex gap-2 items-center" ]
+                        [ input [ type_ "checkbox", class "checkbox checkbox-sm", checked orders.repeat, onCheck (Route.SetRepeat >> edit) ] [], text "Repeat Orders" ]
+                    , div [ class "join" ]
+                        [ button
+                            [ class "join-item btn btn-sm"
+                            , classList [ ( "btn-primary", adding ) ]
+                            , attribute "aria-pressed"
+                                (if adding then
+                                    "true"
 
-          else
-            text ""
+                                 else
+                                    "false"
+                                )
+                            , onClick (setAdding (not adding))
+                            ]
+                            [ text "Add Way Points Mode" ]
+                        , button [ class "join-item btn btn-sm", disabled (selectedWaypoint config fleet == Nothing), onClick (edit (Route.Delete { previous = True })) ] [ text "Delete" ]
+                        ]
+                    ]
+
+            Nothing ->
+                if orders.repeat then
+                    div [ class "opacity-70" ] [ text "Repeat Orders" ]
+
+                else
+                    text ""
         ]
+
+
+{-| What is at the waypoint, when there are several things: a fleet moves, and a planet does not.
+-}
+targetChoice : (Route.Edit -> msg) -> Int -> Turn -> Fleet -> Waypoint -> Html msg
+targetChoice edit number_ turn fleet waypoint =
+    let
+        objects =
+            Object.at waypoint.position turn
+                |> List.filter (\object -> object /= Object.Fleet fleet)
+                |> List.map (\object -> ( Object.name turn object, Route.targetOf object ))
+
+        choices =
+            if List.any (Tuple.second >> .kind >> (==) ToPlanet) objects then
+                objects
+
+            else
+                ( Format.space waypoint.position, { kind = ToSpace, owner = 0, number = 0, position = waypoint.position } ) :: objects
+
+        chosen =
+            targetValue
+                |> Decode.andThen
+                    (\text_ ->
+                        case String.toInt text_ |> Maybe.andThen (\index -> List.drop index choices |> List.head) of
+                            Just ( _, target ) ->
+                                Decode.succeed (edit (Route.Move number_ target))
+
+                            Nothing ->
+                                Decode.fail "not in the list"
+                    )
+    in
+    if List.length choices < 2 then
+        text ""
+
+    else
+        select [ class "select select-sm w-full pointer-coarse:select-md", attribute "aria-label" "Waypoint target", on "change" chosen ]
+            (List.indexedMap (\index ( name, target ) -> option [ value (String.fromInt index), selected (target == waypoint.to) ] [ text name ]) choices)
+
+
+{-| After warp 10 comes the stargate, as in the original.
+-}
+warpGauge : (Route.Edit -> msg) -> Waypoint -> Html msg
+warpGauge edit { warp, stargate } =
+    let
+        changed =
+            targetValue
+                |> Decode.andThen
+                    (\typed ->
+                        case String.toInt typed of
+                            Just 11 ->
+                                Decode.succeed (edit (Route.SetWarp { warp = 0, stargate = True }))
+
+                            Just chosen ->
+                                Decode.succeed (edit (Route.SetWarp { warp = chosen, stargate = False }))
+
+                            Nothing ->
+                                Decode.fail "not a number"
+                    )
+    in
+    input
+        [ type_ "range"
+        , class "range range-sm w-full"
+        , attribute "aria-label" "Warp Factor"
+        , Attributes.min "0"
+        , Attributes.max "11"
+        , value
+            (String.fromInt
+                (if stargate then
+                    11
+
+                 else
+                    warp
+                )
+            )
+        , on "change" changed
+        ]
+        []
 
 
 fleetsHere : Config msg -> String -> Turn -> Object -> Html msg

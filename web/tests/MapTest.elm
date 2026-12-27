@@ -180,6 +180,7 @@ suite =
                                 Object.Packet
                                     { position = { x = planet.position.x - 30, y = planet.position.y + 40 }
                                     , owner = turn.player
+                                    , number = 0
                                     , warp = 7
                                     , destination = planet.id
                                     , minerals = { ironium = 1, boranium = 2, germanium = 3 }

@@ -1,11 +1,11 @@
-module Orders exposing (describe, destination, eta, task, timeTo, warpFactor, years)
+module Orders exposing (actionName, cargoName, describe, destination, eta, quikDrop, quikLoad, task, timeTo, waitLoad, warpFactor, years)
 
 {-| What a fleet of the player will do next, in the words of the original: PszGetDestName, PszGetETA and
 PszGetTaskName of report.c.
 -}
 
 import Format
-import Turn exposing (CargoKind(..), Fleet, Task(..), TransportAction(..), TransportOrder, Turn, Waypoint)
+import Turn exposing (CargoKind(..), Fleet, GateTrouble(..), Task(..), TransportAction(..), TransportOrder, Turn, Waypoint)
 
 
 none : String
@@ -86,22 +86,12 @@ eta turn fleet =
             none
 
 
-{-| Nothing for a stargate: we do not check yet if it is good enough for the fleet.
--}
 travelTime : Waypoint -> String
 travelTime waypoint =
-    case ( waypoint.stargate, waypoint.years ) of
-        ( True, _ ) ->
-            ""
-
-        ( False, Just time ) ->
-            String.fromInt time ++ "y"
-
-        ( False, Nothing ) ->
-            "Never"
+    waypoint.years |> Maybe.map (\time -> String.fromInt time ++ "y") |> Maybe.withDefault "Never"
 
 
-{-| From where the fleet is to its nth waypoint.
+{-| From where the fleet is to its nth waypoint, or the first reason why it may never be there.
 -}
 timeTo : Int -> Fleet -> String
 timeTo count fleet =
@@ -109,22 +99,29 @@ timeTo count fleet =
         legs =
             List.take count fleet.route
     in
-    if List.any .stargate legs then
-        ""
+    case ( List.filter (\leg -> leg.years == Nothing) legs, legs |> List.filterMap .years |> List.sum ) of
+        ( leg :: _, _ ) ->
+            case leg.gate of
+                GateDanger ->
+                    "Danger"
 
-    else if List.any (\leg -> leg.years == Nothing) legs then
-        "Never"
+                GateUnload ->
+                    "Unload"
 
-    else
-        case legs |> List.filterMap .years |> List.sum of
-            1 ->
-                "1 year"
+                GateUncertain ->
+                    "Uncertain"
 
-            total ->
-                String.fromInt total ++ " years"
+                _ ->
+                    "Never"
+
+        ( [], 1 ) ->
+            "1 year"
+
+        ( [], total ) ->
+            String.fromInt total ++ " years"
 
 
-warpFactor : Waypoint -> String
+warpFactor : { a | warp : Int, stargate : Bool } -> String
 warpFactor { warp, stargate } =
     if stargate then
         "Use Stargate"
@@ -201,16 +198,13 @@ describe order =
         LayMines Nothing ->
             "Lay Mine Field"
 
-        Patrol (Just range) ->
-            "Patrol " ++ String.fromInt range ++ "ly"
-
-        Patrol Nothing ->
-            "Patrol"
+        Patrol { range } ->
+            range |> Maybe.map (\distance -> "Patrol " ++ String.fromInt distance ++ "ly") |> Maybe.withDefault "Patrol"
 
         Route ->
             "Route"
 
-        Transfer ->
+        Transfer _ ->
             "Transfer Fleet"
 
 
@@ -255,6 +249,28 @@ transport list =
                 |> Maybe.withDefault "Transport"
 
 
+{-| The zip orders of the original.
+-}
+quikLoad : List TransportOrder
+quikLoad =
+    zip [ Ironium, Boranium, Germanium ] LoadAll 0
+
+
+quikDrop : List TransportOrder
+quikDrop =
+    zip [ Ironium, Boranium, Germanium, Colonists ] UnloadAll 0
+
+
+waitLoad : List TransportOrder
+waitLoad =
+    zip [ Ironium, Boranium, Germanium ] WaitFor 100
+
+
+zip : List CargoKind -> TransportAction -> Int -> List TransportOrder
+zip cargoes action amount =
+    List.map (\cargo -> { cargo = cargo, action = action, amount = amount }) cargoes ++ [ { cargo = Fuel, action = LoadDunnage, amount = 0 } ]
+
+
 transportOrder : TransportOrder -> String
 transportOrder { cargo, action, amount } =
     let
@@ -271,6 +287,39 @@ transportOrder { cargo, action, amount } =
         percent =
             " " ++ String.fromInt amount ++ "%"
     in
+    actionName cargo action
+        ++ (if List.member action [ LoadAll, UnloadAll, LoadDunnage ] then
+                ""
+
+            else if List.member action [ FillTo, WaitFor ] then
+                percent
+
+            else
+                exactly
+           )
+
+
+cargoName : CargoKind -> String
+cargoName cargo =
+    case cargo of
+        Ironium ->
+            "Ironium"
+
+        Boranium ->
+            "Boranium"
+
+        Germanium ->
+            "Germanium"
+
+        Colonists ->
+            "Colonists"
+
+        Fuel ->
+            "Fuel"
+
+
+actionName : CargoKind -> TransportAction -> String
+actionName cargo action =
     case action of
         LoadAll ->
             "Load All Available"
@@ -279,16 +328,16 @@ transportOrder { cargo, action, amount } =
             "Unload All"
 
         LoadExactly ->
-            "Load Exactly" ++ exactly
+            "Load Exactly"
 
         UnloadExactly ->
-            "Unload Exactly" ++ exactly
+            "Unload Exactly"
 
         FillTo ->
-            "Fill Up to" ++ percent
+            "Fill Up to"
 
         WaitFor ->
-            "Wait for" ++ percent
+            "Wait for"
 
         LoadDunnage ->
             if cargo == Fuel then
@@ -298,7 +347,7 @@ transportOrder { cargo, action, amount } =
                 "Load Dunnage"
 
         SetAmountTo ->
-            "Set Amount to" ++ exactly
+            "Set Amount to"
 
         SetWaypointTo ->
-            "Set Waypoint to" ++ exactly
+            "Set Waypoint to"

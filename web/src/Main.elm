@@ -20,6 +20,7 @@ import Race
 import Report
 import Research
 import Review
+import Route
 import Scores
 import Settings exposing (Settings)
 import Settings.Storage exposing (Saved)
@@ -55,7 +56,7 @@ init flags =
             Decode.decodeValue (Decode.field "submits" Decode.bool) flags |> Result.withDefault False
 
         model =
-            { choosesTurn = choosesTurn, submits = submits, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, submitting = Nothing, dialog = NoDialog, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init, scores = Scores.init, research = Research.init, technologies = Technologies.init }
+            { choosesTurn = choosesTurn, submits = submits, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, waiting = False, plotting = Nothing, queued = [], submitting = Nothing, dialog = NoDialog, adding = False, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init, scores = Scores.init, research = Research.init, technologies = Technologies.init }
     in
     if choosesTurn then
         ( model, Cmd.none )
@@ -66,6 +67,10 @@ init flags =
 
 {-| `opening` is the last request for a turn, and `previewing` the last one for a preview: the answers to the others are
 ignored. `submitting` is Nothing when the orders are not being sent. `submits` is false when the host cannot send them.
+
+What the player does to a fleet needs the turn with their last orders. Until the engine gives it (`waiting`), or the warp of a
+new leg (`plotting`), it goes to `queued`. `adding` is true when a click on the map adds a waypoint.
+
 -}
 type alias Model =
     { choosesTurn : Bool
@@ -73,8 +78,12 @@ type alias Model =
     , lastRequest : RequestId
     , opening : RequestId
     , previewing : RequestId
+    , waiting : Bool
+    , plotting : Maybe { id : RequestId, waypoint : Int }
+    , queued : List Msg
     , submitting : Maybe RequestId
     , dialog : Dialog
+    , adding : Bool
     , loading : Bool
     , problem : Maybe String
     , saved : Saved
@@ -148,6 +157,8 @@ type Msg
     | SetSettings Settings
     | KeyPressed Keyboard.Action
     | Give Order
+    | EditRoute Int Route.Edit
+    | SetAdding Bool
     | Undo
     | Review
     | CloseDialog
@@ -197,10 +208,22 @@ update msg model =
 
         GotAnswer id (Ok (Bridge.Previewed changes)) ->
             if id == model.previewing then
-                ( { model | game = Maybe.map (\game -> setTurn model.settings (Turn.apply changes game.received) game) model.game }, Cmd.none )
+                settle { model | waiting = False, game = Maybe.map (\game -> setTurn model.settings (Turn.apply changes game.received) game) model.game }
 
             else
                 ( model, Cmd.none )
+
+        GotAnswer id (Ok (Bridge.Plotted route)) ->
+            case model.plotting of
+                Just plotting ->
+                    if id == plotting.id then
+                        giveRoute plotting.waypoint route { model | plotting = Nothing }
+
+                    else
+                        ( model, Cmd.none )
+
+                Nothing ->
+                    ( model, Cmd.none )
 
         GotAnswer _ (Ok Bridge.Saved) ->
             ( model, Cmd.none )
@@ -225,6 +248,9 @@ update msg model =
             else if Just id == model.submitting then
                 ( { model | submitting = Nothing, problem = Just error.message }, Cmd.none )
 
+            else if id == model.previewing || Just id == Maybe.map .id model.plotting then
+                ( { model | waiting = False, plotting = Nothing, queued = [], problem = Just error.message }, Cmd.none )
+
             else
                 ( { model | problem = Just error.message }, Cmd.none )
 
@@ -235,15 +261,20 @@ update msg model =
             case model.game of
                 Just game ->
                     let
-                        ( map, cmd ) =
-                            Map.update game.shown mapMsg game.map
-                    in
-                    if Map.place map == Map.place game.map then
-                        ( { model | game = Just (setMap map game) }, Cmd.map MapMsg cmd )
+                        ( map, cmd, event ) =
+                            Map.update game.shown (movable model game) mapMsg game.map
 
-                    else
-                        save { model | game = Just (setMap map game) }
-                            |> Tuple.mapSecond (\saving -> Cmd.batch [ saving, Cmd.map MapMsg cmd ])
+                        ( moved, saving ) =
+                            if Map.place map == Map.place game.map then
+                                ( { model | game = Just (setMap map game) }, Cmd.none )
+
+                            else
+                                save { model | game = Just (setMap map game) }
+
+                        ( done, doing ) =
+                            event |> Maybe.map (\one -> onMap one moved) |> Maybe.withDefault ( moved, Cmd.none )
+                    in
+                    ( done, Cmd.batch [ saving, Cmd.map MapMsg cmd, doing ] )
 
                 Nothing ->
                     ( model, Cmd.none )
@@ -319,6 +350,16 @@ update msg model =
 
         Give order ->
             give [ order ] model
+
+        EditRoute number change ->
+            if model.waiting || model.plotting /= Nothing then
+                ( { model | queued = model.queued ++ [ msg ] }, Cmd.none )
+
+            else
+                editRoute number change model
+
+        SetAdding adding ->
+            ( { model | adding = adding }, Cmd.none )
 
         Undo ->
             changeDraft Draft.undo model
@@ -404,6 +445,9 @@ open turn saved model =
                     , settings = settings
                     , dialog = NoDialog
                     , submitting = Nothing
+                    , plotting = Nothing
+                    , queued = []
+                    , adding = False
                     , game = Just game
                     , problem =
                         case saved of
@@ -419,12 +463,167 @@ open turn saved model =
 
 setTurn : Settings -> Turn -> Game -> Game
 setTurn settings turn game =
-    { game | turn = turn, shown = Settings.shown settings turn, map = Map.refresh turn game.map }
+    let
+        map =
+            Map.refresh turn game.map
+    in
+    { game
+        | turn = turn
+        , shown = Settings.shown settings turn
+        , map = map
+        , waypoint = min game.waypoint (commandedFleet { turn = turn, map = map } |> Maybe.map (.route >> List.length) |> Maybe.withDefault 0)
+    }
+
+
+{-| The fleet of the player that receives the orders.
+-}
+commandedFleet : { a | turn : Turn, map : Map.Model } -> Maybe Turn.Fleet
+commandedFleet { turn, map } =
+    case Map.commanded map of
+        Just (Object.Fleet { owner, number }) ->
+            Turn.fleetWith { owner = owner, number = number } turn
+
+        _ ->
+            Nothing
 
 
 focusDialog : Cmd Msg
 focusDialog =
     Browser.Dom.focus "dialog" |> Task.attempt (always NoOp)
+
+
+
+-- WAYPOINTS
+
+
+{-| The route that the player can change on the map.
+-}
+movable : Model -> Game -> List Turn.Point
+movable model game =
+    commandedFleet game |> Maybe.andThen (ifOrders model game) |> Maybe.map Route.stops |> Maybe.withDefault []
+
+
+onMap : Map.Event -> Model -> ( Model, Cmd Msg )
+onMap event model =
+    case ( event, model.game ) of
+        ( Map.Clicked click, Just game ) ->
+            case ( model.adding || click.keys.shift || click.keys.alt, commandedFleet game |> Maybe.andThen (ifOrders model game) ) of
+                ( True, Just fleet ) ->
+                    update (EditRoute fleet.number (Route.Add { to = clickedTarget fleet click, hurry = click.keys.alt })) model
+
+                _ ->
+                    ( { model | game = Just (selectOnMap click game) }, Cmd.none )
+
+        ( Map.DroppedWaypoint waypoint click, Just game ) ->
+            case commandedFleet game of
+                Just fleet ->
+                    if (Route.stops fleet |> List.drop waypoint |> List.head) == Just (clickedTarget fleet click).position then
+                        ( model, Cmd.none )
+
+                    else
+                        update (EditRoute fleet.number (Route.Move waypoint (clickedTarget fleet click))) model
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        ( _, Nothing ) ->
+            ( model, Cmd.none )
+
+
+{-| The nearest object, or else a place in space. A fleet does not follow itself.
+-}
+clickedTarget : Turn.Fleet -> Map.Click -> Turn.Target
+clickedTarget fleet { place, objects } =
+    let
+        space position =
+            { kind = Turn.ToSpace, owner = 0, number = 0, position = position }
+    in
+    case objects |> List.map Route.targetOf |> List.filter ((/=) (Route.targetOf (Object.Fleet fleet))) of
+        target :: _ ->
+            target
+
+        [] ->
+            space (objects |> List.head |> Maybe.map Object.position |> Maybe.withDefault place)
+
+
+{-| A click on a waypoint of the fleet that receives the orders selects it too.
+-}
+selectOnMap : Map.Click -> Game -> Game
+selectOnMap click game =
+    let
+        clicked =
+            setMap (Map.click game.shown click.objects game.map) game
+
+        isHere place =
+            case click.objects of
+                object :: _ ->
+                    Object.position object == place
+
+                [] ->
+                    click.isNear place
+
+        waypoint =
+            commandedFleet clicked
+                |> Maybe.map Route.stops
+                |> Maybe.withDefault []
+                |> List.indexedMap Tuple.pair
+                |> List.filter (Tuple.second >> isHere)
+                |> List.head
+    in
+    if Map.commanded clicked.map == Map.commanded game.map then
+        { clicked | waypoint = waypoint |> Maybe.map Tuple.first |> Maybe.withDefault clicked.waypoint }
+
+    else
+        clicked
+
+
+{-| When the engine must choose the warp of a leg, the order is given after its answer.
+-}
+editRoute : Int -> Route.Edit -> Model -> ( Model, Cmd Msg )
+editRoute number change model =
+    let
+        outcome =
+            model.game
+                |> Maybe.andThen
+                    (\game ->
+                        Turn.fleetWith { owner = game.turn.player, number = number } game.turn
+                            |> Maybe.andThen (ifOrders model game)
+                            |> Maybe.andThen (Route.edit game.turn game.waypoint change)
+                            |> Maybe.map (Tuple.pair game)
+                    )
+    in
+    case outcome of
+        Just ( game, { route, plot, waypoint } ) ->
+            case plot of
+                Just leg ->
+                    let
+                        id =
+                            Bridge.next model.lastRequest
+                    in
+                    ( { model | lastRequest = id, plotting = Just { id = id, waypoint = waypoint } }, Bridge.plot id (Draft.orders game.draft) route leg )
+
+                Nothing ->
+                    giveRoute waypoint route model
+
+        Nothing ->
+            settle model
+
+
+giveRoute : Int -> Order.RouteOrder -> Model -> ( Model, Cmd Msg )
+giveRoute waypoint route model =
+    give [ Order.ChangeRoute route ] { model | game = Maybe.map (\game -> { game | waypoint = waypoint }) model.game }
+
+
+{-| Does what the player asked while the engine was busy.
+-}
+settle : Model -> ( Model, Cmd Msg )
+settle model =
+    case ( model.waiting || model.plotting /= Nothing, model.queued ) of
+        ( False, msg :: others ) ->
+            update msg { model | queued = others }
+
+        _ ->
+            ( model, Cmd.none )
 
 
 
@@ -511,19 +710,19 @@ preview model =
                     { model | lastRequest = id, previewing = id }
             in
             if List.isEmpty orders then
-                ( { asked
-                    | game =
-                        if game.turn == game.received then
-                            Just game
+                settle
+                    { asked
+                        | waiting = False
+                        , game =
+                            if game.turn == game.received then
+                                Just game
 
-                        else
-                            Just (setTurn model.settings game.received game)
-                  }
-                , Cmd.none
-                )
+                            else
+                                Just (setTurn model.settings game.received game)
+                    }
 
             else
-                ( asked, Bridge.preview id orders )
+                ( { asked | waiting = True }, Bridge.preview id orders )
 
         Nothing ->
             ( model, Cmd.none )
@@ -592,6 +791,14 @@ press action model =
             case model.game |> Maybe.andThen (\{ turn, messages } -> Messages.current turn.messages messages |> Maybe.andThen (Messages.target turn)) of
                 Just target ->
                     update (GoTo target) model
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        Keyboard.DeleteWaypoint next ->
+            case model.game |> Maybe.andThen commandedFleet of
+                Just { number } ->
+                    update (EditRoute number (Route.Delete next)) model
 
                 Nothing ->
                     ( model, Cmd.none )
@@ -797,7 +1004,7 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
         [ div [ class "grow min-w-0 min-h-0 flex flex-col xl:order-2" ]
             [ -- Lazy, or a movement of the mouse on the map erases what the player types in a field
               Html.map SetSettings (Html.Lazy.lazy2 Toolbar.view turn.designs settings)
-            , div [ class "grow min-h-0" ] [ Html.map MapMsg (Map.view settings shown map) ]
+            , div [ class "grow min-h-0" ] [ Html.map MapMsg (Map.view settings shown waypoint map) ]
             ]
         , div [ class "md:w-80 max-md:h-2/5 shrink-0 overflow-y-auto bg-base-200 xl:contents" ]
             [ aside [ class "p-4 xl:order-3 xl:w-80 xl:shrink-0 xl:overflow-y-auto xl:bg-base-200" ]
@@ -816,7 +1023,18 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                             Report.neighbours turn report object
                     in
                     div [ class "p-4 xl:order-1 xl:w-72 xl:shrink-0 xl:overflow-y-auto xl:bg-base-200" ]
-                        [ Command.view { select = SelectAndReveal, selectWaypoint = SelectWaypoint, previous = previous, next = next, waypoint = waypoint, production = ifOrders model game { change = OpenProduction, clear = \planet -> Give (Order.ChangeQueue planet.id []) } } turn object ]
+                        [ Command.view
+                            { select = SelectAndReveal
+                            , selectWaypoint = SelectWaypoint
+                            , previous = previous
+                            , next = next
+                            , waypoint = waypoint
+                            , production = ifOrders model game { change = OpenProduction, clear = \planet -> Give (Order.ChangeQueue planet.id []) }
+                            , route = commandedFleet game |> Maybe.andThen (\{ number } -> ifOrders model game { edit = EditRoute number, adding = model.adding, setAdding = SetAdding })
+                            }
+                            turn
+                            object
+                        ]
 
                 Nothing ->
                     text ""

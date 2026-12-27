@@ -48,13 +48,14 @@ test("the waypoints of a fleet", async ({ page }) => {
   await expect(value("Next Way Pt")).toHaveText("Status");
   await expect(value("Travel Time")).toHaveText("1 year");
   await expect(pane.getByText("22mg")).toBeVisible();
-  await expect(pane.getByText("(no task here)")).toBeVisible();
+  await expect(pane.getByRole("combobox", { name: "Waypoint Task" })).toHaveValue("(no task here)");
   await expect(pane.getByText("79 of 450mg")).toBeVisible();
   await pane.getByRole("button", { name: "Gates" }).click();
   await expect(value("Coming From")).toHaveText("Status");
   await expect(value("Travel Time")).toHaveText("9 years");
   await expect(pane.getByText("417mg")).toBeVisible();
-  await expect(pane.getByText("Load All Available")).toBeVisible();
+  await expect(pane.getByRole("combobox", { name: "Waypoint Task" })).toHaveValue("Transport");
+  await expect(pane.getByRole("combobox", { name: "Colonists" })).toHaveValue("Load All Available");
   // Another fleet starts from where it is
   await pane.getByRole("button", { name: "Next" }).click();
   await expect(pane.getByRole("button", { pressed: true })).toHaveCount(1);

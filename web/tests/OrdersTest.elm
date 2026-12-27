@@ -26,7 +26,7 @@ suite =
              , ( Transport [], "Transport" )
              , ( LayMines (Just 3), "Lay Mine Field 3y" )
              , ( LayMines Nothing, "Lay Mine Field" )
-             , ( Patrol (Just 150), "Patrol 150ly" )
+             , ( Patrol { range = Just 150, warp = Nothing }, "Patrol 150ly" )
              ]
                 |> List.map (\( task, expected ) -> test expected <| \() -> Orders.describe task |> Expect.equal expected)
             )
@@ -57,7 +57,7 @@ toTask : Here -> Task
 toTask present =
     case present of
         Patrolling ->
-            Patrol Nothing
+            Patrol { range = Nothing, warp = Nothing }
 
         Waiting ->
             Transport [ order Ironium WaitFor 80 ]
@@ -79,7 +79,7 @@ order cargo action amount =
 
 flight : Waypoint
 flight =
-    { position = { x = 10, y = 20 }, name = "Status", warp = 7, stargate = False, years = Just 2, fuel = 0, task = Just Colonize }
+    { position = { x = 10, y = 20 }, name = "Status", to = { kind = Turn.ToPlanet, owner = 0, number = 1, position = { x = 10, y = 20 } }, warp = 7, stargate = False, years = Just 2, gate = Turn.GateFine, fuel = 0, task = Just Colonize }
 
 
 shows : String -> Maybe Here -> Waypoint -> List String -> Test

@@ -1,4 +1,4 @@
-port module Bridge exposing (Answer(..), Error, RequestId, first, loadTurn, next, preview, responses, saveDraft, saveSettings, submit)
+port module Bridge exposing (Answer(..), Error, RequestId, first, loadTurn, next, plot, preview, responses, saveDraft, saveSettings, submit)
 
 {-| Calls to the host and to the engine, through web/js/bridge.js.
 
@@ -10,7 +10,7 @@ request can be ignored.
 import Draft exposing (Draft)
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
-import Order exposing (Order)
+import Order exposing (Order, RouteOrder)
 import Turn exposing (Changes, Turn)
 
 
@@ -50,6 +50,7 @@ next (RequestId id) =
 type Answer
     = Loaded { turn : Turn, draft : Result String Draft }
     | Previewed Changes
+    | Plotted RouteOrder
     | Saved
     | Submitted
 
@@ -64,6 +65,13 @@ loadTurn id =
 preview : RequestId -> List Order -> Cmd msg
 preview id orders =
     call id "preview" [ ( "orders", Encode.list Order.encode orders ) ]
+
+
+{-| The route with the best warp for one of its legs, after these orders.
+-}
+plot : RequestId -> List Order -> RouteOrder -> { leg : Int, hurry : Bool } -> Cmd msg
+plot id orders route { leg, hurry } =
+    call id "plot" [ ( "orders", Encode.list Order.encode orders ), ( "route", Order.encodeRoute route ), ( "leg", Encode.int leg ), ( "hurry", Encode.bool hurry ) ]
 
 
 {-| In this browser, until the submission.
@@ -134,6 +142,9 @@ answerTo name =
 
         "preview" ->
             Decode.map Previewed Turn.changes
+
+        "plot" ->
+            Decode.map Plotted Order.routeOrder
 
         "saveDraft" ->
             Decode.succeed Saved

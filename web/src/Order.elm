@@ -1,4 +1,4 @@
-module Order exposing (Order(..), PlanetSettings, Research, decoder, describe, encode, replaces, submission)
+module Order exposing (Leg, Order(..), PlanetSettings, Research, RouteOrder, decoder, describe, encode, encodeRoute, replaces, routeOrder, submission)
 
 {-| What the player decides, as described in engine/game/orders.go. Orders say what the player wants, and not what
 changes: the last one for the same subject is enough.
@@ -7,13 +7,33 @@ changes: the last one for the same subject is enough.
 import Format
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
-import Turn exposing (PacketTarget, PlanetId(..), QueueItem, Turn)
+import Orders
+import Turn exposing (PacketTarget, PlanetId(..), QueueItem, Target, Task, Turn)
 
 
 type Order
     = ChangeResearch Research
     | ChangeSettings PlanetSettings
     | ChangeQueue PlanetId (List QueueItem)
+    | ChangeRoute RouteOrder
+
+
+{-| The whole route of a fleet of the player, and its task where it is.
+-}
+type alias RouteOrder =
+    { fleet : Int
+    , here : Maybe Task
+    , legs : List Leg
+    , repeat : Bool
+    }
+
+
+type alias Leg =
+    { to : Target
+    , warp : Int
+    , stargate : Bool
+    , task : Maybe Task
+    }
 
 
 {-| `next` can also be "same" or "lowest".
@@ -46,6 +66,9 @@ replaces new old =
 
         ( ChangeQueue a _, ChangeQueue b _ ) ->
             a == b
+
+        ( ChangeRoute a, ChangeRoute b ) ->
+            a.fleet == b.fleet
 
         _ ->
             False
@@ -89,6 +112,33 @@ describe turn order =
                 List.map (\item -> Format.production { name = Turn.productName id item turn, auto = item.auto, count = item.count }) items
             )
 
+        ChangeRoute { fleet, here, legs, repeat } ->
+            let
+                present =
+                    Turn.fleetWith { owner = turn.player, number = fleet } turn
+
+                -- The turn has the names, once the orders are done
+                names =
+                    present |> Maybe.map .route |> Maybe.withDefault []
+
+                named to =
+                    names |> List.filter (.to >> (==) to) |> List.head |> Maybe.map Format.waypoint |> Maybe.withDefault (Format.space to.position)
+
+                line where_ speed task =
+                    where_ ++ speed ++ (task |> Maybe.map (Orders.describe >> (++) " - ") |> Maybe.withDefault "")
+            in
+            ( present |> Maybe.map .name |> Maybe.withDefault ("Fleet #" ++ String.fromInt (fleet + 1))
+            , List.concat
+                [ here |> Maybe.map (Orders.describe >> List.singleton) |> Maybe.withDefault []
+                , List.map (\leg -> line (named leg.to) (", " ++ Orders.warpFactor leg) leg.task) legs
+                , if repeat then
+                    [ "Repeat Orders" ]
+
+                  else
+                    []
+                ]
+            )
+
 
 
 -- JSON
@@ -129,6 +179,31 @@ encode order =
             Encode.object
                 [ ( "production", Encode.object [ ( "planet", planetId planet ), ( "items", Encode.list Turn.encodeQueueItem items ) ] ) ]
 
+        ChangeRoute new ->
+            Encode.object [ ( "route", encodeRoute new ) ]
+
+
+encodeRoute : RouteOrder -> Encode.Value
+encodeRoute { fleet, here, legs, repeat } =
+    let
+        task =
+            Maybe.map Turn.encodeTask >> Maybe.withDefault Encode.null
+
+        leg one =
+            Encode.object
+                [ ( "to", Turn.encodeTarget one.to )
+                , ( "warp", Encode.int one.warp )
+                , ( "stargate", Encode.bool one.stargate )
+                , ( "task", task one.task )
+                ]
+    in
+    Encode.object
+        [ ( "fleet", Encode.int fleet )
+        , ( "here", task here )
+        , ( "legs", Encode.list leg legs )
+        , ( "repeat", Encode.bool repeat )
+        ]
+
 
 planetId : PlanetId -> Encode.Value
 planetId (PlanetId id) =
@@ -158,4 +233,22 @@ decoder =
             )
             |> Decode.map ChangeSettings
         , Decode.field "production" (Decode.map2 ChangeQueue planet (Decode.field "items" (Decode.list Turn.queueItem)))
+        , Decode.field "route" routeOrder |> Decode.map ChangeRoute
         ]
+
+
+routeOrder : Decoder RouteOrder
+routeOrder =
+    let
+        leg =
+            Decode.map4 Leg
+                (Decode.field "to" Turn.target)
+                (Decode.field "warp" Decode.int)
+                (Decode.field "stargate" Decode.bool)
+                (Decode.field "task" (Decode.nullable Turn.task))
+    in
+    Decode.map4 RouteOrder
+        (Decode.field "fleet" Decode.int)
+        (Decode.field "here" (Decode.nullable Turn.task))
+        (Decode.field "legs" (Decode.list leg))
+        (Decode.field "repeat" Decode.bool)
