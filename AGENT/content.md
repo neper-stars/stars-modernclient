@@ -78,11 +78,12 @@ Decided by the user:
 - **No limit of the original in `engine/game` or in Elm**: not the number of players, planets, designs or
   fields of research. What exists is named (`"weapons"`), not numbered, and comes with the game.
 
-- **Do not modify neper, astrum, houston, stars, stars-bot or craig-stars from here.** Add what is needed to
-  requests.md and ask the user. The user asked for the terraforming in houston (H6) and
-  two fixes found with it, nothing else.
-- **To use a local houston**: `go work init . ../../houston`. `go.work` is ignored by git, so `go.mod` must get the
-  released version before merging.
+- **Do not modify neper, astrum, stars, stars-bot or craig-stars from here.** Add what is needed to
+  requests.md and ask the user.
+- **Fix the bugs of houston in houston**, not around them (2026-12-27): on a branch there, with a test and a changelog
+  entry, merged into its `master`. The user releases it. Until then, `go.mod` has
+  `replace github.com/neper-stars/houston => ../../houston`. New features there still need a request (H3 to H5).
+- **Small coherent commits, merged with fast-forward** (linear history), without asking during phase 1. Never push.
 - **Never guess the rules or the interface of the original game.** Look in houston's
   `reversing_notes/`, craig-stars, or ask for a screenshot. When craig-stars and the original
   differ (`craig-stars/docs/changes.md`), the original wins: its engine generates the turns.
