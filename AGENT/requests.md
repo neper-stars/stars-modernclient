@@ -8,7 +8,7 @@ Not to be made from this repository: ask the user. Only H6 was accepted.
 |---|---------|-----|-----------|
 | H3 | Orders: message to players, race password | Complete the orders | Phase 4 |
 | H4 | Decode the remaining events of the `.m`, starting with the most frequent ones. Those about new planets are not in the file: the original makes them when it opens a turn (`FReadPlanet`), so the client must too | Messages | Phase 2, step by step |
-| H6 | Value of planets after terraforming. **Done** in `master`, to be released: `go.mod` has v0.11.0, that does not have it | Value view, summaries | Phase 1 |
+| H6 | Value of planets after terraforming. **Done** in v0.12.0 | Value view, summaries | Phase 1 |
 | H5 | Optional: `orders` without the "submitted" flag | "Save" without submitting | Optional, drafts do not need it |
 
 ## neper

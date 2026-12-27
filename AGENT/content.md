@@ -30,7 +30,7 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   assessment.md). Files
   separated from the rest (`engine/game`, `engine/legacy`). Phase 1 started on the
   branch `map`: the map shows everything, moves, zooms and selects, with the views of
-  the original and summaries. It needs the unreleased `master` of houston (request H6).
+  the original and summaries.
 
 ## Decisions
 
