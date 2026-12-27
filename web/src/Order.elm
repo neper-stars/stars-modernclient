@@ -8,7 +8,7 @@ import Format
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
 import Orders
-import Turn exposing (Cargo, PacketTarget, PlanetId(..), QueueItem, Target, Task, Turn)
+import Turn exposing (Cargo, Minerals, PacketTarget, PlanetId(..), QueueItem, Target, Task, Turn)
 
 
 type Order
@@ -18,6 +18,7 @@ type Order
     | ChangeQueue PlanetId (List QueueItem)
     | ChangeRoute RouteOrder
     | TransferCargo CargoTransfer
+    | GiveMinerals { planet : PlanetId, to : Target, minerals : Minerals }
     | RenameFleet { fleet : Int, name : String }
     | MoveShips { from : Int, to : Int, ships : List { design : Int, ships : Int } }
     | MergeFleets { into : Int, fleets : List Int }
@@ -130,9 +131,22 @@ describe turn order =
         name id =
             Turn.planetWith id turn |> Maybe.map .name |> Maybe.withDefault "Unknown"
 
-        -- A later order can have merged it with another one
         fleetName number =
-            Turn.fleetWith { owner = turn.player, number = number } turn |> Maybe.map .name |> Maybe.withDefault ("Fleet #" ++ String.fromInt (number + 1))
+            nameOfFleet { owner = turn.player, number = number }
+
+        -- A later order can have merged it with another one
+        nameOfFleet id =
+            Turn.fleetWith id turn |> Maybe.map .name |> Maybe.withDefault ("Fleet #" ++ String.fromInt (id.number + 1))
+
+        cargoLines other load =
+            "Cargo Transfer"
+                :: List.filterMap (cargoLine other)
+                    [ ( Turn.Fuel, load.fuel, "mg" )
+                    , ( Turn.Ironium, load.minerals.ironium, "kT" )
+                    , ( Turn.Boranium, load.minerals.boranium, "kT" )
+                    , ( Turn.Germanium, load.minerals.germanium, "kT" )
+                    , ( Turn.Colonists, load.colonists // 100, "kT" )
+                    ]
     in
     case order of
         ChangeResearch { percent, current, next } ->
@@ -221,35 +235,14 @@ describe turn order =
                         name (PlanetId with.number)
 
                     else
-                        fleetName with.number
-
-                line ( cargo, amount, unit ) =
-                    if amount == 0 then
-                        Nothing
-
-                    else
-                        Just
-                            (Orders.cargoName cargo
-                                ++ ": "
-                                ++ Format.number (abs amount)
-                                ++ unit
-                                ++ (if amount > 0 then
-                                        " <- " ++ other
-
-                                    else
-                                        " -> " ++ other
-                                   )
-                            )
+                        nameOfFleet { owner = with.owner, number = with.number }
             in
-            ( fleetName fleet
-            , "Cargo Transfer"
-                :: List.filterMap line
-                    [ ( Turn.Fuel, load.fuel, "mg" )
-                    , ( Turn.Ironium, load.minerals.ironium, "kT" )
-                    , ( Turn.Boranium, load.minerals.boranium, "kT" )
-                    , ( Turn.Germanium, load.minerals.germanium, "kT" )
-                    , ( Turn.Colonists, load.colonists // 100, "kT" )
-                    ]
+            ( fleetName fleet, cargoLines other load )
+
+        GiveMinerals { planet, to, minerals } ->
+            ( name planet
+            , cargoLines (nameOfFleet { owner = to.owner, number = to.number })
+                { minerals = { ironium = -minerals.ironium, boranium = -minerals.boranium, germanium = -minerals.germanium }, colonists = 0, fuel = 0 }
             )
 
         RenameFleet new ->
@@ -264,6 +257,28 @@ describe turn order =
         MergeFleets { into, fleets } ->
             ( fleetName into
             , [ "Merge Fleets: " ++ String.join ", " (List.map (\number -> "#" ++ String.fromInt (number + 1)) fleets) ]
+            )
+
+
+{-| What the giver of the orders takes, or gives when it is negative.
+-}
+cargoLine : String -> ( Turn.CargoKind, Int, String ) -> Maybe String
+cargoLine other ( cargo, amount, unit ) =
+    if amount == 0 then
+        Nothing
+
+    else
+        Just
+            (Orders.cargoName cargo
+                ++ ": "
+                ++ Format.number (abs amount)
+                ++ unit
+                ++ (if amount > 0 then
+                        " <- " ++ other
+
+                    else
+                        " -> " ++ other
+                   )
             )
 
 
@@ -319,6 +334,10 @@ encode order =
         TransferCargo { fleet, with, load } ->
             Encode.object
                 [ ( "transfer", Encode.object [ ( "fleet", Encode.int fleet ), ( "with", Turn.encodeTarget with ), ( "load", Turn.encodeCargo load ) ] ) ]
+
+        GiveMinerals { planet, to, minerals } ->
+            Encode.object
+                [ ( "gift", Encode.object [ ( "planet", planetId planet ), ( "to", Turn.encodeTarget to ), ( "minerals", Turn.encodeMinerals minerals ) ] ) ]
 
         RenameFleet { fleet, name } ->
             Encode.object [ ( "rename", Encode.object [ ( "fleet", Encode.int fleet ), ( "name", Encode.string name ) ] ) ]
@@ -394,6 +413,12 @@ decoder =
         , Decode.field "transfer"
             (Decode.map3 CargoTransfer (Decode.field "fleet" Decode.int) (Decode.field "with" Turn.target) (Decode.field "load" Turn.cargo))
             |> Decode.map TransferCargo
+        , Decode.field "gift"
+            (Decode.map3 (\from to minerals -> GiveMinerals { planet = from, to = to, minerals = minerals })
+                planet
+                (Decode.field "to" Turn.target)
+                (Decode.field "minerals" Turn.minerals)
+            )
         , Decode.field "rename"
             (Decode.map2 (\fleet name -> RenameFleet { fleet = fleet, name = name }) (Decode.field "fleet" Decode.int) (Decode.field "name" Decode.string))
         , Decode.field "ships"

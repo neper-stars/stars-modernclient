@@ -103,3 +103,17 @@ test("fleets are merged, split and renamed", async ({ page }) => {
   await expect(dialog).toContainText("Merge Fleets: #18, #20");
   await expect(dialog).toContainText("Santa Maria: 3 -> Santa Maria #19");
 });
+
+test("fuel is given to the fleet of another player", async ({ page }) => {
+  const { command, orders, pane } = await openTurn(page, "battle/game.xy", "battle/game.m1");
+  const dialog = page.getByRole("dialog");
+  await command("Fleets", "Stealth Scout #13");
+  await pane.getByRole("button", { name: /^Cargo .*Mini-Miner #6$/ }).click();
+  await expect(dialog.getByText("Colonists")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "<- Fuel" })).toBeDisabled(); // the player does not see any
+  await dialog.getByRole("button", { name: "-> Fuel" }).click({ modifiers: ["Shift"] });
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await orders(1);
+  await page.getByRole("button", { name: "Orders (1)" }).click();
+  await expect(dialog).toContainText(/Fuel: 10mg -> .*Mini-Miner #6/);
+});

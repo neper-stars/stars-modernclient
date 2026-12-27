@@ -66,11 +66,13 @@ module Turn exposing
     , decoder
     , designName
     , encodeCargo
+    , encodeMinerals
     , encodeQueueItem
     , encodeTarget
     , encodeTask
     , encodeTransport
     , fleetWith
+    , minerals
     , nameIn
     , planetAt
     , planetWith
@@ -1403,6 +1405,11 @@ cargo =
         minerals
         (Decode.field "colonists" Decode.int)
         (Decode.field "fuel" Decode.int)
+
+
+encodeMinerals : Minerals -> Encode.Value
+encodeMinerals { ironium, boranium, germanium } =
+    Encode.object [ ( "ironium", Encode.int ironium ), ( "boranium", Encode.int boranium ), ( "germanium", Encode.int germanium ) ]
 
 
 encodeCargo : Cargo -> Encode.Value

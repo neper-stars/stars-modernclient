@@ -35,6 +35,7 @@ type alias Config msg =
     , fleets :
         Maybe
             { cargo : Fleet -> Object -> msg
+            , gift : Planet -> Fleet -> msg
             , ships : Fleet -> Maybe Fleet -> msg
             , splitAll : Fleet -> msg
             , merge : Fleet -> msg
@@ -529,8 +530,11 @@ fleetsHere config title turn object =
         -- The fleet and the planet, or the fleet that receives the orders and the other one
         actionsOn other =
             case ( config.fleets, other, object ) of
-                ( Just actions, Object.Fleet fleet, Object.Planet _ ) ->
-                    if fleet.owner == turn.player && (fleet.orders |> Maybe.map (.cargoCapacity >> (<) 0) |> Maybe.withDefault False) then
+                ( Just actions, Object.Fleet fleet, Object.Planet planet ) ->
+                    if fleet.owner /= turn.player then
+                        [ action "Cargo" other (actions.gift planet fleet) ]
+
+                    else if fleet.orders |> Maybe.map (.cargoCapacity >> (<) 0) |> Maybe.withDefault False then
                         [ action "Cargo" other (actions.cargo fleet object) ]
 
                     else

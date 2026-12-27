@@ -1,6 +1,6 @@
 module CargoTest exposing (suite)
 
-import Cargo exposing (Msg(..), State)
+import Cargo exposing (Giver(..), Msg(..), State)
 import Example
 import Expect
 import Json.Decode as Decode
@@ -20,7 +20,7 @@ amounts ironium colonists fuel =
 -}
 state : { has : Cargo, room : Maybe { cargo : Int, fuel : Int } } -> State
 state right =
-    { fleet = 1
+    { from = FleetGives 1
     , with = { kind = ToFleet, owner = 0, number = 2, position = { x = 1, y = 1 } }
     , left = { name = "Left", has = amounts 10 1000 10, room = Just { cargo = 50, fuel = 100 } }
     , right = { name = "Right", has = right.has, room = right.room }
@@ -75,6 +75,43 @@ suite =
                 in
                 List.map (Order.encode >> Encode.encode 0 >> Decode.decodeString Order.decoder) orders
                     |> Expect.equal [ Ok (Order.TransferCargo { fleet = 1, with = planet.with, load = amounts 0 -400 0 }) ]
+        , test "a planet only gives minerals, to the fleets of others" <|
+            \() ->
+                case Decode.decodeString Turn.decoder Example.turn of
+                    Ok turn ->
+                        let
+                            homes =
+                                List.filter (\one -> one.owner == Just turn.player) turn.planets
+
+                            gifts =
+                                List.concatMap
+                                    (\home ->
+                                        turn.fleets
+                                            |> List.take 1
+                                            |> List.filterMap (\fleet -> Cargo.ofPlanet turn home { fleet | owner = turn.player + 1, position = home.position })
+                                    )
+                                    homes
+                                    |> List.take 1
+
+                            stock =
+                                homes |> List.filterMap .surface |> List.map .ironium |> List.take 1
+                        in
+                        Expect.all
+                            [ \_ -> List.map (Cargo.limits Ironium) gifts |> Expect.equal (List.map (\ironium -> { least = -ironium, most = 0 }) stock)
+                            , \_ ->
+                                List.concatMap (Cargo.update (Set Ironium -3) >> Cargo.orders) gifts
+                                    |> List.map (Order.encode >> Encode.encode 0 >> Decode.decodeString Order.decoder)
+                                    |> Expect.equal
+                                        (List.map2 (\home with -> Ok (Order.GiveMinerals { planet = home.id, to = with, minerals = { ironium = 3, boranium = 0, germanium = 0 } }))
+                                            homes
+                                            (List.map .with gifts)
+                                        )
+                            , \_ -> List.length gifts |> Expect.equal 1
+                            ]
+                            ()
+
+                    Err error ->
+                        Expect.fail (Decode.errorToString error)
         ]
 
 

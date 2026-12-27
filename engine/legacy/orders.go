@@ -72,7 +72,7 @@ func (c *compiler) add(o game.Order) error {
 	set := 0
 	for _, field := range []bool{
 		o.Research != nil, o.Colonies != nil, o.Settings != nil, o.Production != nil, o.Route != nil,
-		o.Rename != nil, o.Transfer != nil, o.Ships != nil, o.Merge != nil,
+		o.Rename != nil, o.Transfer != nil, o.Gift != nil, o.Ships != nil, o.Merge != nil,
 	} {
 		if field {
 			set++
@@ -99,6 +99,8 @@ func (c *compiler) add(o game.Order) error {
 		return c.file.RenameFleet(o.Rename.Fleet, o.Rename.Name)
 	case o.Transfer != nil:
 		return c.transfer(o.Transfer)
+	case o.Gift != nil:
+		return c.gift(o.Gift)
 	case o.Ships != nil:
 		return c.moveShips(o.Ships)
 	default:

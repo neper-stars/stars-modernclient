@@ -315,6 +315,24 @@ func (c *compiler) transfer(t *game.CargoTransfer) error {
 	return c.file.TransferCargo(t.Fleet, with, cargo)
 }
 
+func (c *compiler) gift(g *game.Gift) error {
+	p, ok := c.store.Planet(g.Planet)
+	if !ok || !c.mine(p.Owner) {
+		return fmt.Errorf("planet %d is not one of the player", g.Planet)
+	}
+	if g.To.Kind != game.TargetFleet || c.mine(g.To.Owner) {
+		return errors.New("gift to something else than a fleet of another player")
+	}
+	to, err := c.target(g.To)
+	if err != nil {
+		return err
+	}
+	if to.X != p.X || to.Y != p.Y {
+		return errors.New("gift to a fleet far away")
+	}
+	return c.file.GiveMinerals(g.Planet, to, g.Minerals.Ironium, g.Minerals.Boranium, g.Minerals.Germanium)
+}
+
 // takeOnlyWhatIsAllowed refuses to load what belongs to somebody else: the host would do it. The player can take back
 // what they just gave, and the minerals that the scanners of a thief show them this year.
 func (c *compiler) takeOnlyWhatIsAllowed(with game.Target, cargo orders.Cargo) error {

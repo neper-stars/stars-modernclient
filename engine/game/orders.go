@@ -25,6 +25,7 @@ type Order struct {
 	Route      *Route          `json:"route,omitempty"`
 	Rename     *Rename         `json:"rename,omitempty"`
 	Transfer   *CargoTransfer  `json:"transfer,omitempty"`
+	Gift       *Gift           `json:"gift,omitempty"`
 	Ships      *ShipTransfer   `json:"ships,omitempty"`
 	Merge      *Merge          `json:"merge,omitempty"`
 }
@@ -175,6 +176,13 @@ type CargoTransfer struct {
 	With  Target `json:"with"`
 	// Load is what the fleet takes. Negative amounts are what it gives.
 	Load Cargo `json:"load"`
+}
+
+// Gift gives minerals of a planet to a fleet of another player in orbit. What the fleet cannot hold stays on the planet.
+type Gift struct {
+	Planet   int      `json:"planet"`
+	To       Target   `json:"to"`
+	Minerals Minerals `json:"minerals"`
 }
 
 // ShipTransfer moves ships to another fleet at the same place, with their share of the cargo.

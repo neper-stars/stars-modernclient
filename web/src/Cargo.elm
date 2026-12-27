@@ -1,6 +1,7 @@
-module Cargo exposing (Msg(..), State, init, limits, orders, update, view)
+module Cargo exposing (Giver(..), Msg(..), State, init, limits, ofPlanet, orders, update, view)
 
-{-| The dialog where a fleet gives cargo to a planet or to another fleet, or takes it (TransferDlg in shipui.c of the
+{-| The dialog where a fleet gives cargo to a planet or to another fleet, or takes it, and where a planet gives to a fleet of
+another player (TransferDlg in shipui.c of the
 original, with the limits of ChgCargo in ship.c).
 -}
 
@@ -14,13 +15,18 @@ import Order exposing (Order)
 import Orders
 import Pane
 import Route
-import Turn exposing (Cargo, CargoKind(..), Fleet, Target, Turn)
+import Turn exposing (Cargo, CargoKind(..), Fleet, Planet, PlanetId, Target, Turn)
 
 
-{-| `load` is what the fleet takes, negative for what it gives.
+type Giver
+    = FleetGives Int
+    | PlanetGives PlanetId
+
+
+{-| `load` is what the giver takes, negative for what it gives.
 -}
 type alias State =
-    { fleet : Int
+    { from : Giver
     , with : Target
     , left : Side
     , right : Side
@@ -51,7 +57,7 @@ init turn fleet object =
     let
         state right kinds =
             fleetSide fleet
-                |> Maybe.map (\left -> { fleet = fleet.number, with = Route.targetOf object, left = left, right = right, kinds = kinds, load = none })
+                |> Maybe.map (\left -> { from = FleetGives fleet.number, with = Route.targetOf object, left = left, right = right, kinds = kinds, load = none })
     in
     case object of
         Object.Planet planet ->
@@ -105,6 +111,27 @@ init turn fleet object =
 
         _ ->
             Nothing
+
+
+{-| Only to a fleet of another player: ours take the cargo of our planets themselves.
+-}
+ofPlanet : Turn -> Planet -> Fleet -> Maybe State
+ofPlanet turn planet fleet =
+    if planet.owner == Just turn.player && fleet.owner /= turn.player && fleet.position == planet.position then
+        planet.surface
+            |> Maybe.map
+                (\minerals ->
+                    { from = PlanetGives planet.id
+                    , with = Route.targetOf (Object.Fleet fleet)
+                    , left = { name = planet.name, has = { none | minerals = minerals }, room = Nothing }
+                    , right = { name = fleet.name, has = none, room = Nothing }
+                    , kinds = [ Ironium, Boranium, Germanium ]
+                    , load = none
+                    }
+                )
+
+    else
+        Nothing
 
 
 none : Cargo
@@ -212,12 +239,21 @@ update (Set kind amount) state =
 
 
 orders : State -> List Order
-orders { fleet, with, load } =
-    if load == none then
-        []
+orders { from, with, load } =
+    case ( load == none, from ) of
+        ( True, _ ) ->
+            []
 
-    else
-        [ Order.TransferCargo { fleet = fleet, with = with, load = load } ]
+        ( False, FleetGives fleet ) ->
+            [ Order.TransferCargo { fleet = fleet, with = with, load = load } ]
+
+        ( False, PlanetGives planet ) ->
+            [ Order.GiveMinerals
+                { planet = planet
+                , to = with
+                , minerals = { ironium = -load.minerals.ironium, boranium = -load.minerals.boranium, germanium = -load.minerals.germanium }
+                }
+            ]
 
 
 type alias Config msg =

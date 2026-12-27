@@ -80,6 +80,8 @@ func (w *world) apply(order game.Order) error {
 		return err
 	case order.Transfer != nil:
 		return w.transfer(order.Transfer)
+	case order.Gift != nil:
+		return w.gift(order.Gift)
 	case order.Ships != nil:
 		return w.moveShips(order.Ships)
 	case order.Merge != nil:
@@ -184,6 +186,27 @@ func (w *world) transfer(t *game.CargoTransfer) error {
 		*other = less
 	}
 	*f.Cargo = plus(*f.Cargo, load)
+	return nil
+}
+
+func (w *world) gift(g *game.Gift) error {
+	p, err := w.planet(g.Planet)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(w.Fleets, func(f game.Fleet) bool { return f.Owner == g.To.Owner && f.Number == g.To.Number })
+	if g.To.Kind != game.TargetFleet || i < 0 || w.Fleets[i].Orders != nil || w.Fleets[i].Point != p.Point {
+		return errors.New("gift to something else than a fleet of another player in orbit")
+	}
+	gift := game.Cargo{Minerals: g.Minerals}
+	left := plus(game.Cargo{Minerals: *p.Surface}, negative(gift))
+	if lowest(gift) < 0 || lowest(left) < 0 {
+		return errors.New("more minerals than there are")
+	}
+	*p.Surface = left.Minerals
+	if with := w.Fleets[i].Cargo; with != nil {
+		*with = plus(*with, gift)
+	}
 	return nil
 }
 

@@ -147,14 +147,32 @@ func TestTransfer(t *testing.T) {
 	assert.Equal(t, 50, changes.Fleets[0].Cargo.Fuel)
 	assert.Equal(t, 350, changes.Fleets[1].Cargo.Fuel)
 
+	theirs := game.Fleet{Owner: 1, Number: 4, Point: turn.Planets[0].Point}
+	turn.Fleets = append(turn.Fleets, theirs)
+	visitor := game.Target{Kind: game.TargetFleet, Owner: 1, Number: 4}
+	give := func(to game.Target, ironium int) game.Order {
+		return game.Order{Gift: &game.Gift{Planet: 0, To: to, Minerals: game.Minerals{Ironium: ironium}}}
+	}
+	changes = preview(t, turn, give(visitor, 30))
+	require.Len(t, changes.Planets, 1)
+	assert.Equal(t, 70, changes.Planets[0].Surface.Ironium)
+	assert.Empty(t, changes.Fleets, "the player does not see the cargo")
+	changes = preview(t, turn, load(0, visitor, game.Cargo{Fuel: -20}))
+	require.Len(t, changes.Fleets, 1)
+	assert.Equal(t, 180, changes.Fleets[0].Cargo.Fuel)
+
 	for name, wrong := range map[string]game.Order{
-		"more than there is": load(0, home, game.Cargo{Minerals: game.Minerals{Ironium: 101}}),
-		"full":               load(0, home, game.Cargo{Minerals: game.Minerals{Ironium: 100, Boranium: 100}}),
-		"no hold":            load(1, home, game.Cargo{Minerals: game.Minerals{Ironium: 1}}),
-		"more than it has":   load(0, home, game.Cargo{Minerals: game.Minerals{Germanium: -1}}),
-		"fuel of a planet":   load(0, home, game.Cargo{Fuel: -1}),
-		"far":                load(0, toPlanet(1, 1100), game.Cargo{Minerals: game.Minerals{Ironium: 1}}),
-		"itself":             load(0, other, game.Cargo{Fuel: 1}),
+		"gift of too much":    give(visitor, 101),
+		"gift taken":          give(visitor, -1),
+		"gift to itself":      give(other, 1),
+		"colonists to others": load(0, visitor, game.Cargo{Colonists: -100}),
+		"more than there is":  load(0, home, game.Cargo{Minerals: game.Minerals{Ironium: 101}}),
+		"full":                load(0, home, game.Cargo{Minerals: game.Minerals{Ironium: 100, Boranium: 100}}),
+		"no hold":             load(1, home, game.Cargo{Minerals: game.Minerals{Ironium: 1}}),
+		"more than it has":    load(0, home, game.Cargo{Minerals: game.Minerals{Germanium: -1}}),
+		"fuel of a planet":    load(0, home, game.Cargo{Fuel: -1}),
+		"far":                 load(0, toPlanet(1, 1100), game.Cargo{Minerals: game.Minerals{Ironium: 1}}),
+		"itself":              load(0, other, game.Cargo{Fuel: 1}),
 	} {
 		_, err := rules.Preview(turn, []game.Order{wrong})
 		require.ErrorIs(t, err, game.ErrInvalidOrder, name)

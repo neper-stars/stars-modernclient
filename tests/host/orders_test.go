@@ -312,6 +312,45 @@ func TestCargoGivenToAnotherPlayer(t *testing.T) {
 	assert.Equal(t, 100-hold, fleet(after, freighter).Cargo.Ironium)
 }
 
+func TestMineralsOfAPlanetGivenToAnotherPlayer(t *testing.T) {
+	const them = 1
+	p := newParty(t)
+	theirs := smallestHold(t, p.turnOf(t, them))
+	home := planet(t, p.turn(t), homeworld)
+	to := game.Target{Kind: game.TargetPlanet, Number: homeworld, Point: home.Point}
+	p.give(t, them, []game.Order{{Route: &game.Route{Fleet: theirs.Number, Legs: []game.Leg{{To: to, Warp: 5}}}}})
+	turn := p.play(t)
+	for range 30 {
+		if f := fleet(p.turnOf(t, them), theirs.Number); f == nil || f.Point == home.Point {
+			break
+		}
+		p.give(t, them, nil)
+		turn = p.play(t)
+	}
+	visitor := fleet(p.turnOf(t, them), theirs.Number)
+	require.NotNil(t, visitor, "destroyed")
+	require.Equal(t, home.Point, visitor.Point)
+
+	hold := visitor.Orders.CargoCapacity
+	with := game.Target{Kind: game.TargetFleet, Owner: them, Number: theirs.Number}
+	before := planet(t, turn, homeworld)
+	left := make([]int, 0, 2)
+	files := map[string][]byte{}
+	for _, name := range []string{"game.hst", "game.m1", "game.m2"} {
+		files[name] = p.read(t, name)
+	}
+	for _, gift := range [][]game.Order{nil, {{Gift: &game.Gift{Planet: homeworld, To: with, Minerals: game.Minerals{Ironium: hold + 5}}}}} {
+		for name, data := range files {
+			require.NoError(t, os.WriteFile(filepath.Join(p.dir, name), data, 0o600))
+		}
+		p.give(t, them, nil)
+		left = append(left, planet(t, p.play(t, gift...), homeworld).Surface.Ironium)
+	}
+	require.Greater(t, before.Surface.Ironium, hold+5)
+	assert.Equal(t, hold, fleet(p.turnOf(t, them), theirs.Number).Cargo.Ironium)
+	assert.Equal(t, hold, left[0]-left[1], "what the fleet cannot hold stays")
+}
+
 // smallestHold is the fleet that can carry the least, but something.
 func smallestHold(t *testing.T, turn *game.Turn) game.Fleet {
 	t.Helper()

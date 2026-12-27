@@ -106,9 +106,11 @@ Exit: a player can follow a complete game without opening the original, except t
       one is an order, because the host gives it to new colonies.
 - [x] Route of new fleets and destination of packets.
 - [x] Waypoints and tasks, cargo, merge/split/rename.
-      Missing: the custom orders of the original for the transport task ("Customize Zip Orders"), and cargo exchanged with
-      the fleets of others, because the turn does not tell what their holds can take. After a transfer of colonists, the
-      scanner range of an Alternate Reality planet is still that of the start of the year.
+      Zip orders ("Customize Zip Orders") are kept in the browser for all games.
+      Cargo can be given to the fleets and planets of others, also straight from a planet, and what the scanners of a thief
+      show can be taken. As in the original, nobody knows the size of the holds of others: what is too much comes back.
+      Missing: after a transfer of colonists, the scanner range of an Alternate Reality planet is still that of the start
+      of the year. Theft is not tested with the host, no test game has a thief.
 - [x] Submission, with the list of orders.
 - [x] Warnings before the submission (`Warnings.elm`): tasks that cannot be done, not enough fuel for the next flight,
       dangerous stargates, and packets that our planets cannot catch.
