@@ -56,21 +56,6 @@ func (r reader) relation(player int) game.Relation {
 	}
 }
 
-func (r reader) race() game.Race {
-	hab := r.player.Hab
-	race := game.Race{TerraformsAtOnce: r.player.PRT == blocks.PRTClaimAdjuster}
-	if !hab.IsGravityImmune() {
-		race.Gravity = &game.Range{Low: hab.GravityLow, High: hab.GravityHigh}
-	}
-	if !hab.IsTemperatureImmune() {
-		race.Temperature = &game.Range{Low: hab.TemperatureLow, High: hab.TemperatureHigh}
-	}
-	if !hab.IsRadiationImmune() {
-		race.Radiation = &game.Range{Low: hab.RadiationLow, High: hab.RadiationHigh}
-	}
-	return race
-}
-
 func (r reader) planets() []game.Planet {
 	list := []game.Planet{}
 	for _, p := range r.store.AllPlanets() {

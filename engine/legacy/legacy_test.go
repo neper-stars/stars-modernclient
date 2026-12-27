@@ -230,6 +230,28 @@ func TestResearch(t *testing.T) {
 }
 
 // What the original engine calculates, and writes.
+func TestRace(t *testing.T) {
+	turn, err := legacy.Load(read(t, "scores", "game.xy"), read(t, "scores", "game.m2"), read(t, "scores", "game.h2"))
+	require.NoError(t, err)
+	race := turn.Race
+	assert.Equal(t, "Hobbits", race.PluralName)
+	assert.Equal(t, 12, race.AdvantagePoints)
+	assert.Equal(t, "Surface minerals", race.LeftoverPoints)
+	assert.Equal(t, 5, race.HabitableOdds)
+	assert.Equal(t, 20, race.Growth)
+	assert.Equal(t, "Jack of All Trades", race.PrimaryTrait.Name)
+	assert.Contains(t, race.PrimaryTrait.Text, "does not specialize in a single area")
+	assert.Equal(t, 1000, race.ColonistsPerResource)
+	assert.Equal(t, &game.Installation{Output: 12, Cost: 9, Operated: 12}, race.Factories)
+	assert.Equal(t, &game.Installation{Output: 10, Cost: 4, Operated: 12}, race.Mines)
+	require.Len(t, race.LesserTraits, 1)
+	assert.Equal(t, "Bleeding Edge Technology", race.LesserTraits[0].Name)
+	assert.Equal(t, game.CostsExtra, race.ResearchCosts[game.Biotechnology])
+	assert.Equal(t, game.CostsStandard, race.ResearchCosts[game.Energy])
+	assert.Zero(t, race.ExpensiveFieldsStartAt)
+}
+
+// What the original engine calculates, and writes.
 func TestTechnologies(t *testing.T) {
 	turn, err := legacy.Load(read(t, "scores", "game.xy"), read(t, "scores", "game.m2"), read(t, "scores", "game.h2"))
 	require.NoError(t, err)

@@ -78,7 +78,8 @@ planets, fleets and scanners. Minefields, packets, salvage, wormholes and trader
 - [x] Technology browser (2026-12-27): levels, costs and research are those of the original engine for all the test turns,
       and the texts are its own. The parts of the Mystery Trader are hidden until the player has them.
       Missing: the pictures.
-- [ ] Race.
+- [x] Race (2026-12-27): all the pages of the original's "View Race" on one. The advantage points and the odds of
+      habitable planets are those of the original engine.
 - [x] Memory of old reports, from the history (`.h`) of the original: optional file, `engine/legacy/history.go`.
 - [ ] The same with neper, that has no `.h`: from the earlier turns, or given by neper with the turn (N5).
 - [ ] `neper.js` adapter, read-only (request N5, turns). Then the same in astrum (request A1).

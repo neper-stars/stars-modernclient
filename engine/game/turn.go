@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 17
+const Schema = 18
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -295,15 +295,67 @@ const (
 	FuelTransport ShipClass = "fuelTransport"
 )
 
-// Race is where the race of the player can live. A factor is nil when the race is immune to it.
+// Race is the race of the player.
 type Race struct {
+	Name       string `json:"name"`
+	PluralName string `json:"pluralName"`
+
+	// Where it can live. A factor is nil when the race is immune to it.
 	Gravity     *Range `json:"gravity"`
 	Temperature *Range `json:"temperature"`
 	Radiation   *Range `json:"radiation"`
 	// TerraformsAtOnce is true for the race that needs no time to terraform: only
 	// the terraformed value of planets matters to it.
 	TerraformsAtOnce bool `json:"terraformsAtOnce"`
+	// HabitableOdds is N when it can live on one planet of N, and 0 when it can live on all.
+	HabitableOdds int `json:"habitableOdds"`
+	// Growth is what the player chose for a year, in percents. Traits can change it.
+	Growth int `json:"growth"`
+
+	// AdvantagePoints are those that the player did not use, and LeftoverPoints is what they bought: "Mines".
+	AdvantagePoints int     `json:"advantagePoints"`
+	LeftoverPoints  string  `json:"leftoverPoints"`
+	PrimaryTrait    Trait   `json:"primaryTrait"`
+	LesserTraits    []Trait `json:"lesserTraits"`
+
+	// ColonistsPerResource is 0 for the race whose resources come from its energy level instead: the more, the lower
+	// EnergyDivisor is.
+	ColonistsPerResource int `json:"colonistsPerResource"`
+	EnergyDivisor        int `json:"energyDivisor"`
+	// Factories and Mines are nil for the race that has none.
+	Factories *Installation `json:"factories"`
+	Mines     *Installation `json:"mines"`
+	// CheapFactories is true when they need less germanium.
+	CheapFactories bool `json:"cheapFactories"`
+
+	ResearchCosts map[TechField]ResearchCost `json:"researchCosts"`
+	// ExpensiveFieldsStartAt is the level at the start of the game of the fields that cost extra, 0 when they have none.
+	ExpensiveFieldsStartAt int `json:"expensiveFieldsStartAt"`
 }
+
+// Trait is what makes a race special, with what the game writes about it.
+type Trait struct {
+	Name string `json:"name"`
+	Text string `json:"text"`
+}
+
+// Installation is what 10 factories or mines make in a year, what one costs in resources, and how many of them 10,000
+// colonists operate.
+type Installation struct {
+	Output   int `json:"output"`
+	Cost     int `json:"cost"`
+	Operated int `json:"operated"`
+}
+
+// ResearchCost is what a race pays for a field, compared with the others.
+type ResearchCost string
+
+// What the research of a field can cost.
+const (
+	CostsExtra    ResearchCost = "extra"
+	CostsStandard ResearchCost = "standard"
+	CostsLess     ResearchCost = "less"
+)
 
 // Range is in the unit of Environment.
 type Range struct {

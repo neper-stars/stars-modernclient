@@ -12,6 +12,7 @@ import Keyboard
 import Map
 import Map.Object as Object exposing (Object)
 import Messages
+import Race
 import Report
 import Research
 import Scores
@@ -54,6 +55,7 @@ type Page
     | ScoresPage
     | ResearchPage
     | TechnologiesPage
+    | RacePage
 
 
 {-| `waypoint` is the selected one of the fleet that receives the orders. `shown` is the turn without what the settings hide. It is kept because the map is drawn again when it is
@@ -323,7 +325,7 @@ view model =
                 text ""
 
               else
-                nav [ class "join max-md:order-last max-w-full overflow-x-auto" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets", viewTab model.page (ReportPage Report.Battles) "Battles", viewTab model.page ScoresPage "Score", viewTab model.page ResearchPage "Research", viewTab model.page TechnologiesPage "Technology Browser" ]
+                nav [ class "join max-md:order-last max-w-full overflow-x-auto" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets", viewTab model.page (ReportPage Report.Battles) "Battles", viewTab model.page ScoresPage "Score", viewTab model.page ResearchPage "Research", viewTab model.page TechnologiesPage "Technology Browser", viewTab model.page RacePage "Race" ]
             , button [ class "btn btn-primary btn-sm ml-auto", onClick OpenTurn, disabled model.loading ] [ text "Open..." ]
             ]
         , model.problem
@@ -349,6 +351,9 @@ view model =
 
                         TechnologiesPage ->
                             div [ class "absolute inset-0 z-10" ] [ Technologies.view ChangeTechnologies game.turn model.technologies ]
+
+                        RacePage ->
+                            div [ class "absolute inset-0 z-10" ] [ Race.view game.turn ]
                     ]
 
             Nothing ->

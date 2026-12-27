@@ -28,6 +28,7 @@ module Turn exposing
     , Race
     , Range
     , Relation(..)
+    , ResearchCost(..)
     , ResearchField
     , ResearchStatus
     , Salvage
@@ -41,6 +42,7 @@ module Turn exposing
     , Technology
     , Terraformed
     , Trader
+    , Trait
     , TransportAction(..)
     , TransportOrder
     , Turn
@@ -240,14 +242,48 @@ type alias Squadron =
     }
 
 
-{-| Where the race of the player can live. Nothing when it is immune.
+{-| The race of the player. Gravity, temperature and radiation are where it can live, Nothing when it is immune.
+`habitableOdds` is N when it can live on one planet of N, and 0 when it can live on all. `colonistsPerResource` is 0 for
+the race whose resources depend on `energyDivisor`, and which has no factories and no mines. `expensiveFieldsStartAt` is
+0 when they have no advance.
 -}
 type alias Race =
-    { gravity : Maybe Range
+    { name : String
+    , pluralName : String
+    , gravity : Maybe Range
     , temperature : Maybe Range
     , radiation : Maybe Range
     , terraformsAtOnce : Bool
+    , habitableOdds : Int
+    , growth : Int
+    , advantagePoints : Int
+    , leftoverPoints : String
+    , primaryTrait : Trait
+    , lesserTraits : List Trait
+    , colonistsPerResource : Int
+    , energyDivisor : Int
+    , factories : Maybe Installation
+    , mines : Maybe Installation
+    , cheapFactories : Bool
+    , researchCosts : Dict String ResearchCost
+    , expensiveFieldsStartAt : Int
     }
+
+
+type alias Trait =
+    { name : String, text : String }
+
+
+{-| What 10 factories or mines make in a year, what one costs in resources, and how many 10,000 colonists operate.
+-}
+type alias Installation =
+    { output : Int, cost : Int, operated : Int }
+
+
+type ResearchCost
+    = CostsExtra
+    | CostsStandard
+    | CostsLess
 
 
 type alias Range =
@@ -653,7 +689,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    17
+    18
 
 
 decoder : Decoder Turn
@@ -844,11 +880,61 @@ relationNamed name =
 
 race : Decoder Race
 race =
-    Decode.map4 Race
-        (Decode.field "gravity" (Decode.nullable range))
-        (Decode.field "temperature" (Decode.nullable range))
-        (Decode.field "radiation" (Decode.nullable range))
-        (Decode.field "terraformsAtOnce" Decode.bool)
+    Decode.succeed Race
+        |> field "name" Decode.string
+        |> field "pluralName" Decode.string
+        |> field "gravity" (Decode.nullable range)
+        |> field "temperature" (Decode.nullable range)
+        |> field "radiation" (Decode.nullable range)
+        |> field "terraformsAtOnce" Decode.bool
+        |> field "habitableOdds" Decode.int
+        |> field "growth" Decode.int
+        |> field "advantagePoints" Decode.int
+        |> field "leftoverPoints" Decode.string
+        |> field "primaryTrait" trait
+        |> field "lesserTraits" (Decode.list trait)
+        |> field "colonistsPerResource" Decode.int
+        |> field "energyDivisor" Decode.int
+        |> field "factories" (Decode.nullable installation)
+        |> field "mines" (Decode.nullable installation)
+        |> field "cheapFactories" Decode.bool
+        |> field "researchCosts" (Decode.dict researchCost)
+        |> field "expensiveFieldsStartAt" Decode.int
+
+
+trait : Decoder Trait
+trait =
+    Decode.map2 Trait
+        (Decode.field "name" Decode.string)
+        (Decode.field "text" Decode.string)
+
+
+installation : Decoder Installation
+installation =
+    Decode.map3 Installation
+        (Decode.field "output" Decode.int)
+        (Decode.field "cost" Decode.int)
+        (Decode.field "operated" Decode.int)
+
+
+researchCost : Decoder ResearchCost
+researchCost =
+    Decode.string
+        |> Decode.andThen
+            (\cost ->
+                case cost of
+                    "extra" ->
+                        Decode.succeed CostsExtra
+
+                    "standard" ->
+                        Decode.succeed CostsStandard
+
+                    "less" ->
+                        Decode.succeed CostsLess
+
+                    _ ->
+                        Decode.fail ("Unknown research cost: " ++ cost)
+            )
 
 
 range : Decoder Range
