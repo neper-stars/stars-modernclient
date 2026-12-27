@@ -541,7 +541,8 @@ type Plan struct {
 
 // Changes are what the orders of the player change in their turn.
 type Changes struct {
-	// Planets and Fleets are those that are not as they were. Some fleets can be new.
+	// Planets and Fleets are those that are not as they were. Some fleets can be new, and some are of others: those
+	// that the player robs, or whose cargo they see.
 	Planets []Planet `json:"planets"`
 	Fleets  []Fleet  `json:"fleets"`
 	// Gone are the numbers of the fleets of the player that do not exist any more.
@@ -625,7 +626,7 @@ type Fleet struct {
 	// Busy is true for a fleet of the player that works where it is: it mines, lays
 	// mines, patrols, or is being scrapped.
 	Busy bool `json:"busy"`
-	// Cargo is nil when the player does not know it.
+	// Cargo is nil when the player does not know it. Of the fleets of others, a thief only knows the minerals.
 	Cargo *Cargo `json:"cargo"`
 	// Route is where a fleet of the player goes, without its present position.
 	Route []Waypoint `json:"route"`

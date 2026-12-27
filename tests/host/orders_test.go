@@ -37,14 +37,15 @@ const (
 
 type party struct{ dir string }
 
-func newParty(t *testing.T) party {
+// newParty starts from a folder of testdata.
+func newParty(t *testing.T, folder string) party {
 	t.Helper()
 	if os.Getenv("STARS_HOST") == "" {
 		t.Skip("STARS_HOST is not set")
 	}
 	p := party{dir: t.TempDir()}
 	for _, name := range []string{"game.hst", "game.xy", "game.m1", "game.m2"} {
-		data, err := os.ReadFile(filepath.Join("../../testdata/engine", name))
+		data, err := os.ReadFile(filepath.Join("../../testdata", folder, name))
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(p.dir, name), data, 0o600))
 	}
@@ -129,7 +130,7 @@ func legs(f *game.Fleet) []game.Leg {
 func to[T any](v T) *T { return &v }
 
 func TestPlanetOrders(t *testing.T) {
-	p := newParty(t)
+	p := newParty(t, "engine")
 	queue := []game.QueueItem{
 		{Product: game.Product{Kind: game.ProductGenesisDevice}, Count: 1}, // too expensive: blocks the next ones
 		{Product: game.Product{Kind: game.ProductShip, Design: 1}, Count: 2},
@@ -167,7 +168,7 @@ func TestPlanetOrders(t *testing.T) {
 }
 
 func TestRoutes(t *testing.T) {
-	p := newParty(t)
+	p := newParty(t, "engine")
 	start := planet(t, p.turn(t), homeworld).Point
 	crazy := planet(t, p.turn(t), crazyHorse).Point
 	atCrazy := game.Target{Kind: game.TargetPlanet, Number: crazyHorse, Point: crazy}
@@ -239,7 +240,7 @@ func TestRoutes(t *testing.T) {
 }
 
 func TestFleetsAtTheSamePlace(t *testing.T) {
-	p := newParty(t)
+	p := newParty(t, "engine")
 	before := p.turn(t)
 	home := game.Target{Kind: game.TargetPlanet, Number: homeworld}
 	probe, mining := fleet(before, armedProbe).Primary, fleet(before, miner).Primary
@@ -280,7 +281,7 @@ func TestFleetsAtTheSamePlace(t *testing.T) {
 // Two fleets meet in space. What the second one cannot hold comes back.
 func TestCargoGivenToAnotherPlayer(t *testing.T) {
 	const them = 1
-	p := newParty(t)
+	p := newParty(t, "engine")
 	mine, theirs := fleet(p.turn(t), freighter), smallestHold(t, p.turnOf(t, them))
 	meeting := game.Target{Kind: game.TargetSpace, Point: game.Point{X: (mine.X + theirs.X) / 2, Y: (mine.Y + theirs.Y) / 2}}
 	fly := func(fleet int) game.Order {
@@ -317,7 +318,7 @@ func TestCargoGivenToAnotherPlayer(t *testing.T) {
 
 func TestMineralsOfAPlanetGivenToAnotherPlayer(t *testing.T) {
 	const them = 1
-	p := newParty(t)
+	p := newParty(t, "engine")
 	theirs := smallestHold(t, p.turnOf(t, them))
 	home := planet(t, p.turn(t), homeworld)
 	to := game.Target{Kind: game.TargetPlanet, Number: homeworld, Point: home.Point}

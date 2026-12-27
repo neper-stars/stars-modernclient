@@ -45,9 +45,14 @@ func Preview(turn *game.Turn, list []game.Order) (*game.Changes, error) {
 			changes.Planets = append(changes.Planets, p)
 		}
 	}
-	before, now := newWorld(turn), newWorld(after)
+	now := newWorld(after)
+	type identity struct{ owner, number int }
+	before := map[identity]game.Fleet{}
+	for _, f := range turn.Fleets {
+		before[identity{f.Owner, f.Number}] = f
+	}
 	for _, f := range after.Fleets {
-		if old, ok := before.fleets[f.Number]; f.Orders != nil && (!ok || !reflect.DeepEqual(f, *old)) {
+		if old, ok := before[identity{f.Owner, f.Number}]; !ok || !reflect.DeepEqual(f, old) {
 			changes.Fleets = append(changes.Fleets, f)
 		}
 	}

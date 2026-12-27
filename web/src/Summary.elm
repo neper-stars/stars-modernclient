@@ -315,7 +315,7 @@ fleetDetails turn fleet =
                         :: (fleet.seen |> Maybe.map (\{ mass, warp } -> [ ( "Fleet Mass", number mass ++ " kT" ), ( "Warp Speed", warpSpeed warp ) ]) |> Maybe.withDefault [])
                     )
                 , Pane.section "Fleet Composition" (ul [] (List.map (\{ name, ships } -> li [] [ text (name ++ " " ++ number ships) ]) fleet.composition))
-                , Pane.section "Fuel & Cargo" (fleet.cargo |> Maybe.map (cargoRows >> Pane.rows) |> Maybe.withDefault (text "Unknown"))
+                , Pane.section "Fuel & Cargo" (fleet.cargo |> Maybe.map (.minerals >> mineralRows "kT" >> Pane.rows) |> Maybe.withDefault (text "Unknown"))
                 ]
 
 
@@ -366,12 +366,6 @@ warpSpeed warp =
 
     else
         String.fromInt warp
-
-
-cargoRows : Cargo -> List ( String, String )
-cargoRows cargo =
-    mineralRows "kT" cargo.minerals
-        ++ [ ( "Colonists", number cargo.colonists ), ( "Fuel", number cargo.fuel ++ " mg" ) ]
 
 
 point : Point -> String

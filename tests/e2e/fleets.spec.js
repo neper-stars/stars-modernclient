@@ -125,3 +125,25 @@ test("fuel is given to the fleet of another player", async ({ page }) => {
   await page.getByRole("button", { name: "Orders (1)" }).click();
   await expect(dialog).toContainText(/Fuel: 10mg -> .*Mini-Miner #6/);
 });
+
+test("a thief takes the minerals that its scanner shows", async ({ page }) => {
+  const { command, orders, pane } = await openTurn(page, "thief/game.xy", "thief/game.m1");
+  const dialog = page.getByRole("dialog");
+  await command("Fleets", "Pickpocket #4");
+  await pane.getByRole("button", { name: /^Cargo .*Privateer #4$/ }).click();
+  await dialog.getByRole("slider", { name: "Ironium" }).fill("-60"); // the thief gets it
+  await expect(dialog.getByRole("button", { name: "<- Boranium" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await orders(1);
+
+  // The rest is what can still be taken. The scanner says nothing of colonists and fuel
+  await pane.getByRole("button", { name: /^Cargo .*Privateer #4$/ }).click();
+  await expect(dialog.getByLabel(/^Ironium of .*Privateer #4$/)).toHaveText("40kT");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Others' Fleets", exact: true }).click();
+  await page.getByRole("table").getByRole("button", { name: /Privateer #4$/ }).click();
+  await page.keyboard.press("Escape");
+  const summary = page.getByRole("complementary");
+  await expect(summary).toContainText(/Ironium\s*40\s*kT/);
+  await expect(summary).not.toContainText("Colonists");
+});
