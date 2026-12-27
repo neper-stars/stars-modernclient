@@ -33,7 +33,24 @@ var (
 )
 
 // Load reads the map (.xy) and the turn (.m) of a player, and their history (.h) unless it is nil.
-func Load(universe, turn, past []byte) (result *game.Turn, err error) {
+func Load(universe, turn, past []byte) (*game.Turn, error) {
+	return load(universe, turn, func(now *blocks.FileHeader) (history, error) {
+		if past == nil {
+			return history{}, nil
+		}
+		return readHistory(universe, past, now)
+	})
+}
+
+// LoadAfter reads the map (.xy) and the turn (.m) of a player. What they remember comes from their earlier turns, in
+// any order, instead of a history (.h): the original client writes this file, and a server does not have it.
+func LoadAfter(universe, turn []byte, earlier [][]byte) (*game.Turn, error) {
+	return load(universe, turn, func(now *blocks.FileHeader) (history, error) {
+		return remember(universe, earlier, now)
+	})
+}
+
+func load(universe, turn []byte, past func(*blocks.FileHeader) (history, error)) (result *game.Turn, err error) {
 	defer recoverInvalid(&err)
 	mapHeader, err := header(universe, blocks.FileTypeXY, "map (.xy)")
 	if err != nil {
@@ -76,10 +93,8 @@ func Load(universe, turn, past []byte) (result *game.Turn, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: map: %w", ErrInvalidFile, err)
 	}
-	if past != nil {
-		if r.history, err = readHistory(universe, past, turnHeader); err != nil {
-			return nil, err
-		}
+	if r.history, err = past(turnHeader); err != nil {
+		return nil, err
 	}
 	result = &game.Turn{
 		Schema:     game.Schema,

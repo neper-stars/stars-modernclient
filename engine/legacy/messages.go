@@ -142,7 +142,7 @@ func (r reader) discoveries() []blocks.TurnMessage {
 		if block == nil || r.mine(p.Owner) {
 			continue
 		}
-		if old := r.history.planets[p.PlanetNumber]; old != nil && (!old.FirstYear || planetBlock(old).Turn != int(r.store.Turn)) {
+		if old := r.history.planets[p.PlanetNumber]; old != nil && (!old.FirstYear || r.history.seen[p.PlanetNumber] != int(r.store.Turn)) {
 			continue
 		}
 		list = append(list, r.discovery(p))

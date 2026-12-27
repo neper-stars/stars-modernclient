@@ -94,6 +94,29 @@ func TestHistory(t *testing.T) {
 	require.ErrorIs(t, err, legacy.ErrInvalidFile)
 }
 
+// The history was written by the original engine, from the same earlier turns.
+func TestLoadAfter(t *testing.T) {
+	universe, now := read(t, "years", "game.xy"), read(t, "years", "2417.m1")
+	first, second := read(t, "years", "2412.m1"), read(t, "years", "2414.m1")
+	want, err := legacy.Load(universe, now, read(t, "years", "game.h1"))
+	require.NoError(t, err)
+	turn, err := legacy.LoadAfter(universe, now, [][]byte{second, first})
+	require.NoError(t, err)
+	assert.Equal(t, want, turn)
+
+	forgotten, err := legacy.Load(universe, now, nil)
+	require.NoError(t, err)
+	alone, err := legacy.LoadAfter(universe, now, nil)
+	require.NoError(t, err)
+	assert.Equal(t, forgotten, alone)
+	assert.NotEqual(t, forgotten.Planets, turn.Planets)
+
+	_, err = legacy.LoadAfter(universe, first, [][]byte{second})
+	require.ErrorIs(t, err, legacy.ErrInvalidFile, "a later turn")
+	_, err = legacy.LoadAfter(universe, now, [][]byte{read(t, "scores", "game.m2")})
+	require.ErrorIs(t, err, legacy.ErrOtherGame)
+}
+
 func TestIdentifier(t *testing.T) {
 	id := func(folder, turn string) string {
 		loaded, err := legacy.Load(read(t, folder, "game.xy"), read(t, folder, turn), nil)
