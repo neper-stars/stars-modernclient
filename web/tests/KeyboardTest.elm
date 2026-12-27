@@ -2,6 +2,7 @@ module KeyboardTest exposing (suite)
 
 import Expect
 import Keyboard exposing (Action(..), Key)
+import Messages
 import Settings exposing (Switch(..), View(..))
 import Test exposing (Test, describe, test)
 
@@ -39,11 +40,11 @@ suite =
                 [ press "Equal" "+" |> shifted, press "Equal" "=", press "NumpadAdd" "+", press "Minus" "-", press "NumpadSubtract" "-" ]
                     |> List.map Keyboard.action
                     |> Expect.equal [ Just ZoomIn, Just ZoomIn, Just ZoomIn, Just ZoomOut, Just ZoomOut ]
-        , test "the arrows alone are kept for the messages" <|
+        , test "the arrows alone are for the messages" <|
             \() ->
                 [ press "ArrowUp" "ArrowUp", press "ArrowUp" "ArrowUp" |> shifted ]
                     |> List.map Keyboard.action
-                    |> Expect.equal [ Nothing, Just (Pan 0 1) ]
+                    |> Expect.equal [ Just (MoveMessage Messages.Previous), Just (Pan 0 1) ]
         , test "a key held down zooms and moves, but does not blink the switches" <|
             \() ->
                 [ press "NumpadAdd" "+", press "ArrowLeft" "ArrowLeft" |> shifted, press "Digit7" "7", press "KeyV" "v" ]

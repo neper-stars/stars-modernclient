@@ -6,6 +6,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/neper-stars/houston/blocks"
@@ -158,6 +159,36 @@ func TestPackets(t *testing.T) {
 }
 
 // What the file has, but the game does not show.
+func TestMessages(t *testing.T) {
+	turn, err := legacy.Load(read(t, "packets", "game.xy"), read(t, "packets", "game.m1"), nil)
+	require.NoError(t, err)
+	danger, found := 0, 0
+	for _, m := range turn.Messages {
+		assert.Nil(t, m.From)
+		assert.False(t, m.Filtered, "without the history, nothing is filtered")
+		assert.NotContains(t, m.Text, `\`)
+		switch {
+		case strings.HasPrefix(m.Text, "A mass packet appears to be on a collision course with "):
+			danger++
+			require.NotNil(t, m.Goto)
+			assert.Equal(t, game.GotoPlace, m.Goto.Kind)
+		case strings.HasPrefix(m.Text, "You have found a new "):
+			found++
+			require.NotNil(t, m.Goto)
+			assert.Equal(t, game.GotoPlanet, m.Goto.Kind)
+		}
+	}
+	// As the original engine
+	assert.Equal(t, []int{4, 68}, []int{danger, found})
+
+	turn, err = legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"), read(t, "map", "game.h1"))
+	require.NoError(t, err)
+	require.Len(t, turn.Messages, 32)
+	for _, m := range turn.Messages {
+		assert.True(t, m.Filtered, m.Text)
+	}
+}
+
 func TestFairPlay(t *testing.T) {
 	turn, err := legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"), nil)
 	require.NoError(t, err)

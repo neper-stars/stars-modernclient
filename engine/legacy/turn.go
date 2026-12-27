@@ -62,6 +62,15 @@ func Load(universe, turn, past []byte) (result *game.Turn, err error) {
 		return nil, fmt.Errorf("%w: the turn has no player", ErrInvalidFile)
 	}
 	r := reader{store: gs, player: owner}
+	list, err := parser.FileData(turn).BlockList()
+	if err != nil {
+		return nil, fmt.Errorf("%w: turn: %w", ErrInvalidFile, err)
+	}
+	for _, b := range list {
+		if battle, ok := b.(blocks.BattleBlock); ok {
+			r.battles = append(r.battles, battle)
+		}
+	}
 	if past != nil {
 		if r.history, err = readHistory(universe, past, turnHeader); err != nil {
 			return nil, err
@@ -83,6 +92,7 @@ func Load(universe, turn, past []byte) (result *game.Turn, err error) {
 		Wormholes:  []game.Wormhole{},
 		Traders:    []game.Trader{},
 		Scanners:   r.scanners(),
+		Messages:   r.messages(),
 	}
 	r.objects(result)
 	result.ID = identifier(mapHeader.GameID, result.Planets)

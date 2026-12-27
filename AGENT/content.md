@@ -31,7 +31,9 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   separated from the rest (`engine/game`, `engine/legacy`). Phase 1 started on the
   branch `map`: the map shows everything, moves, zooms and selects, with the views of
   the original and summaries.
-- 2026-12-27: phase 1 done, except the try on a real phone. Phase 2 started.
+- 2026-12-27: phase 1 done, except the try on a real phone. Phase 2 started: reports of planets and fleets, messages.
+- Texts that wait for a decision of the user, because neither the original nor craig-stars has them: which files to
+  open (`Main.elm`), the error messages of `engine/legacy`, and the names of the zoom buttons (`Map.elm`).
 
 ## Decisions
 

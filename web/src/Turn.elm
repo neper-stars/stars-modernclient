@@ -6,7 +6,9 @@ module Turn exposing
     , Economy
     , Environment
     , Fleet
+    , Goto(..)
     , Installations
+    , Message
     , Minefield
     , Minerals
     , Orders
@@ -64,6 +66,7 @@ type alias Turn =
     , wormholes : List Wormhole
     , traders : List Trader
     , scanners : List Scanner
+    , messages : List Message
     }
 
 
@@ -141,6 +144,25 @@ type alias Environment =
 -}
 type alias Point =
     { x : Int, y : Int }
+
+
+{-| `from` is nothing when the game sent it, and `to` when it was sent to everybody.
+-}
+type alias Message =
+    { text : String
+    , from : Maybe Int
+    , to : Maybe Int
+    , goto : Maybe Goto
+    , filtered : Bool
+    }
+
+
+{-| What a message is about. A fleet has its owner, then its number.
+-}
+type Goto
+    = GotoPlanet PlanetId
+    | GotoFleet Int Int
+    | GotoPlace Point
 
 
 type alias Course =
@@ -443,7 +465,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    10
+    11
 
 
 decoder : Decoder Turn
@@ -482,6 +504,7 @@ turnDecoder =
         |> field "wormholes" (Decode.list wormhole)
         |> field "traders" (Decode.list trader)
         |> field "scanners" (Decode.list scanner)
+        |> field "messages" (Decode.list message)
 
 
 player : Decoder Player
@@ -672,6 +695,36 @@ cargo =
         minerals
         (Decode.field "colonists" Decode.int)
         (Decode.field "fuel" Decode.int)
+
+
+message : Decoder Message
+message =
+    Decode.map5 Message
+        (Decode.field "text" Decode.string)
+        (Decode.field "from" (Decode.nullable Decode.int))
+        (Decode.field "to" (Decode.nullable Decode.int))
+        (Decode.field "goto" (Decode.nullable goto))
+        (Decode.field "filtered" Decode.bool)
+
+
+goto : Decoder Goto
+goto =
+    Decode.field "kind" Decode.string
+        |> Decode.andThen
+            (\kind ->
+                case kind of
+                    "planet" ->
+                        Decode.map (PlanetId >> GotoPlanet) (Decode.field "number" Decode.int)
+
+                    "fleet" ->
+                        Decode.map2 GotoFleet (Decode.field "owner" Decode.int) (Decode.field "number" Decode.int)
+
+                    "place" ->
+                        Decode.map GotoPlace point
+
+                    _ ->
+                        Decode.fail ("Unknown goto: " ++ kind)
+            )
 
 
 waypoint : Decoder Waypoint

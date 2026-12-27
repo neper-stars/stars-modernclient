@@ -6,6 +6,7 @@ the arrows alone are for the messages.
 
 import Browser.Events
 import Json.Decode as Decode exposing (Decoder)
+import Messages
 import Settings exposing (Switch(..), View(..))
 
 
@@ -17,6 +18,8 @@ type Action
     | Pan Float Float
     | Locate
     | SelectFirst
+    | MoveMessage Messages.Move
+    | GotoMessage
 
 
 {-| `code` is the place of the key on the keyboard, and `key` what it writes.
@@ -110,6 +113,21 @@ action { code, key, shift, repeated } =
                 ( "arrowdown", True ) ->
                     Just (Pan 0 -1)
 
+                ( "arrowup", False ) ->
+                    Just (MoveMessage Messages.Previous)
+
+                ( "arrowdown", False ) ->
+                    Just (MoveMessage Messages.Next)
+
+                ( "home", False ) ->
+                    Just (MoveMessage Messages.First)
+
+                ( "end", False ) ->
+                    Just (MoveMessage Messages.Last)
+
+                ( "enter", False ) ->
+                    once GotoMessage
+
                 _ ->
                     Nothing
 
@@ -120,7 +138,7 @@ subscription =
 
 
 {-| Fails, so that nothing happens, for other keys, for the shortcuts of the browser and when the player writes
-in a field.
+in a field. Enter also presses the button that has the focus.
 -}
 decoder : Decoder Action
 decoder =
@@ -147,5 +165,13 @@ decoder =
                         (Decode.field "key" Decode.string)
                         (Decode.field "shiftKey" Decode.bool)
                         (Decode.field "repeat" Decode.bool)
+                        |> Decode.andThen
+                            (\pressed ->
+                                if tag == "BUTTON" && pressed.key == "Enter" then
+                                    Decode.fail "a button"
+
+                                else
+                                    Decode.succeed pressed
+                            )
             )
         |> Decode.andThen (action >> Maybe.map Decode.succeed >> Maybe.withDefault (Decode.fail "another key"))

@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/neper-stars/houston/blocks"
+	"github.com/neper-stars/houston/parser"
 	"github.com/neper-stars/houston/store"
 
 	"github.com/neper-stars/stars-modernclient/engine/game"
@@ -13,6 +14,7 @@ import (
 type history struct {
 	planets map[int]*store.PlanetEntity
 	players []*store.PlayerEntity
+	filter  *blocks.MessagesFilterBlock // of the messages, nil without
 }
 
 // readHistory reads the history (.h) that goes with a turn: the one that the original wrote when the player
@@ -38,6 +40,15 @@ func readHistory(universe, file []byte, turn *blocks.FileHeader) (history, error
 		return history{}, fmt.Errorf("%w: history: %w", ErrInvalidFile, err)
 	}
 	past := history{planets: map[int]*store.PlanetEntity{}, players: gs.AllPlayers()}
+	list, err := parser.FileData(file).BlockList()
+	if err != nil {
+		return history{}, fmt.Errorf("%w: history: %w", ErrInvalidFile, err)
+	}
+	for _, b := range list {
+		if filter, ok := b.(blocks.MessagesFilterBlock); ok {
+			past.filter = &filter
+		}
+	}
 	for _, p := range gs.AllPlanets() {
 		if planetBlock(p) == nil {
 			continue

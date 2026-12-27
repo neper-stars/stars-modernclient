@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 10
+const Schema = 11
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -33,6 +33,38 @@ type Turn struct {
 	Wormholes  []Wormhole  `json:"wormholes"`
 	Traders    []Trader    `json:"traders"`
 	Scanners   []Scanner   `json:"scanners"`
+	// Messages are in the order that the player reads them.
+	Messages []Message `json:"messages"`
+}
+
+// Message is what the game, or another player, tells the player.
+type Message struct {
+	Text string `json:"text"`
+	// From is nil when the game sent it. To is nil when it was sent to everybody, and in the messages of the game.
+	From *int `json:"from"`
+	To   *int `json:"to"`
+	// Goto is nil when the message is about nothing on the map.
+	Goto *Goto `json:"goto"`
+	// Filtered is true when the player does not want to see messages of this type.
+	Filtered bool `json:"filtered"`
+}
+
+// GotoKind is what a message is about.
+type GotoKind string
+
+// What messages are about: a planet has a Number, a fleet an Owner and a Number, and a place a Point.
+const (
+	GotoPlanet GotoKind = "planet"
+	GotoFleet  GotoKind = "fleet"
+	GotoPlace  GotoKind = "place"
+)
+
+// Goto is what a message is about.
+type Goto struct {
+	Point
+	Kind   GotoKind `json:"kind"`
+	Owner  int      `json:"owner"`
+	Number int      `json:"number"`
 }
 
 // Player is somebody the player met, or the player.

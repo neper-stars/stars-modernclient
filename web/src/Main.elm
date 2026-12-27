@@ -10,6 +10,7 @@ import Json.Decode as Decode
 import Keyboard
 import Map
 import Map.Object as Object exposing (Object)
+import Messages
 import Report
 import Settings exposing (Settings)
 import Settings.Storage exposing (Saved)
@@ -52,6 +53,7 @@ type alias Game =
     { turn : Turn
     , shown : Turn
     , map : Map.Model
+    , messages : Messages.State
     }
 
 
@@ -61,9 +63,11 @@ type Msg
     | GotInvalidAnswer String
     | MapMsg Map.Msg
     | Select Object
-    | SelectInReport Object
+    | SelectAndReveal Object
     | Show Page
     | SortReport Report.State
+    | MoveMessage Messages.Move
+    | ShowAllMessages Bool
     | SetSettings Settings
     | KeyPressed Keyboard.Action
 
@@ -111,7 +115,7 @@ update msg model =
                             ( map, cmd ) =
                                 Map.init place
                         in
-                        ( { model | loading = False, settings = settings, game = Just { turn = turn, shown = Settings.shown settings turn, map = map } }, Cmd.map MapMsg cmd )
+                        ( { model | loading = False, settings = settings, game = Just { turn = turn, shown = Settings.shown settings turn, map = map, messages = Messages.init turn.messages } }, Cmd.map MapMsg cmd )
 
                     Err error ->
                         if error.code == "cancelled" then
@@ -143,7 +147,7 @@ update msg model =
         Select object ->
             ( { model | game = Maybe.map (\game -> { game | map = Map.select object game.map }) model.game }, Cmd.none )
 
-        SelectInReport object ->
+        SelectAndReveal object ->
             update (Select object) { model | page = MapPage } |> Tuple.first |> update (MapMsg Map.reveal)
 
         Show page ->
@@ -151,6 +155,12 @@ update msg model =
 
         SortReport report ->
             ( { model | report = report }, Cmd.none )
+
+        MoveMessage direction ->
+            ( { model | game = Maybe.map (\game -> { game | messages = Messages.move game.turn.messages direction game.messages }) model.game }, Cmd.none )
+
+        ShowAllMessages all ->
+            ( { model | game = Maybe.map (\game -> { game | messages = Messages.showAll game.turn.messages all game.messages }) model.game }, Cmd.none )
 
         SetSettings settings ->
             save
@@ -204,6 +214,17 @@ press action model =
         Keyboard.Locate ->
             update (MapMsg Map.locate) model
 
+        Keyboard.MoveMessage direction ->
+            update (MoveMessage direction) model
+
+        Keyboard.GotoMessage ->
+            case model.game |> Maybe.andThen (\{ turn, messages } -> Messages.current turn.messages messages |> Maybe.andThen (Messages.target turn)) of
+                Just object ->
+                    update (SelectAndReveal object) model
+
+                Nothing ->
+                    ( model, Cmd.none )
+
         Keyboard.SelectFirst ->
             case model.game |> Maybe.andThen (\{ turn, map } -> Object.first (Map.selected map) turn) of
                 Just object ->
@@ -244,7 +265,7 @@ view model =
                             text ""
 
                         ReportPage kind ->
-                            div [ class "absolute inset-0 z-10" ] [ Report.view SortReport SelectInReport game.turn model.report kind ]
+                            div [ class "absolute inset-0 z-10" ] [ Report.view SortReport SelectAndReveal game.turn model.report kind ]
                     ]
 
             Nothing ->
@@ -278,7 +299,7 @@ viewTab current page name =
 
 
 viewGame : Settings -> Game -> Html Msg
-viewGame settings { turn, shown, map } =
+viewGame settings { turn, shown, map, messages } =
     main_ [ class "grow min-h-0 flex max-md:flex-col" ]
         [ div [ class "grow min-w-0 min-h-0 flex flex-col" ]
             [ -- Lazy, or a movement of the mouse on the map erases what the player types in a field
@@ -286,7 +307,8 @@ viewGame settings { turn, shown, map } =
             , div [ class "grow min-h-0" ] [ Html.map MapMsg (Map.view settings shown map) ]
             ]
         , aside [ class "md:w-80 max-md:h-2/5 shrink-0 overflow-y-auto bg-base-200 p-4" ]
-            [ case Map.selected map of
+            [ Messages.view { move = MoveMessage, showAll = ShowAllMessages, select = SelectAndReveal } turn messages
+            , case Map.selected map of
                 Just object ->
                     Summary.view Select settings.mineralScale turn object
 

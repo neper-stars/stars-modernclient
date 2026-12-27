@@ -60,7 +60,10 @@ planets, fleets and scanners. Minefields, packets, salvage, wormholes and trader
       reports of the original engine.
 - [x] Reports of our fleets and of the fleets of others.
 - [ ] Which lines of production can be built, and when: needs `forecast` (phase 3).
-- [ ] Command pane (read-only), messages, reports of battles, technologies, race, scores.
+- [x] Messages of the game and of the other players, compared with the original engine (2026-12-27): the same texts for
+      11,978 messages of 324 turns. Missing: the one about starbases that complete their queue this year (a forecast), the
+      filter of a type of message, and Goto for what is not on the map (research, ship designs, battles).
+- [ ] Command pane (read-only), reports of battles, technologies, race, scores.
 - [x] Memory of old reports, from the history (`.h`) of the original: optional file, `engine/legacy/history.go`.
 - [ ] The same with neper, that has no `.h`: from the earlier turns, or given by neper with the turn (N5).
 - [ ] `neper.js` adapter, read-only (request N5, turns). Then the same in astrum (request A1).

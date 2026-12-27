@@ -1,0 +1,51 @@
+import { expect, test } from "@playwright/test";
+
+const file = (name) => new URL(`../../testdata/${name}`, import.meta.url).pathname;
+
+async function open(page, names) {
+  await page.goto("/");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Open..." }).click();
+  await (await chooser).setFiles(names.map(file));
+  return page.getByRole("region", { name: "Messages" });
+}
+
+test("the messages, with the buttons and the keys of the original", async ({ page }) => {
+  const pane = await open(page, ["map/game.xy", "map/game.m1", "map/game.h1"]);
+  await pane.getByRole("button", { name: "Show all messages" }).click();
+  await expect(pane.getByText("Messages: 1 of 32")).toBeVisible();
+  await expect(pane.getByText("You have built 3 factories on Sparta.")).toBeVisible();
+  await expect(pane.getByRole("button", { name: "Prev" })).toBeDisabled();
+
+  await pane.getByRole("button", { name: "Next" }).click();
+  await expect(pane.getByText("You have built 3 mines on Sparta.")).toBeVisible();
+  await pane.getByRole("button", { name: "Goto" }).click();
+  await expect(page.getByRole("heading", { name: "Sparta" })).toBeVisible();
+
+  await pane.getByRole("button", { name: "Next" }).click({ modifiers: ["Shift"] });
+  await expect(pane.getByText("Speed Turtle #4 has increased a minefield by 160 mines.")).toBeVisible();
+  await expect(pane.getByRole("button", { name: "Next" })).toBeDisabled();
+
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press("ArrowUp");
+  await expect(pane.getByText("Messages: 31 of 32")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Little Hen #3" })).toBeVisible();
+  await page.keyboard.press("Home");
+  await expect(pane.getByText("Messages: 1 of 32")).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(pane.getByText("Messages: 2 of 32")).toBeVisible();
+  await page.keyboard.press("End");
+  await expect(pane.getByText("Messages: 32 of 32")).toBeVisible();
+});
+
+test("the messages that the player filters are only shown on demand", async ({ page }) => {
+  const pane = await open(page, ["map/game.xy", "map/game.m1", "map/game.h1"]);
+  await expect(pane.getByText("All the messages you have been sent this year are filtered out.")).toBeVisible();
+  await expect(pane.getByRole("button", { name: "Next" })).toBeDisabled();
+  await pane.getByRole("button", { name: "Show all messages" }).click();
+  await expect(pane.getByText("FILTERED")).toBeVisible();
+  await expect(pane.getByText("You have built 3 factories on Sparta.")).toBeVisible();
+  await pane.getByRole("button", { name: "Hide filtered messages" }).click();
+  await expect(pane.getByText("You have built 3 factories on Sparta.")).toBeHidden();
+});

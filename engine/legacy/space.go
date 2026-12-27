@@ -17,6 +17,7 @@ type reader struct {
 	store   *store.GameStore
 	player  *store.PlayerEntity
 	history history
+	battles []blocks.BattleBlock
 }
 
 func (r reader) mine(owner int) bool { return owner == r.player.PlayerNumber }
