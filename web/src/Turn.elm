@@ -2,16 +2,19 @@ module Turn exposing
     ( Cargo
     , Course
     , Design
+    , Economy
     , Environment
     , Fleet
     , Installations
     , Minefield
     , Minerals
     , Packet
+    , PacketTarget
     , Planet
     , PlanetId(..)
     , Player
     , Point
+    , Production
     , Race
     , Range
     , Relation(..)
@@ -25,6 +28,7 @@ module Turn exposing
     , Turn
     , Waypoint
     , Wormhole
+    , capacity
     , courseTo
     , decoder
     , planetWith
@@ -161,6 +165,7 @@ type alias Planet =
     , surface : Maybe Minerals
     , mined : Maybe Minerals
     , installations : Maybe Installations
+    , economy : Maybe Economy
     }
 
 
@@ -183,6 +188,39 @@ type alias Installations =
     { mines : Int
     , factories : Int
     , defenses : Int
+    }
+
+
+{-| What a planet of the player produces, and what it could. The maximums of installations are what the present
+population can operate, and `coverage` is the share of the bombs that the defenses stop, from 0 to 1.
+-}
+type alias Economy =
+    { resources : Int
+    , maxPopulation : Int
+    , maxMines : Int
+    , maxFactories : Int
+    , maxDefenses : Int
+    , coverage : Float
+    , starbaseDesign : String
+    , packets : Maybe PacketTarget
+    , route : Maybe PlanetId
+    , researchGetsLeftovers : Bool
+    , queue : List Production
+    }
+
+
+type alias PacketTarget =
+    { planet : PlanetId
+    , warp : Int
+    }
+
+
+{-| `auto` is what is built each year, as much as possible up to `count`.
+-}
+type alias Production =
+    { name : String
+    , auto : Bool
+    , count : Int
     }
 
 
@@ -280,6 +318,17 @@ planetWith id turn =
     turn.planets |> List.filter (\other -> other.id == id) |> List.head
 
 
+{-| How full a planet is, in percent, as in the original.
+-}
+capacity : Planet -> Economy -> Int
+capacity { population } { maxPopulation } =
+    if maxPopulation <= 0 then
+        0
+
+    else
+        min 999 ((population * 100 + maxPopulation // 2) // maxPopulation)
+
+
 {-| Nothing between a place and itself.
 -}
 courseTo : Point -> Point -> Maybe Course
@@ -317,7 +366,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    7
+    8
 
 
 decoder : Decoder Turn
@@ -427,6 +476,38 @@ planet =
         |> field "surface" (Decode.nullable minerals)
         |> field "mined" (Decode.nullable minerals)
         |> field "installations" (Decode.nullable installations)
+        |> field "economy" (Decode.nullable economy)
+
+
+economy : Decoder Economy
+economy =
+    Decode.succeed Economy
+        |> field "resources" Decode.int
+        |> field "maxPopulation" Decode.int
+        |> field "maxMines" Decode.int
+        |> field "maxFactories" Decode.int
+        |> field "maxDefenses" Decode.int
+        |> field "coverage" Decode.float
+        |> field "starbaseDesign" Decode.string
+        |> field "packets" (Decode.nullable packetTarget)
+        |> field "route" (Decode.nullable (Decode.map PlanetId Decode.int))
+        |> field "researchGetsLeftovers" Decode.bool
+        |> field "queue" (Decode.list production)
+
+
+packetTarget : Decoder PacketTarget
+packetTarget =
+    Decode.map2 PacketTarget
+        (Decode.field "planet" (Decode.map PlanetId Decode.int))
+        (Decode.field "warp" Decode.int)
+
+
+production : Decoder Production
+production =
+    Decode.map3 Production
+        (Decode.field "name" Decode.string)
+        (Decode.field "auto" Decode.bool)
+        (Decode.field "count" Decode.int)
 
 
 terraformed : Decoder Terraformed

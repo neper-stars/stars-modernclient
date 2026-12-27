@@ -83,7 +83,8 @@ Decided by the user:
   requests.md and ask the user.
 - **Fix the bugs of houston in houston**, not around them (2026-12-27): on a branch there, with a test and a changelog
   entry, merged into its `master`. The user releases it. Until then, `go.mod` has
-  `replace github.com/neper-stars/houston => ../houston`. New features there still need a request (H3 to H5).
+  `replace github.com/neper-stars/houston => ../houston`. **What is missing in houston and blocks the client is added
+  there in the same way** (user, 2026-12-27); H3 to H5 still wait for their phase.
 - **Small coherent commits, merged with fast-forward** (linear history), without asking during phases 1 and 2. Never push.
 - **Never guess the rules or the interface of the original game.** Look in houston's
   `reversing_notes/`, craig-stars, or ask for a screenshot. When craig-stars and the original

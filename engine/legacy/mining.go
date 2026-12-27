@@ -70,8 +70,16 @@ func extract(p *store.PlanetEntity, mines, production int, inhabited bool) game.
 
 // operatingMines is limited by the colonists and by what the planet can support.
 func (r reader) operatingMines(p *store.PlanetEntity) int {
+	return min(p.Mines, r.maxOperableMines(p))
+}
+
+// maxOperableMines is CMaxOperableMines in produce.c of the original.
+func (r reader) maxOperableMines(p *store.PlanetEntity) int {
+	if r.player.PRT == blocks.PRTAlternateReality {
+		return 0
+	}
 	workers := int(p.Population) / colonistsInFile * r.player.Production.MinesOperate / 100
-	return min(p.Mines, max(1, min(p.MaxMines(r.store, r.player), workers)))
+	return max(1, min(p.MaxMines(r.store, r.player), workers))
 }
 
 func remoteMining(f *store.FleetEntity) bool {

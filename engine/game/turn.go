@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 7
+const Schema = 8
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -145,6 +145,8 @@ type Planet struct {
 	Mined *Minerals `json:"mined"`
 	// Installations is nil for the planets of others.
 	Installations *Installations `json:"installations"`
+	// Economy is nil for the planets of others.
+	Economy *Economy `json:"economy"`
 }
 
 // Terraformed is what a planet can become.
@@ -158,6 +160,41 @@ type Installations struct {
 	Mines     int `json:"mines"`
 	Factories int `json:"factories"`
 	Defenses  int `json:"defenses"`
+}
+
+// Economy is what a planet of the player produces, and what it could.
+type Economy struct {
+	Resources     int `json:"resources"` // this year
+	MaxPopulation int `json:"maxPopulation"`
+	// MaxMines, MaxFactories and MaxDefenses are what the present population can operate.
+	MaxMines     int `json:"maxMines"`
+	MaxFactories int `json:"maxFactories"`
+	MaxDefenses  int `json:"maxDefenses"`
+	// Coverage is the share of the bombs that the defenses stop, from 0 to 1.
+	Coverage float64 `json:"coverage"`
+	// StarbaseDesign is the name of the design, empty without a starbase.
+	StarbaseDesign string `json:"starbaseDesign"`
+	// Packets is where the mass driver throws. Nil when it is not set.
+	Packets *PacketTarget `json:"packets"`
+	// Route is the ID of the planet where new fleets go.
+	Route *int `json:"route"`
+	// ResearchGetsLeftovers is true when production is served before research.
+	ResearchGetsLeftovers bool         `json:"researchGetsLeftovers"`
+	Queue                 []Production `json:"queue"`
+}
+
+// PacketTarget is the destination of the packets that a planet throws.
+type PacketTarget struct {
+	Planet int `json:"planet"` // an ID
+	Warp   int `json:"warp"`
+}
+
+// Production is one line of the production queue.
+type Production struct {
+	Name string `json:"name"`
+	// Auto is true for what is built each year, as much as possible up to Count.
+	Auto  bool `json:"auto"`
+	Count int  `json:"count"`
 }
 
 // Fleet is a fleet of the player, or one the player sees.

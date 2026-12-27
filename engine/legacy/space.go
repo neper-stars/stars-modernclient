@@ -98,6 +98,7 @@ func (r reader) planet(p *store.PlanetEntity) game.Planet {
 	case r.mine(p.Owner):
 		planet.Population = int(p.Population)
 		planet.Installations = &game.Installations{Mines: p.Mines, Factories: p.Factories, Defenses: p.Defenses}
+		planet.Economy = r.economy(p)
 	case block != nil && p.Owner >= 0:
 		planet.Population = block.PopEstimate
 	}

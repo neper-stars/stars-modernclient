@@ -40,6 +40,7 @@ suite =
                                         , reported = Nothing
                                         , mined = Nothing
                                         , installations = Nothing
+                                        , economy = Nothing
                                         }
                                     )
                             , .fleets >> List.length >> Expect.equal 14

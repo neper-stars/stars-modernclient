@@ -7,6 +7,7 @@ package main
 import (
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -69,7 +70,7 @@ func table(path string) []map[string]string {
 		row := map[string]string{}
 		for i, v := range strings.Split(line, "\t") {
 			if i < len(head) {
-				row[head[i]] = strings.TrimSuffix(v, "%")
+				row[strings.TrimSuffix(head[i], " %")] = strings.TrimSuffix(v, "%")
 			}
 		}
 		rows = append(rows, row)
@@ -89,6 +90,44 @@ func minerals(m *game.Minerals) [3]string {
 		return [3]string{"0", "0", "0"}
 	}
 	return [3]string{strconv.Itoa(m.Ironium), strconv.Itoa(m.Boranium), strconv.Itoa(m.Germanium)}
+}
+
+func economy(where string, row map[string]string, turn *game.Turn, p game.Planet) {
+	e := p.Economy
+	check("economy: resources", where, row["Resources"], strconv.Itoa(e.Resources))
+	capacity := 0
+	if e.MaxPopulation > 0 {
+		capacity = min(999, (p.Population*100+e.MaxPopulation/2)/e.MaxPopulation)
+	}
+	check("economy: capacity", where, row["Cap"], strconv.Itoa(capacity))
+	// The original forgets the zero of 5.07%
+	percent := math.Floor(e.Coverage * 100)
+	check("economy: coverage", where, row["Def"], fmt.Sprintf("%d.%d", int(percent), int(e.Coverage*10000-percent*100+1e-3)))
+	check("economy: starbase", where, row["Starbase Type"], e.StarbaseDesign)
+	name := func(id *int) string {
+		for _, other := range turn.Planets {
+			if id != nil && other.ID == *id {
+				return other.Name
+			}
+		}
+		return ""
+	}
+	packets := " 0"
+	if e.Packets != nil {
+		packets = fmt.Sprintf("%s %d", name(&e.Packets.Planet), e.Packets.Warp)
+	}
+	check("economy: driver", where, row["Driver"]+" "+row["Warp"], packets)
+	check("economy: route", where, row["Route"], name(e.Route))
+	// The report has the first line that can be built. After a mark, the number has 5 places, and its first
+	// character also tells how to draw the line.
+	first, found := row["Production Queue"], false
+	if strings.Contains(first, "Queue is Empty") {
+		return
+	}
+	for _, item := range e.Queue {
+		found = found || (strings.HasSuffix(first, item.Name) && strings.HasSuffix(strings.TrimRight(first[:len(first)-len(item.Name)], "*"), strconv.Itoa(item.Count)))
+	}
+	check("economy: queue", where+" "+first, "true", strconv.FormatBool(found))
 }
 
 func compare(host, root, path string) {
@@ -193,6 +232,9 @@ func compare(host, root, path string) {
 		}
 		check("planet: mines", where, row["Mines"], mines)
 		check("planet: factories", where, row["Factories"], factories)
+		if p.Economy != nil {
+			economy(where, row, turn, p)
+		}
 		scans(fmt.Sprintf("%d,%d", p.X, p.Y), row["Scan"], row["Pen"])
 	}
 	for _, p := range turn.Planets {
