@@ -41,7 +41,7 @@ The files of the original game were then separated from the rest, before writing
 - [x] One finger moves, two fingers zoom, a tap selects. On phones, the summary is under the map.
 - [ ] Try on a real phone: only tested with simulated touches.
 - [ ] Our own packets scan around them, for some races (`scan.c`, radius (warp + 4)²).
-- [ ] Speed with the largest game we have, in WebKitGTK.
+- [x] Speed with a huge game, in WebKitGTK: 60 frames per second (assessment.md).
 
 Exit: on several turns of `houston/testdata`, the map shows the same objects as the original game.
 

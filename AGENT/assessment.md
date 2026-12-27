@@ -52,6 +52,21 @@ again at each frame. Frames per second, measured in WebKitGTK in a real window o
 - Chromium and Firefox without a window give the same picture: 9 to 11 for everything, 54 to 58 with the
   moved image.
 
+### Phase 1: speed of the client
+
+`mise r bench:client` with `MAP` and `TURN`: the client itself, moved by simulated events. Measured with a game
+made by `stars-host`: huge and packed, 16 players, year 2550, turn of the player who sees the most (952 planets,
+1,433 fleets). To make another one, start from `huge.def` in the fixtures of `stars`, with `4 3 1 <seed>`, and
+15 computer players. Virtual display, no graphics card, image of 1720 × 1420 pixels:
+
+| | WebKitGTK | Chromium | Firefox | Chromium, processor 6 times slower |
+|---|---|---|---|---|
+| Open the turn | 0.4 s | 0.2 s | 0.2 s | 0.6 s |
+| Move or zoom, frames per second | 60 | 60 | 60 | 53 to 59 |
+| Longest frame, when the map is drawn again (four runs) | 32 to 49 ms | 33 ms | 33 ms | 100 ms |
+
+No need for WebGL or for layers. Not measured: a real phone.
+
 ## Neighbour projects
 
 ### houston: files (Go)

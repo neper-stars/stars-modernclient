@@ -141,6 +141,22 @@ else
 fi
 """
 
+[tasks."bench:client"]
+description = "Speed of the client itself with a turn: MAP=game.xy TURN=game.m1 mise run bench:client. ON_DESKTOP=1 opens a window for WebKitGTK, to measure with the graphics card"
+depends = ["build"]
+run = """
+: "${MAP:?the .xy file}" "${TURN:?the .m1 to .m16 file}"
+node tools/serve.js dist 4174 & server=$!
+trap 'kill $server' EXIT
+bench="/usr/bin/python3 web/bench/client-webkitgtk.py http://127.0.0.1:4174/ $MAP $TURN"
+if [ -n "$ON_DESKTOP" ]; then
+  $bench
+else
+  env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a -s '-screen 0 1440x900x24' $bench
+fi
+node web/bench/client-browsers.js http://127.0.0.1:4174/ "$MAP" "$TURN"
+"""
+
 # ===========================================================================
 # CODE QUALITY
 # ===========================================================================
