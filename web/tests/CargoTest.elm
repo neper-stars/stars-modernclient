@@ -56,9 +56,9 @@ suite =
         , test "nobody takes the cargo of others" <|
             \() -> state { has = amounts 100 0 0, room = Nothing, takeable = False } |> Cargo.limits Ironium |> Expect.equal { least = -10, most = 0 }
         , test "a step too large goes to the limit" <|
-            \() -> planet |> Cargo.update (Move Ironium 1000) |> Cargo.update (Move Colonists -3) |> .load |> Expect.equal (amounts 30 -300 0)
+            \() -> planet |> Cargo.update (Set Ironium 1000) |> Cargo.update (Set Colonists -3) |> .load |> Expect.equal (amounts 30 -300 0)
         , test "nothing to move, no order" <|
-            \() -> planet |> Cargo.update (Move Ironium 5) |> Cargo.update (Move Ironium -5) |> Cargo.orders |> Expect.equal []
+            \() -> planet |> Cargo.update (Set Ironium 5) |> Cargo.update (Set Ironium 0) |> Cargo.orders |> Expect.equal []
         , test "the order is saved and read again" <|
             \() ->
                 let

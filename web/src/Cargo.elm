@@ -5,11 +5,10 @@ original, with the limits of ChgCargo in ship.c).
 -}
 
 import Dialog
+import Exchange
 import Format exposing (number)
-import Html exposing (Html, button, div, input, span, text)
-import Html.Attributes as Attributes exposing (attribute, class, disabled, type_, value)
-import Html.Events exposing (on, onInput)
-import Json.Decode as Decode
+import Html exposing (Html, div, span, text)
+import Html.Attributes exposing (class)
 import Map.Object as Object exposing (Object)
 import Order exposing (Order)
 import Orders
@@ -42,8 +41,7 @@ type alias Side =
 
 
 type Msg
-    = Move CargoKind Int
-    | Set CargoKind Int
+    = Set CargoKind Int
 
 
 {-| Nothing when these two cannot exchange anything.
@@ -198,21 +196,12 @@ limits kind { left, right, load } =
 
 
 update : Msg -> State -> State
-update msg state =
+update (Set kind amount) state =
     let
-        set kind amount =
-            let
-                { least, most } =
-                    limits kind state
-            in
-            { state | load = withAmount kind (amount |> min most |> max least) state.load }
+        { least, most } =
+            limits kind state
     in
-    case msg of
-        Move kind amount ->
-            set kind (amountOf kind state.load + amount)
-
-        Set kind amount ->
-            set kind amount
+    { state | load = withAmount kind (amount |> min most |> max least) state.load }
 
 
 orders : State -> List Order
@@ -264,69 +253,30 @@ viewRoom kinds sign { room, has } load =
 viewKind : Config msg -> State -> CargoKind -> List (Html msg)
 viewKind { change } state kind =
     let
-        name =
-            Orders.cargoName kind
-
         now =
             amountOf kind state.load
 
         { least, most } =
             limits kind state
 
-        shown sign side =
-            number (amountOf kind side.has + sign * now)
-                ++ (if kind == Fuel then
-                        "mg"
+        side sign { name, has } =
+            { name = name
+            , amount =
+                number (amountOf kind has + sign * now)
+                    ++ (if kind == Fuel then
+                            "mg"
 
-                    else
-                        "kT"
-                   )
-
-        -- Each key makes the steps larger, as in the original
-        arrow label sign useless =
-            button
-                [ type_ "button"
-                , class "btn btn-sm px-2"
-                , disabled useless
-                , attribute "aria-label" (label ++ " " ++ name)
-                , on "click"
-                    (Decode.map2 (\shift ctrl -> change (Move kind (sign * step shift ctrl)))
-                        (Decode.field "shiftKey" Decode.bool)
-                        (Decode.field "ctrlKey" Decode.bool)
-                    )
-                ]
-                [ text label ]
+                        else
+                            "kT"
+                       )
+            }
     in
-    [ span [ class (Pane.mineralText kind) ] [ text name ]
-    , span [ class "text-right tabular-nums", attribute "aria-label" (name ++ " of " ++ state.left.name) ] [ text (shown 1 state.left) ]
-    , arrow "<-" 1 (now >= most)
-    , input
-        [ type_ "range"
-        , class "range range-sm w-full"
-        , attribute "aria-label" name
-        , Attributes.min (String.fromInt -most)
-        , Attributes.max (String.fromInt -least)
-        , value (String.fromInt -now)
-        , disabled (least == most)
-        , onInput (String.toInt >> Maybe.withDefault -now >> negate >> Set kind >> change)
-        ]
-        []
-    , arrow "->" -1 (now <= least)
-    , span [ class "text-right tabular-nums", attribute "aria-label" (name ++ " of " ++ state.right.name) ] [ text (shown -1 state.right) ]
-    ]
-
-
-step : Bool -> Bool -> Int
-step shift ctrl =
-    case ( shift, ctrl ) of
-        ( True, True ) ->
-            1000
-
-        ( False, True ) ->
-            100
-
-        ( True, False ) ->
-            10
-
-        ( False, False ) ->
-            1
+    Exchange.view (Set kind >> change)
+        { name = Orders.cargoName kind
+        , color = Pane.mineralText kind
+        , left = side 1 state.left
+        , right = side -1 state.right
+        , now = now
+        , least = least
+        , most = most
+        }

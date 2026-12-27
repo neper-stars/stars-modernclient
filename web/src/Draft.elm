@@ -39,9 +39,38 @@ give new (Draft draft) =
         Draft { draft | orders = List.foldl add draft.orders new, past = draft.orders :: draft.past }
 
 
+{-| It takes the place of an older one for the same subject, but not of one from before a change of the fleets.
+-}
 add : Order -> List Order -> List Order
 add order list =
-    List.filter (Order.replaces order >> not) list ++ [ order ]
+    let
+        ( before, after ) =
+            splitAtLast Order.changesFleets list
+
+        replaced =
+            List.filter (Order.replaces order >> not)
+    in
+    if Order.isOfFleet order then
+        before ++ replaced after ++ [ order ]
+
+    else
+        replaced list ++ [ order ]
+
+
+{-| The last one is in the first part.
+-}
+splitAtLast : (a -> Bool) -> List a -> ( List a, List a )
+splitAtLast is list =
+    List.foldr
+        (\item ( before, after ) ->
+            if List.isEmpty before && not (is item) then
+                ( [], item :: after )
+
+            else
+                ( item :: before, after )
+        )
+        ( [], [] )
+        list
 
 
 canUndo : Draft -> Bool

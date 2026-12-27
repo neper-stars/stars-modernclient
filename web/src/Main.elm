@@ -15,10 +15,12 @@ import Keyboard
 import Map
 import Map.Object as Object exposing (Object)
 import MapMode exposing (MapMode)
+import MergeFleets
 import Messages
 import Order exposing (Order)
 import Production
 import Race
+import Rename
 import Report
 import Research
 import Review
@@ -26,6 +28,7 @@ import Route
 import Scores
 import Settings exposing (Settings)
 import Settings.Storage exposing (Saved)
+import ShipTransfer
 import Summary
 import Task
 import Technologies
@@ -104,6 +107,9 @@ type Dialog
     | ReviewDialog
     | ProductionDialog Producing
     | CargoDialog Cargo.State
+    | ShipsDialog ShipTransfer.State
+    | MergeDialog MergeFleets.State
+    | RenameDialog { fleet : Int, before : String, name : String }
 
 
 {-| The planet as it was when the dialog opened, and what the player did since.
@@ -177,6 +183,13 @@ type Msg
     | ChangeProduction Production.Msg
     | OpenCargo Turn.Fleet Object
     | ChangeCargo Cargo.Msg
+    | OpenShips Turn.Fleet (Maybe Turn.Fleet)
+    | ChangeShips ShipTransfer.Msg
+    | SplitAll Turn.Fleet
+    | OpenMerge Turn.Fleet
+    | ChangeMerge MergeFleets.Msg
+    | OpenRename Turn.Fleet
+    | ChangeName String
     | AcceptDialog
     | AcceptProductionAndOpen Planet
     | NoOp
@@ -422,12 +435,62 @@ update msg model =
                     ( model, Cmd.none )
 
         OpenCargo fleet object ->
-            openFleetDialog msg (\{ turn } -> Cargo.init turn fleet object |> Maybe.map CargoDialog) model
+            openFleetDialog msg fleet (\turn present -> Object.refresh turn object |> Maybe.andThen (Cargo.init turn present) |> Maybe.map CargoDialog) model
 
         ChangeCargo change ->
             case model.dialog of
                 CargoDialog state ->
                     ( { model | dialog = CargoDialog (Cargo.update change state) }, Cmd.none )
+
+                _ ->
+                    ( model, Cmd.none )
+
+        OpenShips fleet other ->
+            openFleetDialog msg
+                fleet
+                (\turn present ->
+                    case other of
+                        Just { owner, number } ->
+                            Turn.fleetWith { owner = owner, number = number } turn |> Maybe.map (Just >> ShipTransfer.init turn present >> ShipsDialog)
+
+                        Nothing ->
+                            Just (ShipsDialog (ShipTransfer.init turn present Nothing))
+                )
+                model
+
+        ChangeShips change ->
+            case model.dialog of
+                ShipsDialog state ->
+                    ( { model | dialog = ShipsDialog (ShipTransfer.update change state) }, Cmd.none )
+
+                _ ->
+                    ( model, Cmd.none )
+
+        SplitAll { number } ->
+            if model.waiting || model.plotting /= Nothing then
+                ( { model | queued = model.queued ++ [ msg ] }, Cmd.none )
+
+            else
+                give (model.game |> Maybe.andThen (\{ turn } -> Turn.fleetWith { owner = turn.player, number = number } turn |> Maybe.map (ShipTransfer.splitAll turn)) |> Maybe.withDefault []) model
+
+        OpenMerge fleet ->
+            openFleetDialog msg fleet (\turn present -> MergeFleets.init turn present |> Maybe.map MergeDialog) model
+
+        ChangeMerge change ->
+            case model.dialog of
+                MergeDialog state ->
+                    ( { model | dialog = MergeDialog (MergeFleets.update change state) }, Cmd.none )
+
+                _ ->
+                    ( model, Cmd.none )
+
+        OpenRename fleet ->
+            openFleetDialog msg fleet (\_ { number, name } -> Just (RenameDialog { fleet = number, before = name, name = name })) model
+
+        ChangeName name ->
+            case model.dialog of
+                RenameDialog renaming ->
+                    ( { model | dialog = RenameDialog { renaming | name = name } }, Cmd.none )
 
                 _ ->
                     ( model, Cmd.none )
@@ -829,19 +892,32 @@ ordersOfDialog dialog =
         CargoDialog state ->
             Cargo.orders state
 
+        ShipsDialog state ->
+            ShipTransfer.orders state |> Maybe.withDefault []
+
+        MergeDialog state ->
+            MergeFleets.orders state
+
+        RenameDialog { fleet, before, name } ->
+            if String.trim name == before then
+                []
+
+            else
+                [ Order.RenameFleet { fleet = fleet, name = String.trim name } ]
+
         _ ->
             []
 
 
 {-| Its dialog needs the turn with the last orders.
 -}
-openFleetDialog : Msg -> (Game -> Maybe Dialog) -> Model -> ( Model, Cmd Msg )
-openFleetDialog msg toDialog model =
+openFleetDialog : Msg -> Turn.Fleet -> (Turn -> Turn.Fleet -> Maybe Dialog) -> Model -> ( Model, Cmd Msg )
+openFleetDialog msg { owner, number } toDialog model =
     if model.waiting || model.plotting /= Nothing then
         ( { model | queued = model.queued ++ [ msg ] }, Cmd.none )
 
     else
-        case model.game |> Maybe.andThen toDialog of
+        case model.game |> Maybe.andThen (\{ turn } -> Turn.fleetWith { owner = owner, number = number } turn |> Maybe.andThen (toDialog turn)) of
             Just dialog ->
                 ( { model | dialog = dialog }, focusDialog )
 
@@ -1107,6 +1183,15 @@ viewDialog model game =
         CargoDialog state ->
             Cargo.view { change = ChangeCargo, ok = AcceptDialog, cancel = CloseDialog } state
 
+        ShipsDialog state ->
+            ShipTransfer.view { change = ChangeShips, ok = AcceptDialog, cancel = CloseDialog } state
+
+        MergeDialog state ->
+            MergeFleets.view { change = ChangeMerge, ok = AcceptDialog, cancel = CloseDialog } state
+
+        RenameDialog { name } ->
+            Rename.view { title = "Rename Fleet", change = ChangeName, ok = AcceptDialog, cancel = CloseDialog } name
+
         ProductionDialog { planet, economy, state } ->
             let
                 now =
@@ -1192,7 +1277,7 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                             , waypoint = waypoint
                             , production = ifOrders model game { change = OpenProduction, clear = \planet -> Give (Order.ChangeQueue planet.id []), packets = \planet target -> EditPlanet planet.id (SetPacketTarget target) }
                             , route = commandedFleet game |> Maybe.andThen (\{ number } -> ifOrders model game { edit = EditRoute number })
-                            , fleets = ifOrders model game { cargo = OpenCargo }
+                            , fleets = ifOrders model game { cargo = OpenCargo, ships = OpenShips, splitAll = SplitAll, merge = OpenMerge, rename = OpenRename }
                             }
                             turn
                             object

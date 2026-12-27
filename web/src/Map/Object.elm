@@ -114,23 +114,29 @@ motion turn object =
             Nothing
 
 
-{-| The same object, as it is in this turn: orders change planets and fleets.
+{-| The same object, as it is in this turn: orders change planets and fleets. When a fleet is not there any more, it is something
+of the player at the same place, that perhaps has its ships.
 -}
-refresh : Turn -> Object -> Object
+refresh : Turn -> Object -> Maybe Object
 refresh turn object =
     case object of
         Planet planet ->
-            Turn.planetWith planet.id turn |> Maybe.map Planet |> Maybe.withDefault object
+            Turn.planetWith planet.id turn |> Maybe.map Planet
 
         Fleet fleet ->
-            turn.fleets
-                |> List.filter (\other -> other.owner == fleet.owner && other.number == fleet.number)
-                |> List.head
-                |> Maybe.map Fleet
-                |> Maybe.withDefault object
+            case Turn.fleetWith { owner = fleet.owner, number = fleet.number } turn of
+                Just present ->
+                    Just (Fleet present)
+
+                Nothing ->
+                    let
+                        others =
+                            at fleet.position turn |> List.filter (isOf turn.player)
+                    in
+                    List.filter isFleet others ++ others |> List.head
 
         _ ->
-            object
+            Just object
 
 
 {-| Everything at this place.

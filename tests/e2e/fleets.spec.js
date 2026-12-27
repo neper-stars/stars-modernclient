@@ -48,3 +48,58 @@ test("cargo goes from a planet to a fleet, then to another one", async ({ page }
   await expect(colonists).toHaveText("25kT");
   await orders(1);
 });
+
+test("fleets are merged, split and renamed", async ({ page }) => {
+  const { dialog, orders, pane, undo } = await open(page);
+  const title = pane.getByRole("heading", { level: 2 });
+  const ships = pane.locator("dt", { hasText: /^Santa Maria$/ }).locator("xpath=following-sibling::dd[1]");
+  const others = pane.getByRole("button", { name: /^Santa Maria #/ });
+  await expect(others).toHaveCount(3);
+  await expect(pane.getByRole("button", { name: "Split", exact: true })).toBeDisabled();
+
+  await pane.getByRole("button", { name: "Merge", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "OK" })).toBeDisabled();
+  await dialog.getByRole("checkbox", { name: "Santa Maria #18" }).check();
+  await dialog.getByRole("checkbox", { name: "Santa Maria #20" }).check();
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(ships).toHaveText("3");
+  await expect(others).toHaveCount(1);
+  await orders(1);
+
+  // To a new fleet, that can be opened
+  await pane.getByRole("button", { name: "Split", exact: true }).click();
+  await expect(dialog).toHaveAttribute("aria-label", "Ship Transfer");
+  await dialog.getByRole("slider", { name: "Santa Maria" }).fill("3");
+  await expect(dialog.getByRole("button", { name: "OK" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "<- Santa Maria" }).click();
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(ships).toHaveText("1");
+  await expect(others).toHaveCount(2);
+
+  // One OK, one undo
+  await undo();
+  await expect(ships).toHaveText("3");
+  await pane.getByRole("button", { name: "Split All" }).click();
+  await expect(ships).toHaveText("1");
+  await expect(others).toHaveCount(3);
+  await orders(3);
+  await undo();
+  await expect(ships).toHaveText("3");
+  await orders(1);
+
+  await pane.getByRole("button", { name: "Rename" }).click();
+  await dialog.getByLabel("New Name:").fill("Colonizers");
+  await page.keyboard.press("Enter");
+  await expect(title).toHaveText("Colonizers");
+  await orders(2);
+
+  // All the ships go to the other fleet: it receives the orders then
+  await pane.getByRole("button", { name: "Merge Santa Maria #19" }).click();
+  await dialog.getByRole("slider", { name: "Santa Maria" }).fill("3");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(pane.getByRole("button", { name: "Colonizers" })).toHaveCount(0);
+  await expect(title).not.toHaveText("Colonizers");
+  await page.getByRole("button", { name: "Orders (3)" }).click();
+  await expect(dialog).toContainText("Merge Fleets: #18, #20");
+  await expect(dialog).toContainText("Santa Maria: 3 -> Santa Maria #19");
+});

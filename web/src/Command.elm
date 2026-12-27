@@ -31,7 +31,14 @@ type alias Config msg =
     , setMode : MapMode -> msg
     , production : Maybe { change : Planet -> msg, clear : Planet -> msg, packets : Planet -> PacketTarget -> msg }
     , route : Maybe { edit : Route.Edit -> msg }
-    , fleets : Maybe { cargo : Fleet -> Object -> msg }
+    , fleets :
+        Maybe
+            { cargo : Fleet -> Object -> msg
+            , ships : Fleet -> Maybe Fleet -> msg
+            , splitAll : Fleet -> msg
+            , merge : Fleet -> msg
+            , rename : Fleet -> msg
+            }
     }
 
 
@@ -40,7 +47,16 @@ view config turn object =
     section [ class "flex flex-col gap-4", attribute "aria-label" "Command pane" ]
         (div []
             [ h2 [ class "text-lg font-bold" ] [ text (Object.name turn object) ]
-            , div [ class "join w-full" ] [ neighbour config "Prev" config.previous, neighbour config "Next" config.next ]
+            , div [ class "join w-full" ]
+                [ neighbour config "Prev" config.previous
+                , neighbour config "Next" config.next
+                , case ( config.fleets, object ) of
+                    ( Just { rename }, Object.Fleet fleet ) ->
+                        button [ class "join-item grow btn btn-sm", onClick (rename fleet) ] [ text "Rename" ]
+
+                    _ ->
+                        text ""
+                ]
             ]
             :: (case object of
                     Object.Planet planet ->
@@ -297,7 +313,15 @@ fleetTiles config turn fleet orders cargo =
             ]
         )
     , Pane.section "Fleet Composition"
-        (Pane.rows
+        (composition config turn fleet orders)
+    , fleetsHere config "Other Fleets Here" turn (Object.Fleet fleet)
+    ]
+
+
+composition : Config msg -> Turn -> Fleet -> Orders -> Html msg
+composition config turn fleet orders =
+    div [ class "flex flex-col gap-1" ]
+        [ Pane.rows
             (List.map (\{ name, ships } -> ( name, number ships )) fleet.composition
                 ++ [ ( "Battle Plan", orders.battlePlan )
                    , ( "Est. Range", orders.range |> Maybe.map (\distance -> number distance ++ " l.y.") |> Maybe.withDefault "Infinite" )
@@ -310,9 +334,21 @@ fleetTiles config turn fleet orders cargo =
                      )
                    ]
             )
-        )
-    , fleetsHere config "Other Fleets Here" turn (Object.Fleet fleet)
-    ]
+        , case config.fleets of
+            Just { ships, splitAll, merge } ->
+                let
+                    isAlone =
+                        turn.fleets |> List.any (\other -> other.owner == fleet.owner && other.number /= fleet.number && other.position == fleet.position) |> not
+                in
+                div [ class "join" ]
+                    [ button [ class "join-item btn btn-sm", disabled (fleet.ships < 2), onClick (ships fleet Nothing) ] [ text "Split" ]
+                    , button [ class "join-item btn btn-sm", disabled (fleet.ships < 2), onClick (splitAll fleet) ] [ text "Split All" ]
+                    , button [ class "join-item btn btn-sm", disabled isAlone, onClick (merge fleet) ] [ text "Merge" ]
+                    ]
+
+            Nothing ->
+                text ""
+        ]
 
 
 {-| Nothing where the fleet is.
@@ -490,7 +526,7 @@ fleetsHere : Config msg -> String -> Turn -> Object -> Html msg
 fleetsHere config title turn object =
     let
         -- The fleet and the planet, or the fleet that receives the orders and the other one
-        cargo other =
+        actionsOn other =
             case ( config.fleets, other, object ) of
                 ( Just actions, Object.Fleet fleet, Object.Planet _ ) ->
                     if fleet.owner == turn.player && (fleet.orders |> Maybe.map (.cargoCapacity >> (<) 0) |> Maybe.withDefault False) then
@@ -499,9 +535,9 @@ fleetsHere config title turn object =
                     else
                         []
 
-                ( Just actions, Object.Fleet { owner }, Object.Fleet fleet ) ->
-                    if owner == turn.player then
-                        [ action "Cargo" other (actions.cargo fleet other) ]
+                ( Just actions, Object.Fleet present, Object.Fleet fleet ) ->
+                    if present.owner == turn.player then
+                        [ action "Merge" other (actions.ships fleet (Just present)), action "Cargo" other (actions.cargo fleet other) ]
 
                     else
                         []
@@ -524,7 +560,7 @@ fleetsHere config title turn object =
                 (List.map
                     (\other ->
                         li [ class "flex justify-between items-center gap-1" ]
-                            (button [ class "link link-hover text-left", onClick (config.select other) ] [ text (Object.name turn other) ] :: cargo other)
+                            [ button [ class "link link-hover text-left", onClick (config.select other) ] [ text (Object.name turn other) ], span [ class "shrink-0" ] (actionsOn other) ]
                     )
                     fleets
                 )

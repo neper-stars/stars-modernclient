@@ -63,6 +63,7 @@ module Turn exposing
     , changes
     , courseTo
     , decoder
+    , designName
     , encodeCargo
     , encodeQueueItem
     , encodeTarget
@@ -806,6 +807,11 @@ playerName turn id =
         |> List.head
         |> Maybe.map .name
         |> Maybe.withDefault ("Player " ++ String.fromInt (id + 1))
+
+
+designName : Int -> Turn -> String
+designName id turn =
+    turn.designs |> List.filter (.id >> (==) id) |> List.head |> Maybe.map .name |> Maybe.withDefault "Unknown"
 
 
 fleetWith : { owner : Int, number : Int } -> Turn -> Maybe Fleet

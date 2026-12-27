@@ -1,4 +1,4 @@
-module Order exposing (Leg, Order(..), PlanetSettings, Research, RouteOrder, decoder, describe, encode, encodeRoute, replaces, routeOrder, submission)
+module Order exposing (Leg, Order(..), PlanetSettings, Research, RouteOrder, changesFleets, decoder, describe, encode, encodeRoute, isOfFleet, replaces, routeOrder, submission)
 
 {-| What the player decides, as described in engine/game/orders.go. Orders say what the player wants, and not what
 changes: the last one for the same subject is enough.
@@ -17,6 +17,9 @@ type Order
     | ChangeQueue PlanetId (List QueueItem)
     | ChangeRoute RouteOrder
     | TransferCargo CargoTransfer
+    | RenameFleet { fleet : Int, name : String }
+    | MoveShips { from : Int, to : Int, ships : List { design : Int, ships : Int } }
+    | MergeFleets { into : Int, fleets : List Int }
 
 
 {-| `load` is what the fleet takes, negative for what it gives.
@@ -79,6 +82,37 @@ replaces new old =
 
         ( ChangeRoute a, ChangeRoute b ) ->
             a.fleet == b.fleet
+
+        ( RenameFleet a, RenameFleet b ) ->
+            a.fleet == b.fleet
+
+        _ ->
+            False
+
+
+isOfFleet : Order -> Bool
+isOfFleet order =
+    case order of
+        ChangeRoute _ ->
+            True
+
+        RenameFleet _ ->
+            True
+
+        _ ->
+            False
+
+
+{-| After it, a number can be the one of another fleet, and new ones have the route that they found.
+-}
+changesFleets : Order -> Bool
+changesFleets order =
+    case order of
+        MoveShips _ ->
+            True
+
+        MergeFleets _ ->
+            True
 
         _ ->
             False
@@ -193,6 +227,20 @@ describe turn order =
                     ]
             )
 
+        RenameFleet new ->
+            ( fleetName new.fleet, [ "New Name: " ++ new.name ] )
+
+        MoveShips { from, to, ships } ->
+            ( fleetName from
+            , "Ship Transfer"
+                :: List.map (\moved -> Turn.designName moved.design turn ++ ": " ++ String.fromInt moved.ships ++ " -> " ++ fleetName to) ships
+            )
+
+        MergeFleets { into, fleets } ->
+            ( fleetName into
+            , [ "Merge Fleets: " ++ String.join ", " (List.map (\number -> "#" ++ String.fromInt (number + 1)) fleets) ]
+            )
+
 
 
 -- JSON
@@ -239,6 +287,20 @@ encode order =
         TransferCargo { fleet, with, load } ->
             Encode.object
                 [ ( "transfer", Encode.object [ ( "fleet", Encode.int fleet ), ( "with", Turn.encodeTarget with ), ( "load", Turn.encodeCargo load ) ] ) ]
+
+        RenameFleet { fleet, name } ->
+            Encode.object [ ( "rename", Encode.object [ ( "fleet", Encode.int fleet ), ( "name", Encode.string name ) ] ) ]
+
+        MoveShips { from, to, ships } ->
+            let
+                moved one =
+                    Encode.object [ ( "design", Encode.int one.design ), ( "ships", Encode.int one.ships ) ]
+            in
+            Encode.object
+                [ ( "ships", Encode.object [ ( "from", Encode.int from ), ( "to", Encode.int to ), ( "ships", Encode.list moved ships ) ] ) ]
+
+        MergeFleets { into, fleets } ->
+            Encode.object [ ( "merge", Encode.object [ ( "into", Encode.int into ), ( "fleets", Encode.list Encode.int fleets ) ] ) ]
 
 
 encodeRoute : RouteOrder -> Encode.Value
@@ -295,6 +357,23 @@ decoder =
         , Decode.field "transfer"
             (Decode.map3 CargoTransfer (Decode.field "fleet" Decode.int) (Decode.field "with" Turn.target) (Decode.field "load" Turn.cargo))
             |> Decode.map TransferCargo
+        , Decode.field "rename"
+            (Decode.map2 (\fleet name -> RenameFleet { fleet = fleet, name = name }) (Decode.field "fleet" Decode.int) (Decode.field "name" Decode.string))
+        , Decode.field "ships"
+            (Decode.map3 (\from to ships -> MoveShips { from = from, to = to, ships = ships })
+                (Decode.field "from" Decode.int)
+                (Decode.field "to" Decode.int)
+                (Decode.field "ships"
+                    (Decode.list
+                        (Decode.map2 (\design ships -> { design = design, ships = ships }) (Decode.field "design" Decode.int) (Decode.field "ships" Decode.int))
+                    )
+                )
+            )
+        , Decode.field "merge"
+            (Decode.map2 (\into fleets -> MergeFleets { into = into, fleets = fleets })
+                (Decode.field "into" Decode.int)
+                (Decode.field "fleets" (Decode.list Decode.int))
+            )
         ]
 
 

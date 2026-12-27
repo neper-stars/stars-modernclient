@@ -223,7 +223,7 @@ refresh : Turn -> Model -> Model
 refresh turn model =
     let
         now =
-            Maybe.map (Object.refresh turn)
+            Maybe.andThen (Object.refresh turn)
     in
     case model of
         Measuring measuring ->
