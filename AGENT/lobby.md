@@ -48,9 +48,11 @@ answers of neper. Write it from these functions, not from the API description al
 Hidden in the browser: list of servers (there is one, the page's), game directories, Wine and ntvdm,
 starting the original game.
 
+What serves the original game will also leave astrum (request A2), so little will differ in the end.
+
 To check: the map dialog (SVG and animated GIF). Our own map replaces its display. The export would bring
-houston's `maprenderer` and its drawing library into the WebAssembly: measure the size first. The browser
-version of the original Stars! needs a file system on the server side or in the browser: later, if wanted.
+houston's `maprenderer`, that will disappear: draw it again with our own map if it is wanted. The browser
+version of the original Stars! is not kept (decision 13).
 
 ## Not forgetting anything
 

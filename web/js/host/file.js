@@ -1,5 +1,5 @@
-// Host for development and demonstrations: the player chooses files of the disk.
-import { BridgeError } from "../bridge.js";
+// Host for development and demonstrations: the player chooses files of the original game.
+import { BridgeError } from "../error.js";
 
 function chooseFiles() {
   return new Promise((resolve, reject) => {
@@ -28,12 +28,13 @@ async function read(files, pattern, description) {
   return new Uint8Array(await found[0].arrayBuffer());
 }
 
-export const fileHost = {
-  async loadTurn() {
-    const files = await chooseFiles();
-    return {
-      map: await read(files, /\.xy$/i, "the map (.xy)"),
-      turn: await read(files, /\.m([1-9]|1[0-6])$/i, "the turn (.m1 to .m16)"),
-    };
-  },
-};
+export function fileHost(engine) {
+  return {
+    async loadTurn() {
+      const files = await chooseFiles();
+      const map = await read(files, /\.xy$/i, "the map (.xy)");
+      const turn = await read(files, /\.m([1-9]|1[0-6])$/i, "the turn (.m1 to .m16)");
+      return engine.legacy.load(map, turn);
+    },
+  };
+}

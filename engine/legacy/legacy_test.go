@@ -1,4 +1,4 @@
-package engine_test
+package legacy_test
 
 import (
 	"bytes"
@@ -13,20 +13,21 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/neper-stars/stars-modernclient/engine"
+	"github.com/neper-stars/stars-modernclient/engine/game"
+	"github.com/neper-stars/stars-modernclient/engine/legacy"
 )
 
 var update = flag.Bool("update", false, "write the example that the tests of the interface read")
 
 func read(t *testing.T, elem ...string) []byte {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(append([]string{"..", "testdata"}, elem...)...))
+	data, err := os.ReadFile(filepath.Join(append([]string{"..", "..", "testdata"}, elem...)...))
 	require.NoError(t, err)
 	return data
 }
 
 func TestLoad(t *testing.T) {
-	turn, err := engine.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"))
+	turn, err := legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"))
 	require.NoError(t, err)
 	assert.Equal(t, "Minefield01", turn.Game)
 	assert.Equal(t, 2480, turn.Year)
@@ -45,14 +46,14 @@ func TestLoad(t *testing.T) {
 
 // The decoders in Elm are tested with this example: both sides must agree on it.
 func TestExample(t *testing.T) {
-	turn, err := engine.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"))
+	turn, err := legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"))
 	require.NoError(t, err)
 	got, err := json.Marshal(turn)
 	require.NoError(t, err)
 	// Inside an Elm module, because elm-test cannot read files
 	module := "module Example exposing (turn)\n\n{-| Written by `mise r test:example`. Do not edit.\n-}\n\n\nturn : String\nturn =\n    \"\"\"" +
 		string(bytes.ReplaceAll(got, []byte(`\`), []byte(`\\`))) + "\"\"\"\n"
-	path := filepath.Join("..", "web", "tests", "Example.elm")
+	path := filepath.Join("..", "..", "web", "tests", "Example.elm")
 	if *update {
 		require.NoError(t, os.WriteFile(path, []byte(module), 0o600))
 	}
@@ -64,32 +65,32 @@ func TestExample(t *testing.T) {
 func TestLoadErrors(t *testing.T) {
 	universe, turn := read(t, "map", "game.xy"), read(t, "map", "game.m1")
 	t.Run("swapped files", func(t *testing.T) {
-		_, err := engine.Load(turn, universe)
-		assert.ErrorIs(t, err, engine.ErrInvalidFile)
+		_, err := legacy.Load(turn, universe)
+		assert.ErrorIs(t, err, legacy.ErrInvalidFile)
 	})
 	t.Run("empty", func(t *testing.T) {
-		_, err := engine.Load(nil, nil)
-		assert.ErrorIs(t, err, engine.ErrInvalidFile)
+		_, err := legacy.Load(nil, nil)
+		assert.ErrorIs(t, err, legacy.ErrInvalidFile)
 	})
 	t.Run("another game", func(t *testing.T) {
-		_, err := engine.Load(universe, read(t, "engine", "game.m1"))
-		assert.ErrorIs(t, err, engine.ErrOtherGame)
+		_, err := legacy.Load(universe, read(t, "engine", "game.m1"))
+		assert.ErrorIs(t, err, legacy.ErrOtherGame)
 	})
 	t.Run("damaged files never panic", func(*testing.T) {
 		for size := range turn {
-			_, _ = engine.Load(universe, turn[:size])
+			_, _ = legacy.Load(universe, turn[:size])
 		}
 		for i := range turn {
 			damaged := bytes.Clone(turn)
 			damaged[i] ^= 0xFF
-			_, _ = engine.Load(universe, damaged)
+			_, _ = legacy.Load(universe, damaged)
 		}
 	})
 }
 
 func TestCompile(t *testing.T) {
 	turn := read(t, "engine", "game.m1")
-	x, err := engine.Compile(turn, []engine.Order{{Research: &engine.Research{Percent: 42, Current: 1, Next: 7}}}, nil)
+	x, err := legacy.Compile(turn, []game.Order{{Research: &game.Research{Percent: 42, Current: game.Weapons, Next: game.LowestField}}})
 	require.NoError(t, err)
 
 	list, err := parser.FileData(x).BlockList()
@@ -111,12 +112,14 @@ func TestCompile(t *testing.T) {
 
 func TestCompileErrors(t *testing.T) {
 	turn := read(t, "engine", "game.m1")
-	_, err := engine.Compile(turn, []engine.Order{{Research: &engine.Research{Percent: 101}}}, nil)
-	assert.ErrorIs(t, err, engine.ErrInvalidOrder)
-	_, err = engine.Compile(turn, []engine.Order{{}}, nil)
-	assert.ErrorIs(t, err, engine.ErrInvalidOrder)
-	_, err = engine.Compile(read(t, "engine", "game.xy"), nil, nil)
-	assert.ErrorIs(t, err, engine.ErrInvalidFile)
-	_, err = engine.Compile(turn, nil, turn)
-	assert.ErrorIs(t, err, engine.ErrInvalidFile, "a turn file has no registration")
+	_, err := legacy.Compile(turn, []game.Order{{Research: &game.Research{Percent: 101, Current: game.Energy, Next: game.SameField}}})
+	assert.ErrorIs(t, err, game.ErrInvalidOrder)
+	_, err = legacy.Compile(turn, []game.Order{{}})
+	assert.ErrorIs(t, err, game.ErrInvalidOrder)
+	_, err = legacy.Compile(turn, []game.Order{{Research: &game.Research{Percent: 10, Current: game.LowestField, Next: game.SameField}}})
+	assert.ErrorIs(t, err, game.ErrInvalidOrder)
+	_, err = legacy.Compile(turn, []game.Order{{Research: &game.Research{Percent: 10, Current: game.Energy, Next: "magic"}}})
+	assert.ErrorIs(t, err, game.ErrInvalidOrder)
+	_, err = legacy.Compile(read(t, "engine", "game.xy"), nil)
+	assert.ErrorIs(t, err, legacy.ErrInvalidFile)
 }

@@ -2,8 +2,9 @@
 
 // Command wasm gives the engine to the page, as the global object starsEngine.
 //
-// Its functions take and return Uint8Array for files and JSON strings for the
-// rest. They return {ok: value} or {error: {code, message}}, and never throw.
+// Turns and orders are JSON strings. The functions of starsEngine.legacy also
+// take or return the files of the original game, as Uint8Array; they will
+// disappear with package legacy. All functions return {ok: value} or {error: {code, message}}, and never throw.
 package main
 
 import (
@@ -12,37 +13,34 @@ import (
 	"fmt"
 	"syscall/js"
 
-	"github.com/neper-stars/stars-modernclient/engine"
+	"github.com/neper-stars/stars-modernclient/engine/game"
+	"github.com/neper-stars/stars-modernclient/engine/legacy"
 )
 
 func main() {
-	js.Global().Set("starsEngine", js.ValueOf(map[string]any{
+	js.Global().Set("starsEngine", js.ValueOf(map[string]any{"legacy": map[string]any{
 		// load(map, turn) gives the turn as JSON
 		"load": function(2, func(args []js.Value) (any, error) {
-			turn, err := engine.Load(goBytes(args[0]), goBytes(args[1]))
+			turn, err := legacy.Load(goBytes(args[0]), goBytes(args[1]))
 			if err != nil {
 				return nil, err
 			}
 			out, err := json.Marshal(turn)
 			return string(out), err
 		}),
-		// compile(turn, orders as JSON, registration file or null) gives the order file
-		"compile": function(3, func(args []js.Value) (any, error) {
-			var list []engine.Order
+		// compile(turn, orders as JSON) gives the order file
+		"compile": function(2, func(args []js.Value) (any, error) {
+			var list []game.Order
 			if err := json.Unmarshal([]byte(args[1].String()), &list); err != nil {
-				return nil, fmt.Errorf("%w: %w", engine.ErrInvalidOrder, err)
+				return nil, fmt.Errorf("%w: %w", game.ErrInvalidOrder, err)
 			}
-			var registration []byte
-			if !args[2].IsNull() {
-				registration = goBytes(args[2])
-			}
-			file, err := engine.Compile(goBytes(args[0]), list, registration)
+			file, err := legacy.Compile(goBytes(args[0]), list)
 			if err != nil {
 				return nil, err
 			}
 			return jsBytes(file), nil
 		}),
-	}))
+	}}))
 	select {} // the functions only work while the program runs
 }
 
@@ -67,11 +65,11 @@ func function(arity int, f func(args []js.Value) (any, error)) js.Func {
 
 func code(err error) string {
 	switch {
-	case errors.Is(err, engine.ErrOtherGame):
+	case errors.Is(err, legacy.ErrOtherGame):
 		return "other-game"
-	case errors.Is(err, engine.ErrInvalidOrder):
+	case errors.Is(err, game.ErrInvalidOrder):
 		return "invalid-order"
-	case errors.Is(err, engine.ErrInvalidFile):
+	case errors.Is(err, legacy.ErrInvalidFile):
 		return "invalid-file"
 	default:
 		return "internal"

@@ -6,7 +6,6 @@ Not to be made from this repository: ask the user. None has been asked or accept
 
 | # | Request | Why | Needed for |
 |---|---------|-----|-----------|
-| H2 | Read an `.x` into a list of orders (`xfilereader` has a part of it) | Continue orders started in the original game | Phase 4, optional |
 | H3 | Orders: message to players, race password | Complete the orders | Phase 4 |
 | H4 | Decode the remaining events of the `.m`, starting with the most frequent ones | Messages | Phase 2, step by step |
 | H5 | Optional: `orders` without the "submitted" flag | "Save" without submitting | Optional, drafts do not need it |
@@ -15,24 +14,24 @@ Not to be made from this repository: ask the user. None has been asked or accept
 
 | # | Request | Why | Needed for |
 |---|---------|-----|-----------|
-| N1 | Write the registration of the player in the submitted `.x` when it is empty | Browser players have no fingerprint, and the serial stays on the server | Phase 5 |
 | N2 | Accept the WebSocket of a browser, for example with a one-time ticket from an authenticated call | A browser cannot send `Authorization` there | Phase 5, polling possible before |
 | N3 | Serve the client from a `go:embed` directory, fetched with vendir. Check the public paths, `application/wasm` and compression | Embedding | Phase 5 |
+| N6 | Generate turns with `stars-host`, natively, instead of `stars.exe` in Wine | Decision 14: faster, no Wine, no registration | With N5 |
 | N4 | Optional: replace orders until the turn is generated | A mistake cannot be corrected today | Optional |
+| **N5** | **Give turns and accept orders as JSON** (`engine/game`). Until tycho, neper converts them itself with `engine/legacy` | No file nor registration outside neper. MCP can start | **Phase 2 (turns), phase 3 (orders)** |
 
-N1 is required, not a comfort: the original game marks a player as a cheater when the registration is
-empty (tested in phase 0). Until then, neper must refuse such a file.
+N5 goes with **replacing `stars.exe` and Wine by `stars-host`** (decision 14): it accepts orders without
+registration, so neper no longer has to keep serials. `stars.exe` marks such players as cheaters.
+**The status of `stars-host` is 1 when a turn is generated, and 0 for a missing file** (see `docs/TOTALHOST.md` in
+`stars`): the usual test would take a failure for a success. Also check that the year advanced.
+To check in neper: starting a game (`stars-host -a game.def`) and its bots, that are changed in the host file.
 
-About N1: neper has a serial key for each user (`userinfo`). houston's notes (`file-structure.md`)
-describe a 28-character registration that contains both the serial and the fingerprint, but it was not
-checked whether the keys of neper are complete ones. The fingerprint must stay the same for a player
-during the whole game, including when switching between this client and the original.
+N1 (registration added to a submitted `.x`) and H2 (read an `.x` back) are dropped: players no longer send files.
 
 ## astrum
 
 | # | Request | Why | Needed for |
 |---|---------|-----|-----------|
-| A1 | A button next to the one of the browser version of Stars!, that opens the client in an iframe | Embedding | Phase 2 |
-| A2 | Messages for the host contract: read the turn, read and write the draft, write the `.x` | The file system calls (`FSReadFile`...) exist already | Phase 2 (reading), 3 |
-| A3 | Vendir entry for the archive of the client | Distribution | Phase 2 |
-| A4 | A flag at start for the browser host, that hides servers, directories, Wine and starting the original game | Use the same Elm code in neper (lobby.md) | Phase 5a |
+| A1 | Open the client, connected to neper | Desktop application for neper (decision 12) | Phase 2 |
+| A2 | Remove what only serves the original game: game directories, file monitor, Wine and ntvdm | Decision 13. In a new major version | When the client can play |
+| A4 | A flag at start for the browser host, that hides the list of servers, and until A2 what serves the original game | Use the same Elm code in neper (lobby.md) | Phase 5a |

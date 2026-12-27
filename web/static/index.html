@@ -12,9 +12,11 @@
     <script src="elm.js"></script>
     <script type="module">
         import { start } from "./js/bridge.js";
+        import { startEngine } from "./js/engine.js";
         import { fileHost } from "./js/host/file.js";
 
-        start({ node: document.getElementById("app"), host: fileHost, engineUrl: "engine.wasm" });
+        const engine = startEngine("engine.wasm");
+        start({ node: document.getElementById("app"), host: fileHost(engine) });
     </script>
 </body>
 </html>

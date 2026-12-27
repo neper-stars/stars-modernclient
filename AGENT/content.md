@@ -5,15 +5,17 @@
 One client to play Stars! turns, built once and used in two places:
 
 - **in neper**: served by the server, played in a browser;
-- **in astrum**: opened in the desktop application, on the local game directory.
+- **in astrum**: in the desktop application, that also plays on neper.
 
-The original engine keeps generating the turns. This client reads `.xy` and `.m` files and writes
-`.x` files: players using it and players using the original game share the same games.
+Only this client plays on the new neper: players who want the original `stars.exe` stay on the current
+versions of neper and astrum. `stars-host`, the rebuilt original engine, generates the turns from files that only
+neper sees. **This is temporary**: files, houston and `stars-host` will go away, see [direction.md](direction.md).
 
 ## Documents
 
 | File | Read it for |
 |------|-------------|
+| [direction.md](direction.md) | Where the whole project goes: our own engine (tycho), no more files, MCP |
 | [assessment.md](assessment.md) | What was checked in the neighbour projects, measurements, risks |
 | [architecture.md](architecture.md) | Components, host contract, data flow, repository layout, tools |
 | [porting.md](porting.md) | What to take from craig-stars, screen by screen, and what to leave |
@@ -25,7 +27,8 @@ The original engine keeps generating the turns. This client reads `.xy` and `.m`
 
 - 2026-12-27: assessment and plan written. Phase 0 done, on the branch `phase-0`: engine in WebAssembly,
   first page, tests in browsers, in WebKitGTK and with the original game, benchmark of the map (results in
-  assessment.md). Next: phase 1, the map.
+  assessment.md). Files
+  separated from the rest (`engine/game`, `engine/legacy`). Next: phase 1, the map.
 
 ## Decisions
 
@@ -33,8 +36,7 @@ Proposed in the plan, change them here if the user decides otherwise:
 
 1. The whole interface is in Elm. Files are read and written by houston, compiled to WebAssembly.
    Rewriting houston in Elm is rejected (see architecture.md).
-2. The same bundle goes in both hosts, in its own page (an iframe in astrum). Only a small
-   JavaScript adapter differs.
+2. The same bundle and the same JavaScript adapter serve the browser and astrum: both play on neper.
 3. The map is drawn on a canvas from Elm (`joakin/elm-canvas`). While the player moves or zooms, the last
    image is moved instead of drawing again: the benchmark of phase 0 showed it is needed.
 
@@ -54,9 +56,27 @@ Decided by the user:
    asks for. Nothing from the original game nor from the image archive of craig-stars. Simple shapes
    (planets, fleets on the map) are drawn by the client.
 
+9. **Our own engine will replace the original one** (2026-12-27), and neper and the client will exchange
+   states and orders instead of files. From now on, files are kept apart from everything else.
+10. **Faithful first** (2026-12-27): the new engine must first play like `main` of the `stars` repository, that
+    has the rules of the original with its bugs fixed. New rules, technologies,
+    hulls, race traits and larger universes come later, in an expansion phase, when the user decides.
+11. **The new engine has its own repository, `tycho`** (2026-12-27), next to neper. Not created yet.
+
+12. **astrum becomes a desktop application for neper** (2026-12-27). It no longer handles game files.
+13. **No support for the original client** (2026-12-27). This is a full rewrite: who wants `stars.exe` stays on the
+    current versions. Never add something only to stay compatible with it.
+14. **neper uses `stars-host` until tycho is ready** (2026-12-27), instead of `stars.exe` in Wine.
+
 ## Rules
 
-- **Do not modify neper, astrum, houston, stars-bot or craig-stars from here.** Add what is needed to
+- **Only `engine/legacy` knows about files and houston**, and nothing depends on it except
+  `cmd/wasm` (checked by `mise r lint`). Elm, `bridge.js`, drafts and the host contract only see states and
+  orders. Before adding a type to `engine/game`, ask: would it be the same without the original game?
+- **No limit of the original in `engine/game` or in Elm**: not the number of players, planets, designs or
+  fields of research. What exists is named (`"weapons"`), not numbered, and comes with the game.
+
+- **Do not modify neper, astrum, houston, stars, stars-bot or craig-stars from here.** Add what is needed to
   requests.md and ask the user.
 - **Never guess the rules or the interface of the original game.** Look in houston's
   `reversing_notes/`, craig-stars, or ask for a screenshot. When craig-stars and the original
@@ -64,6 +84,8 @@ Decided by the user:
 - **Fair play**: the `.m` file holds things the game does not show. The engine only gives Elm what a
   human sees. Before adding a field, find where the game shows it (`stars-bot/FAIRPLAY.md` already
   documents many of them: use it as notes, not as code).
+- **Compare turns by their content** (what houston or `stars-save` reads), never the files: they are encrypted
+  with a salt that changes each time.
 - **Registrations are secret**: order files contain the serial number and the hardware fingerprint of
   a player. Never log, commit or print them. Do not commit `.x` files of real players.
 - Code ported from craig-stars (MIT) keeps its copyright notice, in `THIRD_PARTY.md`.

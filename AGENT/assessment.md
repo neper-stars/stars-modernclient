@@ -28,7 +28,7 @@ JSON; the client will have its own code for this. It was not kept.
 - The page opens a turn in Chromium, Firefox and WebKit (`mise r test:e2e`) and in WebKitGTK 2.52.6
   (`mise r test:webkitgtk`).
 - The original game generates turns from orders written by our WebAssembly engine, 3 years in a row, and
-  the research orders are executed (`mise r test:original`). Only research was tried.
+  the research orders are executed. Only research was tried. The test now uses `stars-host` (`mise r test:host`).
 - **Registration**: with an *empty* one, the orders are executed, but the player is marked as a cheater
   from the first turn. Two players with the *same* valid registration are not punished. So an `.x` with an
   empty registration must never reach the original game.
@@ -106,7 +106,7 @@ on forecasts (rules found by comparing turns, and what is still unknown).
 
 | # | Risk | Answer |
 |---|------|--------|
-| 1 | **Registration.** An `.x` needs a serial and an 11-byte hardware fingerprint. The engine punishes players who share a serial with different fingerprints. A player who never opened the original has no `.x` to copy it from. What it does with an empty registration was not tested. | Best: neper writes the registration when it receives orders, so that it never reaches the browser. In astrum, read it from an earlier `.x`. Test with the engine in phase 0. |
+| 1 | **Registration.** An `.x` needs a serial and an 11-byte hardware fingerprint. The engine punishes players who share a serial with different fingerprints. A player who never opened the original has no `.x` to copy it from. With an empty registration, the player is marked as a cheater (tested in phase 0). | Solved: `stars-host` ignores it (decision 14). |
 | 2 | Drawing speed in WebKitGTK | Benchmark in phase 0, before writing the map. Fallbacks: cache still layers, then WebGL. |
 | 3 | Our idea of an order differs from the engine's. It ignores refused orders silently. | Tests with the real engine (houston has `tools/engine`). Compare the next turn with what was ordered. |
 | 4 | Pictures. craig-stars does not have them in git: it downloads a zip from its site, and says that some come from the original game. The MIT license of the code does not cover those. | Decided: icons from game-icons.net, with attribution (author and license of each one in `THIRD_PARTY.md` and on an "About" page). Check the license of each icon when adding it. |

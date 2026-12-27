@@ -25,6 +25,7 @@ linters:
     - asciicheck
     - bidichk
     - bodyclose
+    - depguard
     - dogsled
     - durationcheck
     - errchkjson
@@ -36,6 +37,24 @@ linters:
     - thelper
     - unconvert
     - whitespace
+
+  settings:
+    depguard:
+      rules:
+        files-of-the-original-game:
+          files:
+            - "!**/engine/legacy/**"
+            - "!**/tests/host/**"
+          deny:
+            - pkg: github.com/neper-stars/houston
+              desc: only engine/legacy may know the files of the original game
+        legacy-will-disappear:
+          files:
+            - "!**/engine/legacy/**"
+            - "!**/engine/cmd/wasm/**"
+          deny:
+            - pkg: github.com/neper-stars/stars-modernclient/engine/legacy
+              desc: it will be deleted, use engine/game
 
   exclusions:
     rules:

@@ -1,6 +1,6 @@
 module Turn exposing (Fleet, Planet, PlanetId(..), Turn, decoder)
 
-{-| What the player knows this year, as given by the engine (engine/turn.go).
+{-| What the player knows this year, as described in engine/game/turn.go.
 -}
 
 import Json.Decode as Decode exposing (Decoder)
@@ -15,7 +15,7 @@ type alias Turn =
     }
 
 
-{-| Counted from 0 as in the files. The game shows the number after it.
+{-| Counted from 0. Displayed as the number after it.
 -}
 type PlanetId
     = PlanetId Int
@@ -39,7 +39,7 @@ type alias Fleet =
     }
 
 
-{-| Version of the JSON that this module reads: Schema in engine/turn.go.
+{-| Version of the JSON that this module reads: Schema in engine/game/turn.go.
 -}
 schema : Int
 schema =

@@ -1,10 +1,10 @@
 # Architecture
 
 ```
- neper page (browser)              astrum (Wails, iframe)
+ browser                           astrum (desktop, Wails)
  ┌──────────────────┐              ┌───────────────────────┐
- │ host/neper.js    │              │ host/astrum.js        │   bytes in, bytes out
- │ HTTP API + JWT   │              │ messages to the parent│
+ │ host/neper.js    │              │ host/neper.js         │   states in, orders out
+ │ HTTP API + JWT   │              │ same API              │
  └────────┬─────────┘              └──────────┬────────────┘
           └───────────────┬───────────────────┘
                  ┌────────▼────────┐
@@ -19,6 +19,18 @@
                             └──────────────────────────┘
 ```
 
+The files of the original game are temporary (see [direction.md](direction.md)), so they stay at the edge:
+
+| Go package | Has | May use |
+|------------|-----|---------|
+| `engine/game` | Turn and orders, and their JSON | nothing |
+| `engine/rules` (phase 3) | Forecasts, checks, preview of orders | `game` |
+| `engine/legacy` | Files ↔ `game` | `game`, houston |
+
+neper imports `legacy` to talk to `stars-host`. In the browser only `file.js`, for development, uses it:
+it gives files to `engine.legacy` and returns a state. `legacy` can be deleted without touching the rest.
+`game` and `rules` move to tycho when it exists.
+
 ## Why not only Elm
 
 Elm can read bytes (`elm/bytes`), but this would mean writing houston again: encryption, dozens of
@@ -31,7 +43,7 @@ implementation to test, previews need no network, and neper needs no new endpoin
 
 ## Engine
 
-A Go module in this repository. Its only game dependency is houston. The functions are plain Go, tested
+A Go module in this repository, in the packages above. The functions are plain Go, tested
 without a browser; one file with the build tag `js && wasm` exposes them. Two parts are written here:
 
 - `view` copies what a human can see from houston's store into the types sent to Elm. Everything else is
@@ -41,12 +53,12 @@ without a browser; one file with the build tag `js && wasm` exposes them. Two pa
 
 | Function | Gives |
 |----------|-------|
-| `load(xy, m, history)` | The turn as JSON: planets, fleets, designs, players, messages, battles, objects |
+| `legacy.load(xy, m, history)` | The turn as JSON: planets, fleets, designs, players, messages, battles, objects |
 | `catalog(race, tech)` | Hulls, parts, costs, and what the player can build |
 | `preview(orders)` | The turn as it will look with these orders, with problems for each order |
 | `forecast(planet, queue)` | Completion year of the queue items, population, minerals |
 | `designStats(design)` | Mass, cost, armor, fuel curve... |
-| `compile(orders, registration)` | The `.x` file, after `orders.Check` |
+| `legacy.compile(turn, orders)` | The `.x` file, after `orders.Check` |
 
 Rules:
 
@@ -64,31 +76,30 @@ the only state that the player changes:
 - the displayed game is always `preview (turn, orders)`, never modified in place;
 - undo removes the last order. Orders that replace each other (research, production of the same planet)
   are merged;
-- the list is saved as a JSON draft after each change, by the host adapter. **A draft is never an `.x`
-  file**: astrum uploads those;
-- `compile` runs once, when the player submits. Submission is final in neper: ask for confirmation,
+- the list is saved as a JSON draft after each change, by the host adapter;
+- orders are sent once, when the player submits. Submission is final in neper: ask for confirmation,
   with the list of orders and the warnings;
 - if the turn changes (new year, or orders discarded by a manager), the draft of the old year is
   kept but not applied.
 
 ## Host contract
 
-The adapter is an object given at start. It is the only code that knows where it runs.
+The adapter is an object given at start. It is the only code that knows where it runs. It gives and takes
+states and orders, never bytes.
 
-| Function | neper | astrum |
-|----------|-------|--------|
-| `loadTurn()` | `GET turn/latest` | files of the game directory |
-| `loadHistory(year)` | `GET turn/{year}` | earlier files, or neper through astrum |
-| `loadDraft()` / `saveDraft(json)` | `localStorage` | a separate file of the session |
-| `submit(orders)` | `PUT turn/{year}` | write `game.xN`, the monitor uploads it |
-| `registration()` | none, neper adds it (request N1) | from an earlier `.x` |
-| `onChange(callback)` | WebSocket (request N2), polling before | events of astrum |
+| Function | `neper.js`, in the browser and in astrum |
+|----------|-------|
+| `loadTurn()` | turn as JSON (request N5) |
+| `loadHistory(year)` | turn of another year as JSON (request N5) |
+| `loadDraft()` / `saveDraft(json)` | `localStorage` |
+| `submit(orders)` | orders as JSON (request N5) |
+| `onChange(callback)` | WebSocket (request N2), polling before |
 
-A third adapter, `file.js`, opens files from the disk with a file picker. It serves for development and
-for demonstrations, and needs neither neper nor astrum.
+A second adapter, `file.js`, opens files of the original game with a file picker. It serves for development
+until neper gives turns as JSON, and will be deleted with `engine/legacy`. It cannot submit.
 
-In astrum, the iframe exchanges messages with its parent. Check the origin and the source of each
-message, and never pass it a token: astrum makes the network calls.
+How astrum shows the client (pages of neper in its window, or its own copy) is to be designed with the first
+integration. Prefer the pages of neper: nothing to release twice, and one lobby.
 
 In neper, the token lasts 5 minutes: keep it in memory and refresh it. Do not store the API key.
 
@@ -122,9 +133,9 @@ drawn when close enough to be read. `web/bench/Bench.elm` has a working example,
 
 ```
 AGENT/            plan and decisions
-engine/           Go: api, view, forecast, wasm entry point
+engine/           Go: game, rules, legacy, cmd/wasm
 web/src/          Elm
-web/js/           bridge.js, host/{neper,astrum,file}.js
+web/js/           bridge.js, engine.js, host/{neper,file}.js
 web/styles/       Tailwind + daisyUI, themes
 web/icons/        icons from game-icons.net
 lobby/            ports-web.js and its page (the Elm code comes from astrum, in dependencies/)

@@ -1,0 +1,38 @@
+// Starts the engine (Go, in WebAssembly). Needs the global Go of wasm_exec.js.
+import { BridgeError } from "./error.js";
+
+async function run(url) {
+  const go = new globalThis.Go();
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new BridgeError("engine", `The engine cannot be loaded (${response.status})`);
+  }
+  // Not instantiateStreaming: it fails when the host does not serve application/wasm.
+  const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(), go.importObject);
+  go.run(instance);
+  return globalThis.starsEngine;
+}
+
+function unwrap(result) {
+  if (result.error) {
+    throw new BridgeError(result.error.code, result.error.message);
+  }
+  return result.ok;
+}
+
+/**
+ * Turns and orders are objects, described in engine/game.
+ */
+export function startEngine(url) {
+  const engine = run(url);
+  engine.catch(() => {}); // reported by the first call
+
+  return {
+    /** The files of the original game. For the hosts that still have some, and nothing else. */
+    legacy: {
+      async load(map, turn) {
+        return JSON.parse(unwrap((await engine).legacy.load(map, turn)));
+      },
+    },
+  };
+}

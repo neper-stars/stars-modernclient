@@ -1,10 +1,13 @@
-// Package engine reads the turns of Stars! and writes the orders, for the
-// interface written in Elm. It runs in the browser: see cmd/wasm.
+// Package legacy reads and writes the files of the original game (.xy, .m, .x).
 //
-// It only gives what the game shows to a human. The turn file holds more than
-// that: fields are copied one by one into the types of this package, and
-// everything else stays hidden.
-package engine
+// It is the only package that uses houston, and the only one that knows about
+// files: golangci-lint refuses houston elsewhere. It will be
+// deleted when the games no longer use these files, so nothing else may depend
+// on it but the program that reads files, cmd/wasm.
+//
+// Turn files hold more than what the game shows to a human: fields are copied one
+// by one into the types of package game, and everything else stays hidden.
+package legacy
 
 import (
 	"errors"
@@ -14,11 +17,9 @@ import (
 	"github.com/neper-stars/houston/blocks"
 	"github.com/neper-stars/houston/parser"
 	"github.com/neper-stars/houston/store"
-)
 
-// Schema is the version of the JSON given to the interface. Change it with the
-// decoders in Elm.
-const Schema = 1
+	"github.com/neper-stars/stars-modernclient/engine/game"
+)
 
 const firstYear = 2400
 
@@ -27,40 +28,10 @@ var (
 	ErrInvalidFile = errors.New("invalid file")
 	// ErrOtherGame is returned when the map and the turn are not from the same game.
 	ErrOtherGame = errors.New("the files are from different games")
-	// ErrInvalidOrder is returned for orders the game would not accept.
-	ErrInvalidOrder = errors.New("invalid order")
 )
 
-// Turn is what a player knows this year.
-type Turn struct {
-	Schema  int      `json:"schema"`
-	Game    string   `json:"game"`
-	Year    int      `json:"year"`
-	Player  int      `json:"player"` // from 0
-	Planets []Planet `json:"planets"`
-	Fleets  []Fleet  `json:"fleets"`
-}
-
-// Planet is a planet of the map.
-type Planet struct {
-	ID    int    `json:"id"` // from 0, the game shows ID+1
-	Name  string `json:"name"`
-	X     int    `json:"x"`
-	Y     int    `json:"y"`
-	Owner *int   `json:"owner"` // nil without colonists, or when they were never seen
-}
-
-// Fleet is a fleet of the player, or one the player sees.
-type Fleet struct {
-	Owner  int `json:"owner"`
-	Number int `json:"number"` // from 0, the game shows Number+1
-	X      int `json:"x"`
-	Y      int `json:"y"`
-	Ships  int `json:"ships"`
-}
-
 // Load reads the map (.xy) and the turn (.m) of a player.
-func Load(universe, turn []byte) (result *Turn, err error) {
+func Load(universe, turn []byte) (result *game.Turn, err error) {
 	defer recoverInvalid(&err)
 	mapHeader, err := header(universe, blocks.FileTypeXY, "map (.xy)")
 	if err != nil {
@@ -84,16 +55,16 @@ func Load(universe, turn []byte) (result *Turn, err error) {
 		return nil, fmt.Errorf("%w: turn: %w", ErrInvalidFile, err)
 	}
 
-	result = &Turn{
-		Schema:  Schema,
+	result = &game.Turn{
+		Schema:  game.Schema,
 		Game:    strings.TrimRight(gs.GameName, "\x00"), // the file has a field of fixed size
 		Year:    firstYear + int(gs.Turn),
 		Player:  player,
-		Planets: []Planet{},
-		Fleets:  []Fleet{},
+		Planets: []game.Planet{},
+		Fleets:  []game.Fleet{},
 	}
 	for _, p := range gs.AllPlanets() {
-		planet := Planet{ID: p.PlanetNumber, Name: p.Name, X: p.X, Y: p.Y}
+		planet := game.Planet{ID: p.PlanetNumber, Name: p.Name, X: p.X, Y: p.Y}
 		if p.Owner >= 0 {
 			owner := p.Owner
 			planet.Owner = &owner
@@ -101,7 +72,7 @@ func Load(universe, turn []byte) (result *Turn, err error) {
 		result.Planets = append(result.Planets, planet)
 	}
 	for _, f := range gs.AllFleets() {
-		result.Fleets = append(result.Fleets, Fleet{
+		result.Fleets = append(result.Fleets, game.Fleet{
 			Owner: f.Owner, Number: f.FleetNumber, X: f.X, Y: f.Y, Ships: f.TotalShips(),
 		})
 	}
