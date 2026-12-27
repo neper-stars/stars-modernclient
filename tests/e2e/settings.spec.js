@@ -4,7 +4,7 @@ const file = (name) => new URL(`../../testdata/${name}`, import.meta.url).pathna
 
 async function open(page, folder) {
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Open a turn" }).click();
+  await page.getByRole("button", { name: "Open..." }).click();
   await (await chooser).setFiles([file(`${folder}/game.xy`), file(`${folder}/game.m1`)]);
   await page.locator("#map canvas").waitFor();
 }
@@ -14,26 +14,26 @@ test("the settings are there next time, but the designs only for the same game",
   await page.goto("/");
   await open(page, "map");
   await page.keyboard.press("Digit4");
-  await page.getByRole("button", { name: "Names", exact: true }).click();
-  await page.getByRole("button", { name: "Choose your designs" }).click();
+  await page.getByRole("button", { name: "Planet Names Overlay" }).click();
+  await page.getByRole("button", { name: "Design Filter Menu" }).click();
   await page.getByLabel("Santa Maria").check();
 
   await page.reload();
   await open(page, "map");
-  await pressed("Value").toHaveAttribute("aria-pressed", "true");
-  await pressed("Names").toHaveAttribute("aria-pressed", "false");
-  await pressed("My ships").toHaveAttribute("aria-pressed", "true");
+  await pressed("Planet Value View").toHaveAttribute("aria-pressed", "true");
+  await pressed("Planet Names Overlay").toHaveAttribute("aria-pressed", "false");
+  await pressed("Ship Design Filter").toHaveAttribute("aria-pressed", "true");
 
   await open(page, "objects");
-  await pressed("Value").toHaveAttribute("aria-pressed", "true");
-  await pressed("My ships").toHaveAttribute("aria-pressed", "false");
+  await pressed("Planet Value View").toHaveAttribute("aria-pressed", "true");
+  await pressed("Ship Design Filter").toHaveAttribute("aria-pressed", "false");
 });
 
 test("damaged settings, or no storage, do not stop the client", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("stars-modernclient.settings", "{damaged"));
   await page.goto("/");
   await open(page, "map");
-  await expect(page.getByRole("button", { name: "Normal", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Normal View" })).toHaveAttribute("aria-pressed", "true");
 
   await page.addInitScript(() =>
     Object.defineProperty(window, "localStorage", {
@@ -45,7 +45,7 @@ test("damaged settings, or no storage, do not stop the client", async ({ page })
   await page.reload();
   await open(page, "map");
   await page.keyboard.press("Digit4");
-  await expect(page.getByRole("button", { name: "Value", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Planet Value View" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("a game opens at the place where its map was left", async ({ page }) => {

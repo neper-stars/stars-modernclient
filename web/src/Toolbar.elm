@@ -5,7 +5,7 @@ module Toolbar exposing (view)
 
 import Choice exposing (Choice)
 import Format
-import Html exposing (Html, button, div, input, label, li, option, select, span, text, ul)
+import Html exposing (Html, button, div, input, label, li, option, select, text, ul)
 import Html.Attributes exposing (attribute, checked, class, classList, id, selected, style, title, type_, value)
 import Html.Events exposing (on, onClick, onInput, targetValue)
 import Icon exposing (Icon)
@@ -21,35 +21,35 @@ view designs settings =
     div
         [ class "flex items-center gap-x-4 gap-y-1 px-4 py-1 bg-base-200 *:shrink-0 max-md:overflow-x-auto md:flex-wrap"
         , attribute "role" "toolbar"
-        , attribute "aria-label" "Map"
+        , attribute "aria-label" "Toolbar"
         ]
         [ div [ class "join" ]
             (List.map (viewButton settings)
-                [ { to = Normal, icon = Icon.normal, name = "Normal", description = "Who owns the planets (1)" }
-                , { to = Surface, icon = Icon.minerals, name = "Minerals", description = "Minerals on the surface (2)" }
-                , { to = Concentration, icon = Icon.concentrations, name = "Concentrations", description = "Mineral concentrations (3)" }
-                , { to = Value, icon = Icon.value, name = "Value", description = "What the planets are worth for your race (4)" }
-                , { to = Population, icon = Icon.population, name = "Population", description = "How many people live on the planets (5)" }
-                , { to = NoPlayers, icon = Icon.noPlayers, name = "No players", description = "Only the planets (6)" }
+                [ { to = Normal, icon = Icon.normal, name = "Normal View" }
+                , { to = Surface, icon = Icon.minerals, name = "Surface Mineral View" }
+                , { to = Concentration, icon = Icon.concentrations, name = "Mineral Concentration View" }
+                , { to = Value, icon = Icon.value, name = "Planet Value View" }
+                , { to = Population, icon = Icon.population, name = "Population View" }
+                , { to = NoPlayers, icon = Icon.noPlayers, name = "No Player Info View" }
                 ]
             )
         , div [ class "flex gap-1" ]
             (List.map (switchButton settings)
-                [ { to = Names, icon = Icon.names, name = "Names", description = "Names of the planets (0)" }
-                , { to = Ships, icon = Icon.ships, name = "Ships", description = "Numbers of ships (Shift+0)" }
-                , { to = Routes, icon = Icon.routes, name = "Routes", description = "Where your fleets go (9)" }
-                , { to = IdleOnly, icon = Icon.idle, name = "Idle only", description = "Your fleets without orders, and those of others that move" }
+                [ { to = Names, icon = Icon.names, name = "Planet Names Overlay" }
+                , { to = Ships, icon = Icon.ships, name = "Ship Counts Overlay" }
+                , { to = Routes, icon = Icon.routes, name = "Fleet Paths Overlay" }
+                , { to = IdleOnly, icon = Icon.idle, name = "Idle Fleets Filter" }
                 ]
             )
         , div [ class "join" ]
-            (switchButton settings { to = Scanners, icon = Icon.scanners, name = "Scanners", description = "What your scanners cover (7)" } :: scannerPercent settings)
+            (switchButton settings { to = Scanners, icon = Icon.scanners, name = "Scanner Coverage Overlay" } :: scannerPercent settings)
         , div [ class "join" ]
-            (switchButton settings { to = Minefields, icon = Icon.minefields, name = "Minefields", description = "Minefields (8)" } :: minefieldMenu settings)
+            (switchButton settings { to = Minefields, icon = Icon.minefields, name = "Mine Fields Overlay" } :: minefieldMenu settings)
         , div [ class "join" ]
-            (switchButton settings { to = DesignFilter, icon = Icon.designs, name = "My ships", description = "Only your ships of the chosen designs" } :: designMenu designs settings)
+            (switchButton settings { to = DesignFilter, icon = Icon.designs, name = "Ship Design Filter" } :: designMenu designs settings)
         , div [ class "join" ]
-            (switchButton settings { to = ClassFilter, icon = Icon.classes, name = "Other ships", description = "Only the ships of others of the chosen classes" } :: classMenu settings)
-        , label [ class "flex items-center gap-2 text-sm", title "Mineral scale: what a full bar of minerals is worth" ]
+            (switchButton settings { to = ClassFilter, icon = Icon.classes, name = "Enemy Ship Class Filter" } :: classMenu settings)
+        , label [ class "flex items-center gap-2 text-sm", title "Mineral scale" ]
             [ Icon.minerals
             , select
                 [ class "select select-sm w-28 pointer-coarse:select-md"
@@ -62,7 +62,7 @@ view designs settings =
 
 
 type alias Button a =
-    { to : a, icon : Icon Settings, name : String, description : String }
+    { to : a, icon : Icon Settings, name : String }
 
 
 viewButton : Settings -> Button View -> Html Settings
@@ -99,10 +99,10 @@ scannerPercent settings =
             else
                 Decode.fail "another key"
     in
-    label [ class "join-item input input-sm w-16 gap-1 px-2 pointer-coarse:input-md pointer-coarse:w-20", title "Percentage of the scanner ranges to show" ]
+    label [ class "join-item input input-sm w-16 gap-1 px-2 pointer-coarse:input-md pointer-coarse:w-20", title "Scanner Effective %" ]
         [ input
             [ attribute "inputmode" "numeric"
-            , attribute "aria-label" "Scanner percentage"
+            , attribute "aria-label" "Scanner Effective %"
             , value (String.fromInt settings.scannerPercent)
             , on "change" confirmed
             , on "keydown" (Decode.field "key" Decode.string |> Decode.andThen onEnter)
@@ -111,7 +111,7 @@ scannerPercent settings =
         , text "%"
         ]
         :: menu "percent-menu"
-            "Choose the scanner percentage"
+            "Scanner Effective %"
             (List.range 1 10
                 |> List.reverse
                 |> List.map (\tens -> ( String.fromInt (10 * tens) ++ "%", Settings.setScannerPercent (10 * tens) settings ))
@@ -126,11 +126,11 @@ minefieldMenu settings =
             Settings.chooseMinefields change settings
     in
     menu "minefield-menu"
-        "Choose the minefields"
-        [ ( "All", choose (always Choice.all) ), ( "None", choose (always Choice.none) ) ]
+        "Mine Fields Overlay"
+        [ ( "All Mine Fields", choose (always Choice.all) ), ( "No Mine Fields", choose (always Choice.none) ) ]
         (List.map
             (\( relation, name ) -> ( name, settings.minefields && Choice.has relation settings.minefieldsOf, choose (Choice.flip relation) ))
-            [ ( Self, "Yours" ), ( Friend, "Of friends" ), ( Neutral, "Of neutrals" ), ( Enemy, "Of enemies" ) ]
+            [ ( Self, "Mine Fields of Yours" ), ( Friend, "Mine Fields of Friends" ), ( Neutral, "Mine Fields of Neutrals" ), ( Enemy, "Mine Fields of Enemies" ) ]
         )
 
 
@@ -141,7 +141,7 @@ designMenu designs settings =
             Settings.chooseDesigns (List.map .id designs) change settings
     in
     menu "design-menu"
-        "Choose your designs"
+        "Design Filter Menu"
         (shortcuts choose)
         (List.map (\design -> ( design.name, Choice.has design.id settings.designs, choose (Choice.flip design.id) )) designs)
 
@@ -164,14 +164,14 @@ classMenu settings =
             Settings.chooseClasses (List.map Tuple.first classes) change settings
     in
     menu "class-menu"
-        "Choose the classes of ships"
+        "Enemy Class Filter Menu"
         (shortcuts choose)
         (List.map (\( shipClass, name ) -> ( name, Choice.has shipClass settings.classes, choose (Choice.flip shipClass) )) classes)
 
 
 shortcuts : ((Choice a -> Choice a) -> Settings) -> List ( String, Settings )
 shortcuts choose =
-    [ ( "All", choose (always Choice.all) ), ( "Invert", choose Choice.invert ), ( "None", choose (always Choice.none) ) ]
+    [ ( "All Designs", choose (always Choice.all) ), ( "Invert Filter", choose Choice.invert ), ( "No Designs", choose (always Choice.none) ) ]
 
 
 {-| A button and what it opens. The browser opens and closes it, above everything: on small screens the toolbar
@@ -213,14 +213,12 @@ menu name description actions items =
     ]
 
 
-{-| The name is written when there is room for all of them.
--}
 pressable : Button a -> Bool -> Settings -> Html Settings
-pressable { icon, name, description } pressed settings =
+pressable { icon, name } pressed settings =
     button
         [ class "join-item btn btn-sm px-2 pointer-coarse:btn-md"
         , classList [ ( "btn-primary", pressed ), ( "btn-secondary", not pressed ) ]
-        , title (name ++ ": " ++ description)
+        , title name
         , attribute "aria-label" name
         , attribute "aria-pressed"
             (if pressed then
@@ -231,7 +229,7 @@ pressable { icon, name, description } pressed settings =
             )
         , onClick settings
         ]
-        [ icon, span [ class "max-[130rem]:hidden" ] [ text name ] ]
+        [ icon ]
 
 
 scale : Settings -> Int -> Html msg

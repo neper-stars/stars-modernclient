@@ -1,4 +1,4 @@
-module Format exposing (age, coverage, gravity, number, production, radiation, temperature)
+module Format exposing (age, coverage, gravity, number, production, radiation, temperature, value)
 
 {-| Numbers as the original game writes them.
 -}
@@ -7,15 +7,15 @@ module Format exposing (age, coverage, gravity, number, production, radiation, t
 {-| With commas between the thousands.
 -}
 number : Int -> String
-number value =
-    if value < 0 then
-        "-" ++ number (negate value)
+number amount =
+    if amount < 0 then
+        "-" ++ number (negate amount)
 
-    else if value < 1000 then
-        String.fromInt value
+    else if amount < 1000 then
+        String.fromInt amount
 
     else
-        number (value // 1000) ++ "," ++ String.padLeft 3 '0' (String.fromInt (modBy 1000 value))
+        number (amount // 1000) ++ "," ++ String.padLeft 3 '0' (String.fromInt (modBy 1000 amount))
 
 
 {-| Of defenses, from 0 to 1.
@@ -36,7 +36,7 @@ production { name, auto, count } =
         ++ " "
         ++ name
         ++ (if auto then
-                " (auto)"
+                " (Auto)"
 
             else
                 ""
@@ -60,10 +60,10 @@ age years =
 {-| From 0 to 100, as in PszCalcGravity of the original: slow near 1g, then fast, and inverted below it.
 -}
 gravity : Int -> String
-gravity value =
+gravity level =
     let
         distance =
-            abs (value - 50)
+            abs (level - 50)
 
         above =
             if distance <= 25 then
@@ -73,7 +73,7 @@ gravity value =
                 (distance - 25) * 24 + 200
 
         hundredths =
-            if value < 50 then
+            if level < 50 then
                 10000 // above
 
             else
@@ -83,10 +83,29 @@ gravity value =
 
 
 temperature : Int -> String
-temperature value =
-    String.fromInt (value * 4 - 200) ++ "°C"
+temperature level =
+    String.fromInt (level * 4 - 200) ++ "°C"
 
 
 radiation : Int -> String
-radiation value =
-    String.fromInt value ++ "mR"
+radiation level =
+    String.fromInt level ++ "mR"
+
+
+{-| Of a planet, with the value after terraforming between parentheses when it is better.
+-}
+value : Int -> Maybe { a | value : Int } -> String
+value present terraformed =
+    String.fromInt present
+        ++ "%"
+        ++ (case terraformed of
+                Just best ->
+                    if best.value > present then
+                        " (" ++ String.fromInt best.value ++ "%)"
+
+                    else
+                        ""
+
+                Nothing ->
+                    ""
+           )

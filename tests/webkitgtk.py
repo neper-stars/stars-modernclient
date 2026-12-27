@@ -14,7 +14,7 @@ gi.require_version("WebKit2", "4.1")
 from gi.repository import GLib, Gtk, WebKit2  # noqa: E402
 
 FILES = [str(pathlib.Path(__file__).parents[1] / "testdata" / "map" / name) for name in ("game.xy", "game.m1")]
-EXPECTED = ("Minefield01, year 2480", "32 planets, 13 own planets", "14 fleets")
+EXPECTED = ("Minefield01", "Year: 2480", "MineMongers")
 TIMEOUT_SECONDS = 20
 page_text = ""
 

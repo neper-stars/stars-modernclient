@@ -87,7 +87,7 @@ name turn object =
             "Salvage"
 
         Minefield minefield ->
-            Turn.playerName turn minefield.owner ++ " minefield"
+            Turn.playerName turn minefield.owner ++ " Mine Field"
 
 
 {-| Where something goes, and how fast. Nothing for the fleets of the player: they have a route.

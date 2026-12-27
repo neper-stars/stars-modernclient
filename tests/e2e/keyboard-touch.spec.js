@@ -5,7 +5,7 @@ const file = (name) => new URL(`../../testdata/${name}`, import.meta.url).pathna
 async function openMap(page) {
   await page.goto("/");
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Open a turn" }).click();
+  await page.getByRole("button", { name: "Open..." }).click();
   await (await chooser).setFiles([file("map/game.xy"), file("map/game.m1")]);
   const map = page.locator("#map[data-scale]");
   await map.waitFor();
@@ -25,15 +25,15 @@ test("the keys of the original", async ({ page }) => {
   const { map, scale, place } = await openMap(page);
   const pressed = (name) => expect(page.getByRole("button", { name, exact: true }));
   await page.keyboard.press("Digit4");
-  await pressed("Value").toHaveAttribute("aria-pressed", "true");
+  await pressed("Planet Value View").toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Digit0");
-  await pressed("Names").toHaveAttribute("aria-pressed", "false");
+  await pressed("Planet Names Overlay").toHaveAttribute("aria-pressed", "false");
   await page.keyboard.press("Shift+Digit0");
-  await pressed("Ships").toHaveAttribute("aria-pressed", "true");
+  await pressed("Ship Counts Overlay").toHaveAttribute("aria-pressed", "true");
   // Not when the player uses a list
   await page.getByLabel("Mineral scale").focus();
   await page.keyboard.press("Digit1");
-  await pressed("Value").toHaveAttribute("aria-pressed", "true");
+  await pressed("Planet Value View").toHaveAttribute("aria-pressed", "true");
   await page.getByLabel("Mineral scale").blur();
 
   const before = await scale();
@@ -43,7 +43,7 @@ test("the keys of the original", async ({ page }) => {
   await page.keyboard.press("f");
   const title = page.getByRole("complementary").getByRole("heading", { level: 2 });
   await expect(title).toBeVisible();
-  const [, x, y] = (await page.getByText(/^ID #/).textContent()).match(/X: (\d+) Y: (\d+)/).map(Number);
+  const [, x, y] = (await page.getByText(/^ID: /).textContent()).match(/X: (\d+) Y: (\d+)/).map(Number);
 
   // Far away, then back to the selected planet
   for (let i = 0; i < 12; i++) await page.keyboard.press("Shift+ArrowRight");
@@ -92,7 +92,7 @@ test.describe("on a phone", () => {
     await touch("up", [[x - 120, y], [x + 120, y]]);
     await expect.poll(scale).toBeCloseTo(before * 3, 2);
     // Zooming is not a tap
-    await expect(page.getByText("Click on the map to select something")).toBeVisible();
+    await expect(page.getByRole("complementary").getByText("MineMongers", { exact: true })).toBeVisible();
 
     const start = await place(1201, 1307);
     await touch("down", [[x, y]]);

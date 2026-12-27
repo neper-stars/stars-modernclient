@@ -220,15 +220,16 @@ press action model =
 view : Model -> Html Msg
 view model =
     div [ class "h-dvh flex flex-col bg-base-100 text-base-content" ]
-        [ header [ class "flex items-center gap-4 px-4 py-2 bg-base-300" ]
+        [ header [ class "flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 bg-base-300" ]
             [ h1 [ class "text-lg font-bold" ]
-                [ text (model.game |> Maybe.map (\{ turn } -> turn.game ++ ", year " ++ String.fromInt turn.year) |> Maybe.withDefault "Stars!") ]
+                [ text (model.game |> Maybe.map (\{ turn } -> turn.game) |> Maybe.withDefault "Stars!") ]
+            , model.game |> Maybe.map (\{ turn } -> p [] [ text ("Year: " ++ String.fromInt turn.year) ]) |> Maybe.withDefault (text "")
             , if model.game == Nothing then
                 text ""
 
               else
-                nav [ class "join" ] [ viewTab model.page MapPage "Map", viewTab model.page PlanetsPage "Planets" ]
-            , button [ class "btn btn-primary btn-sm ml-auto", onClick OpenTurn, disabled model.loading ] [ text "Open a turn" ]
+                nav [ class "join" ] [ viewTab model.page MapPage "Scanner", viewTab model.page PlanetsPage "Planets" ]
+            , button [ class "btn btn-primary btn-sm ml-auto", onClick OpenTurn, disabled model.loading ] [ text "Open..." ]
             ]
         , model.problem
             |> Maybe.map (\message -> p [ class "alert alert-error rounded-none", attribute "role" "alert" ] [ text message ])
@@ -250,7 +251,7 @@ view model =
                 main_ [ class "p-8 opacity-70" ]
                     [ text
                         (if model.loading then
-                            "Reading the turn…"
+                            "Loading game..."
 
                          else
                             "Choose the map (.xy) and the turn (.m1 to .m16) of a game. Add your history (.h1 to .h16) for the reports of the earlier years."
@@ -290,36 +291,6 @@ viewGame settings { turn, shown, map } =
                     Summary.view Select settings.mineralScale turn object
 
                 Nothing ->
-                    viewOverview turn
+                    p [ class "font-bold" ] [ text (Turn.playerName turn turn.player) ]
             ]
         ]
-
-
-viewOverview : Turn -> Html msg
-viewOverview turn =
-    div []
-        [ p [ class "font-bold" ] [ text (Turn.playerName turn turn.player) ]
-        , p [] [ text (count (List.length turn.planets) "planet" ++ ", " ++ count (ownPlanets turn) "own planet") ]
-        , p [] [ text (count (List.length turn.fleets) "fleet") ]
-        , p [ class "mt-4 opacity-70" ] [ text "Click on the map to select something. Click again to select what else is there." ]
-        ]
-
-
-ownPlanets : Turn -> Int
-ownPlanets turn =
-    turn.planets
-        |> List.filter (\planet -> planet.owner == Just turn.player)
-        |> List.length
-
-
-count : Int -> String -> String
-count number name =
-    String.fromInt number
-        ++ " "
-        ++ name
-        ++ (if number == 1 then
-                ""
-
-            else
-                "s"
-           )

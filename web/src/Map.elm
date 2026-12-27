@@ -515,8 +515,8 @@ viewButtons =
             button [ class "btn btn-secondary btn-sm btn-square pointer-coarse:btn-md", title name, attribute "aria-label" name, onClick msg ] [ text label ]
     in
     div [ class "absolute top-3 right-3 flex flex-col gap-1" ]
-        [ viewButton "Zoom in (+)" "+" zoomIn
-        , viewButton "Zoom out (-)" "−" zoomOut
+        [ viewButton "Zoom in" "+" zoomIn
+        , viewButton "Zoom out" "−" zoomOut
         , viewButton "Show the whole map" "⛶" ShowAll
         ]
 

@@ -5,7 +5,7 @@ const file = (name) => new URL(`../../testdata/${name}`, import.meta.url).pathna
 test("the report of planets sorts, and selects on the map", async ({ page }) => {
   await page.goto("/");
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Open a turn" }).click();
+  await page.getByRole("button", { name: "Open..." }).click();
   await (await chooser).setFiles([file("map/game.xy"), file("map/game.m1")]);
   await page.getByRole("button", { name: "Planets", exact: true }).click();
 
@@ -25,14 +25,14 @@ test("the report of planets sorts, and selects on the map", async ({ page }) => 
   await page.getByRole("button", { name: "Sparta" }).click();
   await expect(page.getByRole("table")).toBeHidden();
   await expect(page.getByRole("heading", { name: "Sparta" })).toBeVisible();
-  await expect(page.getByText("Defense coverage")).toBeVisible();
+  await expect(page.getByText("Def Coverage")).toBeVisible();
 });
 
 test("the titles of the report stay above their columns on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Open a turn" }).click();
+  await page.getByRole("button", { name: "Open..." }).click();
   await (await chooser).setFiles([file("map/game.xy"), file("map/game.m1")]);
   await page.getByRole("button", { name: "Planets", exact: true }).click();
   await page.getByRole("table").waitFor();

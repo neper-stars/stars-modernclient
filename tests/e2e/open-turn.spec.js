@@ -6,16 +6,16 @@ const file = (name) => new URL(`../../testdata/${name}`, import.meta.url).pathna
 
 async function open(page, names) {
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Open a turn" }).click();
+  await page.getByRole("button", { name: "Open..." }).click();
   await (await chooser).setFiles(names.map(file));
 }
 
 test("shows a turn", async ({ page }) => {
   await page.goto("/");
   await open(page, ["map/game.xy", "map/game.m1"]);
-  await expect(page.getByText("Minefield01, year 2480")).toBeVisible();
-  await expect(page.getByText("32 planets, 13 own planets")).toBeVisible();
-  await expect(page.getByText("14 fleets")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Minefield01" })).toBeVisible();
+  await expect(page.getByText("Year: 2480")).toBeVisible();
+  await expect(page.getByRole("complementary").getByText("MineMongers")).toBeVisible();
 });
 
 test("selects on the map, moves and zooms", async ({ page }) => {
@@ -37,12 +37,12 @@ test("selects on the map, moves and zooms", async ({ page }) => {
   // The toolbar draws another image
   const image = () => mapImage(page);
   const normal = await image();
-  const value = page.getByRole("button", { name: "Value" });
+  const value = page.getByRole("button", { name: "Planet Value View" });
   await expect(value).toHaveAttribute("aria-pressed", "false");
   await value.click();
   await expect(value).toHaveAttribute("aria-pressed", "true");
   await expect.poll(image).not.toBe(normal);
-  await page.getByRole("button", { name: "Normal" }).click();
+  await page.getByRole("button", { name: "Normal View" }).click();
   await expect.poll(image).toBe(normal);
 
   // Whole pixels: some browsers round the position of the pointer
@@ -71,7 +71,7 @@ test("explains a problem, and can then open another turn", async ({ page }) => {
   await open(page, ["map/game.xy", "engine/game.m1"]);
   await expect(page.getByRole("alert")).toContainText("different games");
   await open(page, ["map/game.xy", "map/game.m1"]);
-  await expect(page.getByText("Minefield01, year 2480")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Minefield01" })).toBeVisible();
 });
 
 test("shows where a mineral packet goes and what it carries", async ({ page }) => {
@@ -96,13 +96,13 @@ test("the history gives the old reports of planets", async ({ page }) => {
   await open(page, ["map/game.xy", "map/game.m1"]);
   await select(1114, 1365);
   await expect(page.getByRole("heading", { name: "Doris" })).toBeVisible();
-  await expect(page.getByText("This planet has not been explored.")).toBeVisible();
+  await expect(page.getByText("???")).toBeVisible();
 
   await open(page, ["map/game.xy", "map/game.m1", "map/game.h1"]);
   await map.waitFor();
   await select(1114, 1365);
   await expect(page.getByText("Report is 45 years old")).toBeVisible();
-  await expect(page.getByText("Environment")).toBeVisible();
+  await expect(page.getByText("Gravity")).toBeVisible();
   await select(1201, 1307);
   await expect(page.getByRole("heading", { name: "Sparta" })).toBeVisible();
   await expect(page.getByText("Report is current")).toBeVisible();

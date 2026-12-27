@@ -89,6 +89,9 @@ Decided by the user:
 - **Never guess the rules or the interface of the original game.** Look in houston's
   `reversing_notes/`, craig-stars, or ask for a screenshot. When craig-stars and the original
   differ (`craig-stars/docs/changes.md`), the original wins: its engine generates the turns.
+- **Never invent a text of the interface** (user, 2026-12-27). Labels, tooltips, titles and messages are those of the
+  original (`stars/text/strings.txt`, `stars/res/stars.rc`, and its help:
+  `python3 tools/readhelp.py "../stars/res/stars!.hlp"`), else those of craig-stars. When neither has one, ask the user.
 - **Fair play**: the `.m` file holds things the game does not show. The engine only gives Elm what a
   human sees. Before adding a field, find where the game shows it (`stars-bot/FAIRPLAY.md` already
   documents many of them: use it as notes, not as code).
