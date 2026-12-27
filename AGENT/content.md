@@ -31,6 +31,7 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   separated from the rest (`engine/game`, `engine/legacy`). Phase 1 started on the
   branch `map`: the map shows everything, moves, zooms and selects, with the views of
   the original and summaries.
+- 2026-12-27: phase 1 done, except the try on a real phone. Phase 2 started.
 
 ## Decisions
 
@@ -83,7 +84,7 @@ Decided by the user:
 - **Fix the bugs of houston in houston**, not around them (2026-12-27): on a branch there, with a test and a changelog
   entry, merged into its `master`. The user releases it. Until then, `go.mod` has
   `replace github.com/neper-stars/houston => ../houston`. New features there still need a request (H3 to H5).
-- **Small coherent commits, merged with fast-forward** (linear history), without asking during phase 1. Never push.
+- **Small coherent commits, merged with fast-forward** (linear history), without asking during phases 1 and 2. Never push.
 - **Never guess the rules or the interface of the original game.** Look in houston's
   `reversing_notes/`, craig-stars, or ask for a screenshot. When craig-stars and the original
   differ (`craig-stars/docs/changes.md`), the original wins: its engine generates the turns.
