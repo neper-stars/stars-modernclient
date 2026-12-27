@@ -29,6 +29,19 @@ test("selects on the map, moves and zooms", async ({ page }) => {
   await map.click({ position: sparta });
   await expect(page.getByRole("heading", { name: "Sparta" })).toBeVisible();
   await expect(page.getByText("134,000")).toBeVisible();
+  // As on the screen of the original game
+  for (const text of ["69% (76%)", "4.88g", "64°C", "23mR"]) await expect(page.getByText(text, { exact: true })).toBeVisible();
+
+  // The toolbar draws another image
+  const image = () => map.locator("canvas").evaluate((canvas) => canvas.toDataURL());
+  const normal = await image();
+  const value = page.getByRole("button", { name: "Value" });
+  await expect(value).toHaveAttribute("aria-pressed", "false");
+  await value.click();
+  await expect(value).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(image).not.toBe(normal);
+  await page.getByRole("button", { name: "Normal" }).click();
+  await expect.poll(image).toBe(normal);
 
   // Whole pixels: some browsers round the position of the pointer
   const box = await map.boundingBox();

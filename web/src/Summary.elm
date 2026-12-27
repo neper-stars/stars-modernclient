@@ -3,15 +3,18 @@ module Summary exposing (view)
 {-| What the player knows about the selected object.
 -}
 
-import Html exposing (Html, button, dd, div, dl, dt, h2, h3, li, text, ul)
-import Html.Attributes exposing (class)
+import Format exposing (number)
+import Html exposing (Html, button, dd, div, dl, dt, h2, h3, li, span, text, ul)
+import Html.Attributes exposing (class, style, title)
 import Html.Events exposing (onClick)
 import Map.Object as Object exposing (Object)
-import Turn exposing (Cargo, Fleet, Minerals, Planet, PlanetId(..), Point, Turn)
+import Turn exposing (Cargo, Environment, Fleet, Minerals, Planet, PlanetId(..), Point, Race, Range, Terraformed, Turn)
 
 
-view : (Object -> msg) -> Turn -> Object -> Html msg
-view select turn object =
+{-| `scale` is the amount of minerals that fills a bar, in kT.
+-}
+view : (Object -> msg) -> Int -> Turn -> Object -> Html msg
+view select scale turn object =
     let
         place =
             Object.position object
@@ -21,7 +24,7 @@ view select turn object =
             [ h2 [ class "text-lg font-bold" ] [ text (Object.name turn object) ]
             , div [ class "text-sm opacity-70" ] [ text (subtitle object ++ "X: " ++ String.fromInt place.x ++ " Y: " ++ String.fromInt place.y) ]
             ]
-        , details turn object
+        , details scale turn object
         , others select turn object
         ]
 
@@ -40,11 +43,11 @@ subtitle object =
             ""
 
 
-details : Turn -> Object -> Html msg
-details turn object =
+details : Int -> Turn -> Object -> Html msg
+details scale turn object =
     case object of
         Object.Planet planet ->
-            planetDetails turn planet
+            planetDetails scale turn planet
 
         Object.Fleet fleet ->
             fleetDetails turn fleet
@@ -68,8 +71,8 @@ details turn object =
                 ]
 
 
-planetDetails : Turn -> Planet -> Html msg
-planetDetails turn planet =
+planetDetails : Int -> Turn -> Planet -> Html msg
+planetDetails scale turn planet =
     case planet.value of
         Nothing ->
             div [ class "opacity-70" ] [ text "This planet has not been explored." ]
@@ -79,7 +82,7 @@ planetDetails turn planet =
                 [ rows
                     (List.filterMap identity
                         [ Maybe.map (\owner -> ( "Owner", Turn.playerName turn owner )) planet.owner
-                        , Just ( "Value", String.fromInt value ++ "%" )
+                        , Just ( "Value", worth value planet.terraformed )
                         , Maybe.map (\_ -> ( "Population", population turn planet )) planet.owner
                         , flag planet.homeworld ( "Homeworld", "yes" )
                         , flag planet.starbase ( "Starbase", "yes" )
@@ -88,11 +91,133 @@ planetDetails turn planet =
                         , Maybe.map (\{ defenses } -> ( "Defenses", number defenses )) planet.installations
                         ]
                     )
-                , section "Minerals on the surface"
-                    (planet.surface |> Maybe.map (mineralRows "kT" >> rows) |> Maybe.withDefault (text "Unknown"))
-                , section "Mineral concentrations"
-                    (planet.concentration |> Maybe.map (mineralRows "" >> rows) |> Maybe.withDefault (text "Unknown"))
+                , planet.environment |> Maybe.map (environmentBars turn.race planet.terraformed) |> Maybe.withDefault (text "")
+                , mineralBars scale planet
                 ]
+
+
+{-| With the value after terraforming between parentheses, when it is better.
+-}
+worth : Int -> Maybe Terraformed -> String
+worth value terraformed =
+    String.fromInt value
+        ++ "%"
+        ++ (case terraformed of
+                Just best ->
+                    if best.value > value then
+                        " (" ++ String.fromInt best.value ++ "%)"
+
+                    else
+                        ""
+
+                Nothing ->
+                    ""
+           )
+
+
+{-| The colored part is where the race can live, the mark is the planet, and the line is how far the player can
+terraform it.
+-}
+environmentBars : Race -> Maybe Terraformed -> Environment -> Html msg
+environmentBars race terraformed environment =
+    let
+        factor name color format range get =
+            let
+                value =
+                    get environment
+
+                best =
+                    terraformed |> Maybe.map (.environment >> get) |> Maybe.withDefault value
+            in
+            graphRow name
+                (tolerance format range)
+                [ range |> Maybe.map (\{ low, high } -> part "inset-y-0" color (toFloat low) (toFloat (high - low))) |> Maybe.withDefault (text "")
+                , part "top-1/2 -translate-y-1/2 h-0.5" "bg-white" (toFloat (min value best)) (toFloat (abs (best - value)))
+                , mark (toFloat value)
+                ]
+                [ format value ]
+    in
+    section "Environment"
+        (graph
+            [ factor "Gravity" "bg-blue-700" Format.gravity race.gravity .gravity
+            , factor "Temperature" "bg-red-800" Format.temperature race.temperature .temperature
+            , factor "Radiation" "bg-green-700" Format.radiation race.radiation .radiation
+            ]
+        )
+
+
+tolerance : (Int -> String) -> Maybe Range -> String
+tolerance format range =
+    case range of
+        Just { low, high } ->
+            "Your race can live from " ++ format low ++ " to " ++ format high
+
+        Nothing ->
+            "Your race is immune"
+
+
+{-| The bar is what is on the surface, and the mark is the concentration, both as in the original.
+-}
+mineralBars : Int -> Planet -> Html msg
+mineralBars scale planet =
+    let
+        mineral name color get =
+            let
+                concentration =
+                    Maybe.map get planet.concentration
+
+                surface =
+                    Maybe.map get planet.surface
+            in
+            graphRow name
+                ("Concentration: " ++ (concentration |> Maybe.map String.fromInt |> Maybe.withDefault "unknown"))
+                [ surface |> Maybe.map (\amount -> part "inset-y-0" color 0 (min 100 (toFloat amount * 100 / toFloat scale))) |> Maybe.withDefault (text "")
+                , concentration |> Maybe.map (toFloat >> min 100 >> mark) |> Maybe.withDefault (text "")
+                ]
+                [ surface |> Maybe.map (\amount -> number amount ++ " kT") |> Maybe.withDefault "? kT"
+                , concentration |> Maybe.map String.fromInt |> Maybe.withDefault "?"
+                ]
+    in
+    section "Minerals and concentrations"
+        (graph
+            [ mineral "Ironium" "bg-blue-600" .ironium
+            , mineral "Boranium" "bg-green-600" .boranium
+            , mineral "Germanium" "bg-yellow-400" .germanium
+            ]
+        )
+
+
+graph : List (Html msg) -> Html msg
+graph =
+    div [ class "flex flex-col gap-1" ]
+
+
+graphRow : String -> String -> List (Html msg) -> List String -> Html msg
+graphRow name description parts values =
+    div [ title description ]
+        [ div [ class "flex gap-2" ]
+            (span [ class "opacity-70 grow" ] [ text name ]
+                :: List.map (\value -> span [ class "text-right min-w-8" ] [ text value ]) values
+            )
+        , div [ class "relative h-2 bg-black" ] parts
+        ]
+
+
+{-| From the left and of this width, in percent.
+-}
+part : String -> String -> Float -> Float -> Html msg
+part place color left width =
+    div [ class "absolute", class place, class color, style "left" (percent left), style "width" (percent width) ] []
+
+
+mark : Float -> Html msg
+mark left =
+    div [ class "absolute top-0 size-2 -translate-x-1/2 rotate-45 bg-white outline outline-black", style "left" (percent left) ] []
+
+
+percent : Float -> String
+percent value =
+    String.fromFloat value ++ "%"
 
 
 population : Turn -> Planet -> String
@@ -193,17 +318,3 @@ mineralRows unit { ironium, boranium, germanium } =
             String.trim (number value ++ " " ++ unit)
     in
     [ ( "Ironium", amount ironium ), ( "Boranium", amount boranium ), ( "Germanium", amount germanium ) ]
-
-
-{-| With commas between the thousands, as in the game.
--}
-number : Int -> String
-number value =
-    if value < 0 then
-        "-" ++ number (negate value)
-
-    else if value < 1000 then
-        String.fromInt value
-
-    else
-        number (value // 1000) ++ "," ++ String.padLeft 3 '0' (String.fromInt (modBy 1000 value))

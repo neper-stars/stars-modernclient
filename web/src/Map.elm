@@ -20,6 +20,7 @@ import Map.Draw
 import Map.Object as Object exposing (Object)
 import Map.Viewport as Viewport exposing (Size, Viewport)
 import Process
+import Settings exposing (Settings)
 import Task
 import Turn exposing (Turn)
 
@@ -244,8 +245,10 @@ margin =
 -- VIEW
 
 
-view : Turn -> Model -> Html Msg
-view turn model =
+{-| The turn is the one of `Settings.shown`, and changes with the settings only.
+-}
+view : Settings -> Turn -> Model -> Html Msg
+view settings turn model =
     case model of
         Measuring _ ->
             div [ id mapId, class "relative size-full bg-black" ] []
@@ -270,13 +273,13 @@ view turn model =
                      ]
                         ++ pointerEvents
                     )
-                    [ viewImage turn state ]
+                    [ viewImage settings turn state ]
                 , viewButtons
                 ]
 
 
-viewImage : Turn -> State -> Html Msg
-viewImage turn state =
+viewImage : Settings -> Turn -> State -> Html Msg
+viewImage settings turn state =
     let
         { x, y, scale } =
             Viewport.transform state.drawn state.now
@@ -295,11 +298,11 @@ viewImage turn state =
                 ++ ")"
             )
         ]
-        [ Html.Lazy.lazy4 viewCanvas state.size state.drawn state.selected turn ]
+        [ Html.Lazy.lazy5 viewCanvas settings state.size state.drawn state.selected turn ]
 
 
-viewCanvas : Size -> Viewport -> Maybe Object -> Turn -> Html Msg
-viewCanvas size drawn object turn =
+viewCanvas : Settings -> Size -> Viewport -> Maybe Object -> Turn -> Html Msg
+viewCanvas settings size drawn object turn =
     let
         larger =
             { width = size.width + 2 * margin, height = size.height + 2 * margin }
@@ -307,7 +310,7 @@ viewCanvas size drawn object turn =
     div [ class "absolute", style "top" (px -margin), style "left" (px -margin) ]
         [ Canvas.toHtml ( round larger.width, round larger.height )
             []
-            (Map.Draw.draw larger (Viewport.moveBy margin margin drawn) object turn)
+            (Map.Draw.draw settings larger (Viewport.moveBy margin margin drawn) object turn)
         ]
 
 

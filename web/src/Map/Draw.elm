@@ -1,4 +1,4 @@
-module Map.Draw exposing (draw)
+module Map.Draw exposing (draw, populationRadius, valueRadius)
 
 {-| The image of the map. Colors and shapes follow the original game and craig-stars
 (scanner/canvas/{draw,colors}.ts, see THIRD\_PARTY.md).
@@ -10,10 +10,12 @@ import Canvas.Settings.Advanced exposing (alpha)
 import Canvas.Settings.Line exposing (lineWidth)
 import Canvas.Settings.Text as Text
 import Color exposing (Color)
+import Dict
 import Map.Object as Object exposing (Object)
 import Map.Viewport as Viewport exposing (Size, Viewport)
 import Set exposing (Set)
-import Turn exposing (Course, Fleet, Planet, Point, Turn)
+import Settings exposing (Settings, View(..))
+import Turn exposing (Course, Fleet, Minerals, Planet, Point, Relation(..), Turn)
 
 
 {-| With more planets than this on the image, the names cover each other, and they are slow to draw.
@@ -23,8 +25,8 @@ mostNames =
     150
 
 
-draw : Size -> Viewport -> Maybe Object -> Turn -> List Renderable
-draw size viewport selected turn =
+draw : Settings -> Size -> Viewport -> Maybe Object -> Turn -> List Renderable
+draw settings size viewport selected turn =
     let
         project =
             Viewport.toScreen viewport
@@ -39,11 +41,11 @@ draw size viewport selected turn =
         circle radius point =
             Canvas.circle (project point) radius
 
-        area settings radius items =
+        area style radius items =
             items
                 |> List.filter (\item -> radius item > 0 && visible (toFloat (radius item) * viewport.scale) item.position)
                 |> List.map (\item -> circle (toFloat (radius item) * viewport.scale) item.position)
-                |> Canvas.shapes settings
+                |> Canvas.shapes style
 
         planets =
             List.filter (\planet -> visible 80 planet.position) turn.planets
@@ -51,13 +53,28 @@ draw size viewport selected turn =
         places =
             turn.planets |> List.map (\planet -> key planet.position) |> Set.fromList
 
+        fleets =
+            List.filter (\fleet -> visible 80 fleet.position) turn.fleets
+
         ( inOrbit, inSpace ) =
-            turn.fleets
-                |> List.filter (\fleet -> visible 80 fleet.position)
+            fleets
                 |> List.partition (\fleet -> Set.member (key fleet.position) places)
 
         mine owner =
             owner == turn.player
+
+        relation =
+            Turn.relation turn
+
+        minefields color wanted =
+            turn.minefields
+                |> List.filter (\{ owner } -> List.member (relation owner) wanted)
+                |> area [ fill color, alpha 0.35 ] .radius
+
+        flying color wanted =
+            inSpace
+                |> List.filter (\{ owner } -> List.member (relation owner) wanted)
+                |> fleetShapes color project
 
         marks color shape items =
             items
@@ -69,21 +86,32 @@ draw size viewport selected turn =
         [ [ Canvas.shapes [ fill Color.black ] [ Canvas.rect ( 0, 0 ) size.width size.height ]
           , area [ fill (Color.rgb255 60 0 0) ] .range turn.scanners
           , area [ fill (Color.rgb255 56 56 0) ] .penetrating turn.scanners
-          , area [ fill (Color.rgb255 60 60 255), alpha 0.35 ] .radius (List.filter (.owner >> mine) turn.minefields)
-          , area [ fill (Color.rgb255 255 60 60), alpha 0.35 ] .radius (List.filter (.owner >> mine >> not) turn.minefields)
+          , minefields (Color.rgb255 60 60 255) [ Self ]
+          , minefields Color.yellow [ Friend ]
+          , minefields red [ Neutral, Enemy ]
           ]
-        , [ Canvas.shapes [ stroke (Color.rgb255 60 60 255) ] (List.filterMap (route project) turn.fleets) ]
-        , drawPlanets project mine planets
+        , if settings.routes then
+            [ Canvas.shapes [ stroke (Color.rgb255 60 60 255) ] (List.filterMap (route project) turn.fleets) ]
+
+          else
+            []
+        , drawPlanets settings viewport.scale project turn planets
         , drawOrbits project mine inOrbit
-        , [ fleetShapes (Color.rgb255 90 90 255) project (List.filter (.owner >> mine) inSpace)
-          , fleetShapes (Color.rgb255 255 60 60) project (List.filter (.owner >> mine >> not) inSpace)
+        , [ flying (Color.rgb255 90 90 255) [ Self ]
+          , flying Color.yellow [ Friend ]
+          , flying red [ Neutral, Enemy ]
           , marks (Color.rgb255 160 90 240) (square 4) turn.wormholes
           , marks (Color.rgb255 0 255 255) (square 4) turn.traders
           , marks (Color.rgb255 255 0 255) (square 3) turn.packets
           , marks (Color.rgb255 255 255 0) (square 2) turn.salvages
           ]
-        , if List.length planets <= mostNames then
-            List.map (\planet -> planetName (project planet.position) planet.name) planets
+        , if settings.ships && List.length fleets <= mostNames then
+            shipCounts project fleets
+
+          else
+            []
+        , if settings.names && List.length planets <= mostNames then
+            List.map (\planet -> planetName (nameOffset settings viewport.scale) (project planet.position) planet.name) planets
 
           else
             []
@@ -96,17 +124,67 @@ key point =
     ( point.x, point.y )
 
 
-drawPlanets : (Point -> Canvas.Point) -> (Int -> Bool) -> List Planet -> List Renderable
-drawPlanets project mine planets =
+red : Color
+red =
+    Color.rgb255 255 60 60
+
+
+{-| The views that say nothing of a planet draw it as in the normal view, as the original does.
+-}
+drawPlanets : Settings -> Float -> (Point -> Canvas.Point) -> Turn -> List Planet -> List Renderable
+drawPlanets settings scale project turn planets =
+    let
+        relation =
+            Turn.relation turn
+
+        normal =
+            drawNormal project relation
+
+        bars known unit =
+            drawBars scale project unit (List.filterMap (\planet -> known planet |> Maybe.map (Tuple.pair planet)) planets)
+                ++ normal False planets
+    in
+    case settings.view of
+        Normal ->
+            normal True planets
+
+        Surface ->
+            bars .surface
+                (\amount -> (settings.mineralScale // 40 + amount) // (settings.mineralScale // 20))
+
+        Concentration ->
+            bars .concentration (\amount -> amount // 5)
+
+        Value ->
+            let
+                ( valued, rest ) =
+                    List.partition (\planet -> planet.value /= Nothing) planets
+            in
+            normal True rest ++ drawValues project relation turn.race.terraformsAtOnce valued
+
+        Population ->
+            let
+                ( inhabited, rest ) =
+                    List.partition (\planet -> planet.value /= Nothing && planet.owner /= Nothing) planets
+            in
+            normal True rest ++ drawPopulations scale project relation inhabited
+
+
+drawNormal : (Point -> Canvas.Point) -> (Int -> Relation) -> Bool -> List Planet -> List Renderable
+drawNormal project relation starbases planets =
     let
         kind planet =
             case planet.owner of
                 Just owner ->
-                    if mine owner then
-                        Mine
+                    case relation owner of
+                        Self ->
+                            Mine
 
-                    else
-                        Theirs
+                        Friend ->
+                            Allied
+
+                        _ ->
+                            Theirs
 
                 Nothing ->
                     if planet.value == Nothing then
@@ -132,16 +210,200 @@ drawPlanets project mine planets =
         [ ( Unexplored, Color.rgb255 120 120 120, 2 )
         , ( Empty, Color.white, 2.5 )
         , ( Mine, Color.rgb255 0 230 0, 4 )
-        , ( Theirs, Color.rgb255 255 60 60, 4 )
+        , ( Allied, Color.yellow, 4 )
+        , ( Theirs, red, 4 )
         ]
-        ++ [ Canvas.shapes [ fill Color.yellow ] (planets |> List.filter .starbase |> List.map starbase) ]
+        ++ [ Canvas.shapes [ fill Color.yellow ] (planets |> List.filter (\planet -> starbases && planet.starbase) |> List.map starbase) ]
 
 
 type PlanetKind
     = Mine
+    | Allied
     | Theirs
     | Empty
     | Unexplored
+
+
+{-| Three bars of at most 20 pixels, and their axes. Half of that when the map is small.
+-}
+drawBars : Float -> (Point -> Canvas.Point) -> (Int -> Int) -> List ( Planet, Minerals ) -> List Renderable
+drawBars scale project unit graphs =
+    let
+        size =
+            if scale < 1 then
+                { left = 3, up = 10, axis = 11, width = 2, step = 3, ratio = 0.5 }
+
+            else
+                { left = 7, up = 12, axis = 19, width = 4, step = 6, ratio = 1 }
+
+        corner planet =
+            let
+                ( x, y ) =
+                    project planet.position
+            in
+            ( x - size.left, y - size.up )
+
+        axes ( planet, _ ) =
+            let
+                ( x, y ) =
+                    corner planet
+            in
+            [ Canvas.rect ( x - 2, y ) size.axis 1, Canvas.rect ( x - 2, y - size.axis + 1 ) 1 size.axis ]
+
+        bar index mineral ( planet, minerals ) =
+            let
+                ( x, y ) =
+                    corner planet
+
+                height =
+                    toFloat (clamp 0 20 (unit (mineral minerals))) * size.ratio
+            in
+            Canvas.rect ( x + index * size.step, y - height ) size.width height
+    in
+    [ Canvas.shapes [ fill (Color.rgb255 192 192 192) ] (List.concatMap axes graphs)
+    , Canvas.shapes [ fill (Color.rgb255 60 60 255) ] (List.map (bar 0 .ironium) graphs)
+    , Canvas.shapes [ fill (Color.rgb255 0 200 0) ] (List.map (bar 1 .boranium) graphs)
+    , Canvas.shapes [ fill Color.yellow ] (List.map (bar 2 .germanium) graphs)
+    ]
+
+
+{-| Green when the race can live there, yellow when it can after terraforming, red otherwise, with the flag
+of who already does.
+-}
+drawValues : (Point -> Canvas.Point) -> (Int -> Relation) -> Bool -> List Planet -> List Renderable
+drawValues project relation atOnce planets =
+    let
+        discs ( wanted, border, color ) =
+            let
+                places =
+                    planets
+                        |> List.map (\planet -> ( project planet.position, worth atOnce planet ))
+                        |> List.filter (\( _, ( kind, _ ) ) -> kind == wanted)
+                        |> List.map (\( place, ( _, value ) ) -> ( place, valueRadius value ))
+            in
+            [ Canvas.shapes [ fill border ] (List.map (\( place, radius ) -> Canvas.circle place radius) places)
+            , Canvas.shapes [ fill color ] (List.map (\( place, radius ) -> Canvas.circle place (inner radius)) places)
+            ]
+
+        inner radius =
+            if radius < 5 then
+                max 1 (radius - 1)
+
+            else
+                radius - 2
+
+        flags color wanted =
+            planets
+                |> List.filter (\{ owner } -> owner |> Maybe.map (\id -> List.member (relation id) wanted) |> Maybe.withDefault False)
+                |> List.concatMap
+                    (\planet ->
+                        let
+                            ( x, y ) =
+                                project planet.position
+                        in
+                        [ Canvas.rect ( x, y - 19 ) 1 21, Canvas.rect ( x, y - 19 ) 7 6 ]
+                    )
+                |> Canvas.shapes [ fill color ]
+    in
+    List.concatMap discs
+        [ ( Habitable, Color.rgb255 0 128 0, Color.rgb255 0 230 0 )
+        , ( Terraformable, Color.rgb255 128 128 0, Color.yellow )
+        , ( Hostile, Color.rgb255 128 0 0, red )
+        ]
+        ++ [ flags (Color.rgb255 90 90 255) [ Self ]
+           , flags Color.yellow [ Friend ]
+           , flags red [ Neutral, Enemy ]
+           ]
+
+
+type Worth
+    = Habitable
+    | Terraformable
+    | Hostile
+
+
+{-| The value that matters: the present one if the race can live there, or else the one after terraforming.
+-}
+worth : Bool -> Planet -> ( Worth, Int )
+worth atOnce planet =
+    let
+        present =
+            Maybe.withDefault 0 planet.value
+
+        terraformed =
+            planet.terraformed |> Maybe.map .value |> Maybe.withDefault present
+    in
+    if present >= 0 && not atOnce then
+        ( Habitable, present )
+
+    else if terraformed < 0 then
+        ( Hostile, terraformed )
+
+    else if atOnce then
+        ( Habitable, terraformed )
+
+    else
+        ( Terraformable, terraformed )
+
+
+{-| In pixels, for a value in percent.
+-}
+valueRadius : Int -> Float
+valueRadius value =
+    if value >= 0 then
+        toFloat (min 10 (value // 11 + 2))
+
+    else
+        toFloat (min 10 (negate value // 5 + 2))
+
+
+drawPopulations : Float -> (Point -> Canvas.Point) -> (Int -> Relation) -> List Planet -> List Renderable
+drawPopulations scale project relation planets =
+    let
+        discs color border wanted =
+            planets
+                |> List.filter (\{ owner } -> owner |> Maybe.map (\id -> List.member (relation id) wanted) |> Maybe.withDefault False)
+                |> List.map (\planet -> Canvas.circle (project planet.position) (populationRadius scale planet.population))
+                |> Canvas.shapes [ fill color, stroke border ]
+    in
+    [ discs (Color.rgb255 0 230 0) (Color.rgb255 0 128 0) [ Self ]
+    , discs Color.yellow (Color.rgb255 128 128 0) [ Friend ]
+    , discs red red [ Neutral, Enemy ]
+    ]
+
+
+{-| In pixels, for a number of people. The steps are those of the original, that counts by hundreds.
+-}
+populationRadius : Float -> Int -> Float
+populationRadius scale people =
+    let
+        steps =
+            [ 25, 50, 100, 200, 400, 800, 1000, 1500, 2250, 3000, 4000, 5000, 6000, 7500, 9000, 11000, 14000, 18000, 25000 ]
+                |> List.filter (\step -> step <= people // 100)
+                |> List.length
+    in
+    if scale < 2 then
+        toFloat ((steps + 3) // 2)
+
+    else
+        toFloat (steps + 2)
+
+
+{-| All the ships of a place together, on its right.
+-}
+shipCounts : (Point -> Canvas.Point) -> List Fleet -> List Renderable
+shipCounts project fleets =
+    fleets
+        |> List.foldl (\fleet -> Dict.update (key fleet.position) (Maybe.withDefault 0 >> (+) fleet.ships >> Just)) Dict.empty
+        |> Dict.toList
+        |> List.map
+            (\( ( x, y ), ships ) ->
+                let
+                    ( screenX, screenY ) =
+                        project { x = x, y = y }
+                in
+                label Text.Start ( screenX + 11, screenY + 4 ) (String.fromInt ships)
+            )
 
 
 {-| Rings around the planets with fleets: white for those of the player, red for others, purple for both.
@@ -165,7 +427,7 @@ drawOrbits project mine fleets =
             Set.intersect (places True) (places False)
     in
     [ ring Color.white (places True)
-    , ring (Color.rgb255 255 60 60) (places False)
+    , ring red (places False)
     , ring (Color.rgb255 255 0 255) both
     ]
 
@@ -232,14 +494,29 @@ route project fleet =
             )
 
 
-planetName : Canvas.Point -> String -> Renderable
-planetName ( x, y ) =
+{-| Lower when the planet can be a large disc.
+-}
+nameOffset : Settings -> Float -> Float
+nameOffset settings scale =
+    if settings.view == Population && scale >= 2 then
+        31
+
+    else
+        20
+
+
+planetName : Float -> Canvas.Point -> String -> Renderable
+planetName below ( x, y ) =
+    label Text.Center ( x, y + below )
+
+
+label : Text.TextAlign -> Canvas.Point -> String -> Renderable
+label align =
     Canvas.text
         [ fill (Color.rgb255 220 220 220)
         , Text.font { size = 12, family = "'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" }
-        , Text.align Text.Center
+        , Text.align align
         ]
-        ( x, y + 20 )
 
 
 drawSelected : (Point -> Canvas.Point) -> Maybe Object -> List Renderable

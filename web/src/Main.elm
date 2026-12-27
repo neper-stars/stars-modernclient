@@ -7,14 +7,16 @@ import Html.Attributes exposing (attribute, class, disabled)
 import Html.Events exposing (onClick)
 import Map
 import Map.Object exposing (Object)
+import Settings exposing (Settings)
 import Summary
+import Toolbar
 import Turn exposing (Turn)
 
 
 main : Program () Model Msg
 main =
     Browser.element
-        { init = \() -> ( { lastRequest = Bridge.first, loading = False, problem = Nothing, game = Nothing }, Cmd.none )
+        { init = \() -> ( { lastRequest = Bridge.first, loading = False, problem = Nothing, settings = Settings.init, game = Nothing }, Cmd.none )
         , update = update
         , subscriptions = subscriptions
         , view = view
@@ -25,12 +27,17 @@ type alias Model =
     { lastRequest : RequestId
     , loading : Bool
     , problem : Maybe String
+    , settings : Settings
     , game : Maybe Game
     }
 
 
+{-| `shown` is the turn without what the settings hide. It is kept because the map is drawn again when it is
+another value.
+-}
 type alias Game =
     { turn : Turn
+    , shown : Turn
     , map : Map.Model
     }
 
@@ -41,6 +48,7 @@ type Msg
     | GotInvalidAnswer String
     | MapMsg Map.Msg
     | Select Object
+    | SetSettings Settings
 
 
 subscriptions : Model -> Sub Msg
@@ -76,7 +84,7 @@ update msg model =
                             ( map, cmd ) =
                                 Map.init
                         in
-                        ( { model | loading = False, game = Just { turn = turn, map = map } }, Cmd.map MapMsg cmd )
+                        ( { model | loading = False, game = Just { turn = turn, shown = Settings.shown model.settings turn, map = map } }, Cmd.map MapMsg cmd )
 
                     Err error ->
                         if error.code == "cancelled" then
@@ -93,7 +101,7 @@ update msg model =
                 Just game ->
                     let
                         ( map, cmd ) =
-                            Map.update game.turn mapMsg game.map
+                            Map.update game.shown mapMsg game.map
                     in
                     ( { model | game = Just { game | map = map } }, Cmd.map MapMsg cmd )
 
@@ -102,6 +110,14 @@ update msg model =
 
         Select object ->
             ( { model | game = Maybe.map (\game -> { game | map = Map.select object game.map }) model.game }, Cmd.none )
+
+        SetSettings settings ->
+            ( { model
+                | settings = settings
+                , game = Maybe.map (\game -> { game | shown = Settings.shown settings game.turn }) model.game
+              }
+            , Cmd.none
+            )
 
 
 
@@ -121,7 +137,7 @@ view model =
             |> Maybe.withDefault (text "")
         , case model.game of
             Just game ->
-                viewGame game
+                viewGame model.settings game
 
             Nothing ->
                 main_ [ class "p-8 opacity-70" ]
@@ -136,14 +152,17 @@ view model =
         ]
 
 
-viewGame : Game -> Html Msg
-viewGame { turn, map } =
+viewGame : Settings -> Game -> Html Msg
+viewGame settings { turn, shown, map } =
     main_ [ class "grow min-h-0 flex" ]
-        [ div [ class "grow min-w-0" ] [ Html.map MapMsg (Map.view turn map) ]
+        [ div [ class "grow min-w-0 flex flex-col" ]
+            [ Html.map SetSettings (Toolbar.view settings)
+            , div [ class "grow min-h-0" ] [ Html.map MapMsg (Map.view settings shown map) ]
+            ]
         , aside [ class "w-80 shrink-0 overflow-y-auto bg-base-200 p-4" ]
             [ case Map.selected map of
                 Just object ->
-                    Summary.view Select turn object
+                    Summary.view Select settings.mineralScale turn object
 
                 Nothing ->
                     viewOverview turn
