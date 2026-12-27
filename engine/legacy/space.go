@@ -102,6 +102,11 @@ func (r reader) planet(p *store.PlanetEntity) game.Planet {
 	case block != nil && p.Owner >= 0:
 		planet.Population = block.PopEstimate
 	}
+	if p.HasStarbase {
+		if d, ok := r.store.StarbaseDesign(p.Owner, p.StarbaseDesign); ok {
+			planet.StarbaseDesign = d.Name
+		}
+	}
 	return planet
 }
 
@@ -128,11 +133,8 @@ func (r reader) fleets() []game.Fleet {
 		}
 		if r.mine(f.Owner) {
 			fleet.Busy = busy(f)
-			for i, w := range f.Waypoints {
-				if i > 0 { // the first one is where the fleet is
-					fleet.Route = append(fleet.Route, game.Waypoint{Point: game.Point{X: w.X, Y: w.Y}, Warp: w.Warp})
-				}
-			}
+			fleet.Route = r.route(f)
+			fleet.Orders = r.orders(f)
 		} else {
 			fleet.Seen = &game.SeenFleet{Mass: int(f.Mass), Warp: f.Warp}
 			if f.Warp > 0 { // the direction has no meaning otherwise

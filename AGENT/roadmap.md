@@ -56,7 +56,9 @@ planets, fleets and scanners. Minefields, packets, salvage, wormholes and trader
 
 - [x] Economy of our planets (resources, capacity, installations, defenses, mass driver, route, production), compared with
       the reports of the original engine. In the summary, and in a report of planets that sorts and selects on the map.
-- [ ] Fleets: tasks, battle plan, mass, time of arrival; their report, and the one of the fleets of others.
+- [x] Orders of our fleets (route, tasks, flight times, battle plan, mass, cloak, mines laid and swept), compared with the
+      reports of the original engine.
+- [ ] Reports of our fleets and of the fleets of others.
 - [ ] Which lines of production can be built, and when: needs `forecast` (phase 3).
 - [ ] Command pane (read-only), messages, reports of battles, technologies, race, scores.
 - [x] Memory of old reports, from the history (`.h`) of the original: optional file, `engine/legacy/history.go`.

@@ -53,9 +53,6 @@ func (r reader) economy(p *store.PlanetEntity) *game.Economy {
 	}
 	e.Coverage = r.coverage(min(p.Defenses, e.MaxDefenses))
 	if p.HasStarbase {
-		if d, ok := r.store.StarbaseDesign(p.Owner, p.StarbaseDesign); ok {
-			e.StarbaseDesign = d.Name
-		}
 		if to := displayed(p.MassDriverDest); to != nil {
 			e.Packets = &game.PacketTarget{Planet: *to, Warp: p.MassDriverWarp}
 		}

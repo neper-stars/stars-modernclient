@@ -92,7 +92,7 @@ planetDetails scale turn planet =
                         , Maybe.map (\value -> ( "Value", worth value planet.terraformed )) planet.value
                         , Maybe.map (\_ -> ( "Population", population turn planet )) (Maybe.andThen (\_ -> planet.owner) planet.value)
                         , flag planet.homeworld ( "Homeworld", "yes" )
-                        , flag planet.starbase ( "Starbase", planet.economy |> Maybe.map .starbaseDesign |> Maybe.withDefault "yes" )
+                        , flag planet.starbase ( "Starbase", planet.starbaseDesign )
                         ]
                         ++ (Maybe.map2 (economyRows turn planet) planet.installations planet.economy |> Maybe.withDefault [])
                     )

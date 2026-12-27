@@ -31,6 +31,7 @@ suite =
                                         , owner = Nothing
                                         , homeworld = False
                                         , starbase = False
+                                        , starbaseDesign = ""
                                         , population = 0
                                         , value = Nothing
                                         , terraformed = Nothing

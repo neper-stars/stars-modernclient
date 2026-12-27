@@ -154,7 +154,7 @@ viewRow select list row =
 columns : Turn -> List Column
 columns turn =
     [ words "Planet" "Name of the planet" (.planet >> .name)
-    , words "Starbase" "Design of the starbase" (.economy >> .starbaseDesign)
+    , words "Starbase" "Design of the starbase" (.planet >> .starbaseDesign)
     , amount "Population" "Colonists" (.planet >> .population) number
     , amount "Cap" "Population, in percent of what the planet can support" (\{ planet, economy } -> Turn.capacity planet economy) percent
     , amount "Value" "For your race" (.planet >> .value >> Maybe.withDefault 0) percent

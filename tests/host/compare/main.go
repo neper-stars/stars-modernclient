@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -92,6 +93,122 @@ func minerals(m *game.Minerals) [3]string {
 	return [3]string{strconv.Itoa(m.Ironium), strconv.Itoa(m.Boranium), strconv.Itoa(m.Germanium)}
 }
 
+func orders(where string, row map[string]string, f *game.Fleet) {
+	o := f.Orders
+	check("orders: battle plan", where, row["Battle Plan"], o.BattlePlan)
+	check("orders: mass", where, row["Mass"], strconv.Itoa(o.Mass))
+	check("orders: cloak", where, row["Cloak"], strconv.Itoa(o.Cloak))
+	check("orders: mines", where, row["Laying"], strconv.Itoa(o.Mines))
+	check("orders: sweep", where, row["Sweep"], strconv.Itoa(o.Sweeps))
+
+	// The report has the task of the present place when the fleet stays for it, and else the next one
+	stays, delayed := false, false
+	if o.Here != nil {
+		waits := slices.ContainsFunc(o.Here.Transports, func(t game.Transport) bool { return t.Action == game.WaitFor })
+		delayed = waits || o.Here.Kind == game.TaskLayMines
+		stays = delayed || o.Here.Kind == game.TaskMerge || o.Here.Kind == game.TaskScrap ||
+			o.Here.Kind == game.TaskColonize && row["Planet"] != ""
+	}
+	destination, years := "-- ", "-- "
+	if len(f.Route) > 0 {
+		next := f.Route[0]
+		if delayed {
+			destination = "(Delayed)"
+		} else if !stays {
+			if destination = next.Name; destination == "" {
+				destination = fmt.Sprintf("Space (%d, %d)", next.X, next.Y)
+			}
+			years = "Never"
+			if next.Years != nil {
+				years = fmt.Sprintf("%dy", *next.Years)
+			}
+		}
+		if !next.Stargate { // the report knows if the gates are good enough
+			check("orders: years", where, strings.TrimSpace(row["ETA"]), strings.TrimSpace(years))
+		}
+	}
+	check("orders: destination", where, strings.TrimSpace(row["Destination"]), strings.TrimSpace(destination))
+
+	shown := o.Here
+	if !stays && (shown == nil || shown.Kind != game.TaskRoute) && len(f.Route) > 0 {
+		shown = f.Route[0].Task
+	}
+	name := taskName(shown)
+	if strings.HasPrefix(name, "Load Exactly") {
+		name = "--" // PszGetTaskName forgets this one
+	}
+	check("orders: task", where, strings.Replace(strings.TrimSpace(row["Task"]), "(no task here)", "--", 1), name)
+}
+
+// taskName follows PszGetTaskName in report.c of the original.
+func taskName(t *game.Task) string {
+	if t == nil {
+		return "--"
+	}
+	switch t.Kind {
+	case game.TaskTransport:
+		return transportName(t.Transports)
+	case game.TaskLayMines:
+		if t.Years != nil {
+			return fmt.Sprintf("Lay Mine Field  %dy", *t.Years)
+		}
+	case game.TaskPatrol:
+		if t.Range != nil {
+			return fmt.Sprintf("Patrol  %dly", *t.Range)
+		}
+	default:
+	}
+	return map[game.TaskKind]string{
+		game.TaskColonize: "Colonize", game.TaskRemoteMine: "Remote Mining", game.TaskMerge: "Merge with Fleet",
+		game.TaskScrap: "Scrap Fleet", game.TaskLayMines: "Lay Mine Field", game.TaskPatrol: "Patrol",
+		game.TaskRoute: "Route", game.TaskTransfer: "Transfer Fleet",
+	}[t.Kind]
+}
+
+func transportName(list []game.Transport) string {
+	by := map[string]game.Transport{}
+	for _, t := range list {
+		by[t.Cargo] = t
+	}
+	first := by["ironium"].Action
+	colonists := by["colonists"].Action
+	if by["fuel"].Action == game.LoadDunnage && (colonists == "" || colonists == game.UnloadAll && first == game.UnloadAll) &&
+		by["boranium"].Action == first && by["germanium"].Action == first {
+		if quick := map[game.TransportAction]string{game.LoadAll: "QuikLoad", game.UnloadAll: "QuikDrop", game.WaitFor: "WaitLoad"}[first]; quick != "" {
+			return quick
+		}
+	}
+	// The last action of this list, and the last cargo that has it
+	names := []struct {
+		action game.TransportAction
+		format string
+	}{
+		{game.SetWaypointTo, "Set Waypoint to %d"}, {game.SetAmountTo, "Set Amount to %d"}, {game.LoadDunnage, "Load Dunnage"},
+		{game.WaitFor, "Wait for %d%%"}, {game.FillTo, "Fill Up to %d%%"}, {game.UnloadExactly, "Unload Exactly %d"},
+		{game.LoadExactly, "Load Exactly %d"}, {game.UnloadAll, "Unload All"}, {game.LoadAll, "Load All Available"},
+	}
+	for _, name := range names {
+		for _, cargo := range []string{"fuel", "colonists", "germanium", "boranium", "ironium"} {
+			t := by[cargo]
+			if t.Action != name.action {
+				continue
+			}
+			switch {
+			case name.action == game.LoadDunnage && cargo == "fuel":
+				return "Load Optimal"
+			case !strings.Contains(name.format, "%d"):
+				return name.format
+			case strings.Contains(name.format, "%%"):
+				return fmt.Sprintf(name.format, t.Amount)
+			case cargo == "fuel":
+				return fmt.Sprintf(name.format+"mg", t.Amount)
+			}
+			return fmt.Sprintf(name.format+"kT", t.Amount)
+		}
+	}
+	return "Transport"
+}
+
 func economy(where string, row map[string]string, turn *game.Turn, p game.Planet) {
 	e := p.Economy
 	check("economy: resources", where, row["Resources"], strconv.Itoa(e.Resources))
@@ -103,7 +220,6 @@ func economy(where string, row map[string]string, turn *game.Turn, p game.Planet
 	// The original forgets the zero of 5.07%
 	percent := math.Floor(e.Coverage * 100)
 	check("economy: coverage", where, row["Def"], fmt.Sprintf("%d.%d", int(percent), int(e.Coverage*10000-percent*100+1e-3)))
-	check("economy: starbase", where, row["Starbase Type"], e.StarbaseDesign)
 	name := func(id *int) string {
 		for _, other := range turn.Planets {
 			if id != nil && other.ID == *id {
@@ -196,6 +312,7 @@ func compare(host, root, path string) {
 			check("planet: owner", where, strconv.Itoa(races[row["Owner"]]), strconv.Itoa(*p.Owner))
 		}
 		check("planet: starbase", where, strconv.FormatBool(row["Starbase Type"] != ""), strconv.FormatBool(p.Starbase))
+		check("planet: starbase design", where, row["Starbase Type"], p.StarbaseDesign)
 		age := "never"
 		if p.Reported != nil {
 			age = strconv.Itoa(turn.Year - *p.Reported)
@@ -278,7 +395,12 @@ func compare(host, root, path string) {
 				check("fleet: mass", where, row["Mass"], strconv.Itoa(f.Seen.Mass))
 			}
 		} else if len(f.Route) > 0 {
-			warp = f.Route[0].Warp
+			if warp = f.Route[0].Warp; f.Route[0].Stargate {
+				warp = 11
+			}
+		}
+		if f.Orders != nil {
+			orders(where, row, f)
 		}
 		check("fleet: warp", where, row["Warp"], strconv.Itoa(warp))
 		if f.Seen == nil {

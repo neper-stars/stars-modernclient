@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 8
+const Schema = 9
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -129,6 +129,8 @@ type Planet struct {
 
 	Homeworld bool `json:"homeworld"`
 	Starbase  bool `json:"starbase"`
+	// StarbaseDesign is the name of the design, empty when the player does not know it.
+	StarbaseDesign string `json:"starbaseDesign"`
 	// Population is exact for the planets of the player, and approximate for others.
 	Population int `json:"population"`
 	// Value is what the planet is worth for the race of the player, in percent. Nil
@@ -172,8 +174,6 @@ type Economy struct {
 	MaxDefenses  int `json:"maxDefenses"`
 	// Coverage is the share of the bombs that the defenses stop, from 0 to 1.
 	Coverage float64 `json:"coverage"`
-	// StarbaseDesign is the name of the design, empty without a starbase.
-	StarbaseDesign string `json:"starbaseDesign"`
 	// Packets is where the mass driver throws. Nil when it is not set.
 	Packets *PacketTarget `json:"packets"`
 	// Route is the ID of the planet where new fleets go.
@@ -213,6 +213,8 @@ type Fleet struct {
 	Cargo *Cargo `json:"cargo"`
 	// Route is where a fleet of the player goes, without its present position.
 	Route []Waypoint `json:"route"`
+	// Orders is nil for the fleets of others.
+	Orders *Orders `json:"orders"`
 	// Seen is nil for the fleets of the player.
 	Seen *SeenFleet `json:"seen"`
 }
@@ -232,10 +234,82 @@ type Cargo struct {
 	Fuel      int `json:"fuel"`
 }
 
+// Orders is what else the player knows of an own fleet.
+type Orders struct {
+	Mass       int    `json:"mass"`  // kT, with the cargo
+	Cloak      int    `json:"cloak"` // percent
+	BattlePlan string `json:"battlePlan"`
+	// Repeat is true when the fleet starts its route again at the end.
+	Repeat bool `json:"repeat"`
+	// Here is the task where the fleet is now.
+	Here *Task `json:"here"`
+	// Mines is how many mines the fleet lays in a year, and Sweeps how many it can remove.
+	Mines  int `json:"mines"`
+	Sweeps int `json:"sweeps"`
+}
+
 // Waypoint is a destination of a fleet of the player.
 type Waypoint struct {
 	Point
-	Warp int `json:"warp"`
+	// Name of the planet, fleet or object there, empty in deep space.
+	Name string `json:"name"`
+	Warp int    `json:"warp"` // 0 with a stargate
+	// Stargate is true when the fleet jumps instead of flying.
+	Stargate bool `json:"stargate"`
+	// Years is how long the flight from the previous waypoint lasts. It is nil when the fleet does not move, and
+	// with a stargate.
+	Years *int  `json:"years"`
+	Task  *Task `json:"task"`
+}
+
+// TaskKind is what a fleet does at a waypoint.
+type TaskKind string
+
+// The tasks of the original.
+const (
+	TaskTransport  TaskKind = "transport"
+	TaskColonize   TaskKind = "colonize"
+	TaskRemoteMine TaskKind = "remoteMine"
+	TaskMerge      TaskKind = "merge"
+	TaskScrap      TaskKind = "scrap"
+	TaskLayMines   TaskKind = "layMines"
+	TaskPatrol     TaskKind = "patrol"
+	TaskRoute      TaskKind = "route"
+	TaskTransfer   TaskKind = "transfer"
+)
+
+// Task is an order at a waypoint. The fields after Kind are for some kinds only.
+type Task struct {
+	Kind TaskKind `json:"kind"`
+	// Transports of a TaskTransport has one entry for each cargo with an order.
+	Transports []Transport `json:"transports"`
+	// Years of a TaskLayMines is nil until another order.
+	Years *int `json:"years"`
+	// Range of a TaskPatrol is in light-years, nil for any enemy.
+	Range *int `json:"range"`
+}
+
+// TransportAction is what to do with one kind of cargo.
+type TransportAction string
+
+// The actions of the original.
+const (
+	LoadAll       TransportAction = "loadAll"
+	UnloadAll     TransportAction = "unloadAll"
+	LoadExactly   TransportAction = "loadExactly"
+	UnloadExactly TransportAction = "unloadExactly"
+	FillTo        TransportAction = "fillTo"  // Amount is a percentage of the hold
+	WaitFor       TransportAction = "waitFor" // same, and the fleet waits for it
+	LoadDunnage   TransportAction = "loadDunnage"
+	SetAmountTo   TransportAction = "setAmountTo"
+	SetWaypointTo TransportAction = "setWaypointTo"
+)
+
+// Transport is an order for one kind of cargo: "ironium", "boranium", "germanium", "colonists" or "fuel".
+type Transport struct {
+	Cargo  string          `json:"cargo"`
+	Action TransportAction `json:"action"`
+	Amount int             `json:"amount"` // kT, mg of fuel, or percent
 }
 
 // SeenFleet is what the player sees of the fleet of somebody else.

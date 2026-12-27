@@ -1,5 +1,6 @@
 module Turn exposing
     ( Cargo
+    , CargoKind(..)
     , Course
     , Design
     , Economy
@@ -8,6 +9,7 @@ module Turn exposing
     , Installations
     , Minefield
     , Minerals
+    , Orders
     , Packet
     , PacketTarget
     , Planet
@@ -23,8 +25,11 @@ module Turn exposing
     , SeenFleet
     , ShipClass(..)
     , Squadron
+    , Task(..)
     , Terraformed
     , Trader
+    , TransportAction(..)
+    , TransportOrder
     , Turn
     , Waypoint
     , Wormhole
@@ -157,6 +162,7 @@ type alias Planet =
     , reported : Maybe Int
     , homeworld : Bool
     , starbase : Bool
+    , starbaseDesign : String
     , population : Int
     , value : Maybe Int
     , terraformed : Maybe Terraformed
@@ -201,7 +207,6 @@ type alias Economy =
     , maxFactories : Int
     , maxDefenses : Int
     , coverage : Float
-    , starbaseDesign : String
     , packets : Maybe PacketTarget
     , route : Maybe PlanetId
     , researchGetsLeftovers : Bool
@@ -236,6 +241,7 @@ type alias Fleet =
     , busy : Bool
     , cargo : Maybe Cargo
     , route : List Waypoint
+    , orders : Maybe Orders
     , seen : Maybe SeenFleet
     }
 
@@ -247,10 +253,73 @@ type alias Cargo =
     }
 
 
+{-| `here` is the task where the fleet is now. `mines` and `sweeps` are per year.
+-}
+type alias Orders =
+    { mass : Int
+    , cloak : Int
+    , battlePlan : String
+    , repeat : Bool
+    , here : Maybe Task
+    , mines : Int
+    , sweeps : Int
+    }
+
+
+{-| `name` is what is there, empty in deep space. `years` is how long the flight from the previous waypoint lasts:
+nothing for a stargate, or when the fleet does not move.
+-}
 type alias Waypoint =
     { position : Point
+    , name : String
     , warp : Int
+    , stargate : Bool
+    , years : Maybe Int
+    , task : Maybe Task
     }
+
+
+{-| Mines are laid during some years, or until another order. A patrol has a range in light-years, or none.
+-}
+type Task
+    = Transport (List TransportOrder)
+    | Colonize
+    | RemoteMine
+    | Merge
+    | Scrap
+    | LayMines (Maybe Int)
+    | Patrol (Maybe Int)
+    | Route
+    | Transfer
+
+
+{-| `amount` is in kT, in mg of fuel, or in percent.
+-}
+type alias TransportOrder =
+    { cargo : CargoKind
+    , action : TransportAction
+    , amount : Int
+    }
+
+
+type CargoKind
+    = Ironium
+    | Boranium
+    | Germanium
+    | Colonists
+    | Fuel
+
+
+type TransportAction
+    = LoadAll
+    | UnloadAll
+    | LoadExactly
+    | UnloadExactly
+    | FillTo
+    | WaitFor
+    | LoadDunnage
+    | SetAmountTo
+    | SetWaypointTo
 
 
 type alias SeenFleet =
@@ -366,7 +435,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    8
+    9
 
 
 decoder : Decoder Turn
@@ -468,6 +537,7 @@ planet =
         |> field "reported" (Decode.nullable Decode.int)
         |> field "homeworld" Decode.bool
         |> field "starbase" Decode.bool
+        |> field "starbaseDesign" Decode.string
         |> field "population" Decode.int
         |> field "value" (Decode.nullable Decode.int)
         |> field "terraformed" (Decode.nullable terraformed)
@@ -488,7 +558,6 @@ economy =
         |> field "maxFactories" Decode.int
         |> field "maxDefenses" Decode.int
         |> field "coverage" Decode.float
-        |> field "starbaseDesign" Decode.string
         |> field "packets" (Decode.nullable packetTarget)
         |> field "route" (Decode.nullable (Decode.map PlanetId Decode.int))
         |> field "researchGetsLeftovers" Decode.bool
@@ -537,6 +606,7 @@ fleet =
         |> field "busy" Decode.bool
         |> field "cargo" (Decode.nullable cargo)
         |> field "route" (Decode.list waypoint)
+        |> field "orders" (Decode.nullable orders)
         |> field "seen" (Decode.nullable seenFleet)
 
 
@@ -596,9 +666,102 @@ cargo =
 
 waypoint : Decoder Waypoint
 waypoint =
-    Decode.map2 Waypoint
+    Decode.map6 Waypoint
         point
+        (Decode.field "name" Decode.string)
         (Decode.field "warp" Decode.int)
+        (Decode.field "stargate" Decode.bool)
+        (Decode.field "years" (Decode.nullable Decode.int))
+        (Decode.field "task" (Decode.nullable task))
+
+
+orders : Decoder Orders
+orders =
+    Decode.map7 Orders
+        (Decode.field "mass" Decode.int)
+        (Decode.field "cloak" Decode.int)
+        (Decode.field "battlePlan" Decode.string)
+        (Decode.field "repeat" Decode.bool)
+        (Decode.field "here" (Decode.nullable task))
+        (Decode.field "mines" Decode.int)
+        (Decode.field "sweeps" Decode.int)
+
+
+task : Decoder Task
+task =
+    Decode.field "kind" Decode.string
+        |> Decode.andThen
+            (\kind ->
+                case kind of
+                    "transport" ->
+                        Decode.map Transport (Decode.field "transports" (Decode.list transportOrder))
+
+                    "colonize" ->
+                        Decode.succeed Colonize
+
+                    "remoteMine" ->
+                        Decode.succeed RemoteMine
+
+                    "merge" ->
+                        Decode.succeed Merge
+
+                    "scrap" ->
+                        Decode.succeed Scrap
+
+                    "layMines" ->
+                        Decode.map LayMines (Decode.field "years" (Decode.nullable Decode.int))
+
+                    "patrol" ->
+                        Decode.map Patrol (Decode.field "range" (Decode.nullable Decode.int))
+
+                    "route" ->
+                        Decode.succeed Route
+
+                    "transfer" ->
+                        Decode.succeed Transfer
+
+                    _ ->
+                        Decode.fail ("Unknown task: " ++ kind)
+            )
+
+
+transportOrder : Decoder TransportOrder
+transportOrder =
+    Decode.map3 TransportOrder
+        (Decode.field "cargo"
+            (named "cargo"
+                [ ( "ironium", Ironium ), ( "boranium", Boranium ), ( "germanium", Germanium ), ( "colonists", Colonists ), ( "fuel", Fuel ) ]
+            )
+        )
+        (Decode.field "action"
+            (named "action"
+                [ ( "loadAll", LoadAll )
+                , ( "unloadAll", UnloadAll )
+                , ( "loadExactly", LoadExactly )
+                , ( "unloadExactly", UnloadExactly )
+                , ( "fillTo", FillTo )
+                , ( "waitFor", WaitFor )
+                , ( "loadDunnage", LoadDunnage )
+                , ( "setAmountTo", SetAmountTo )
+                , ( "setWaypointTo", SetWaypointTo )
+                ]
+            )
+        )
+        (Decode.field "amount" Decode.int)
+
+
+named : String -> List ( String, a ) -> Decoder a
+named what values =
+    Decode.string
+        |> Decode.andThen
+            (\name ->
+                case values |> List.filter (\( key, _ ) -> key == name) |> List.head of
+                    Just ( _, value ) ->
+                        Decode.succeed value
+
+                    Nothing ->
+                        Decode.fail ("Unknown " ++ what ++ ": " ++ name)
+            )
 
 
 seenFleet : Decoder SeenFleet
