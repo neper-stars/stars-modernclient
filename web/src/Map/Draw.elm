@@ -10,7 +10,7 @@ import Canvas.Settings.Advanced exposing (alpha)
 import Canvas.Settings.Line exposing (lineWidth)
 import Canvas.Settings.Text as Text
 import Color exposing (Color)
-import Dict
+import Dict exposing (Dict)
 import Map.Object as Object exposing (Object)
 import Map.Viewport as Viewport exposing (Size, Viewport)
 import Set exposing (Set)
@@ -18,11 +18,12 @@ import Settings exposing (Settings, View(..))
 import Turn exposing (Course, Fleet, Minerals, Planet, Point, Relation(..), Turn)
 
 
-{-| With more planets than this on the image, the names cover each other, and they are slow to draw.
+{-| With more names than this on an image, they cover each other, and they are slow to draw. It gives each one
+about 90 pixels on each side. Numbers need half of that room.
 -}
-mostNames : Int
-mostNames =
-    150
+roomForLabels : Size -> Int
+roomForLabels size =
+    round (size.width * size.height / 8000)
 
 
 draw : Settings -> Size -> Viewport -> Maybe Object -> Turn -> List Renderable
@@ -59,6 +60,10 @@ draw settings size viewport selected turn =
         ( inOrbit, inSpace ) =
             fleets
                 |> List.partition (\fleet -> Set.member (key fleet.position) places)
+
+        -- All the ships of a place together
+        ships =
+            List.foldl (\fleet -> Dict.update (key fleet.position) (Maybe.withDefault 0 >> (+) fleet.ships >> Just)) Dict.empty fleets
 
         mine owner =
             owner == turn.player
@@ -105,12 +110,12 @@ draw settings size viewport selected turn =
           , marks (Color.rgb255 255 0 255) (square 3) turn.packets
           , marks (Color.rgb255 255 255 0) (square 2) turn.salvages
           ]
-        , if settings.ships && List.length fleets <= mostNames then
-            shipCounts project fleets
+        , if settings.ships && Dict.size ships <= 2 * roomForLabels size then
+            shipCounts project ships
 
           else
             []
-        , if settings.names && List.length planets <= mostNames then
+        , if settings.names && List.length planets <= roomForLabels size then
             List.map (\planet -> planetName (nameOffset settings viewport.scale) (project planet.position) planet.name) planets
 
           else
@@ -392,13 +397,11 @@ populationRadius scale people =
         toFloat (steps + 2)
 
 
-{-| All the ships of a place together, on its right.
+{-| On the right of each place.
 -}
-shipCounts : (Point -> Canvas.Point) -> List Fleet -> List Renderable
-shipCounts project fleets =
-    fleets
-        |> List.foldl (\fleet -> Dict.update (key fleet.position) (Maybe.withDefault 0 >> (+) fleet.ships >> Just)) Dict.empty
-        |> Dict.toList
+shipCounts : (Point -> Canvas.Point) -> Dict ( Int, Int ) Int -> List Renderable
+shipCounts project places =
+    Dict.toList places
         |> List.map
             (\( ( x, y ), ships ) ->
                 let
