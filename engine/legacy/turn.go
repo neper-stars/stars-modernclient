@@ -112,8 +112,8 @@ func header(file []byte, kind uint8, name string) (*blocks.FileHeader, error) {
 	return h, nil
 }
 
-// recoverInvalid turns a panic into an error: the parser of houston panics on some
-// damaged files, and this would stop the engine of the page for good.
+// recoverInvalid turns a panic into an error: houston returns errors for damaged files, but what
+// it accepts may still surprise us, and a panic would stop the engine of the page for good.
 func recoverInvalid(err *error) {
 	if r := recover(); r != nil {
 		*err = fmt.Errorf("%w: unreadable: %v", ErrInvalidFile, r)
