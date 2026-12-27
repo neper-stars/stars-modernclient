@@ -73,7 +73,7 @@ Decided by the user:
 ## Rules
 
 - **Only `engine/legacy` knows about files and houston**, and nothing depends on it except
-  `cmd/wasm` (checked by `mise r lint`). Elm, `bridge.js`, drafts and the host contract only see states and
+  `cmd/wasm` and `tests/host` (checked by `mise r lint`). Elm, `bridge.js`, drafts and the host contract only see states and
   orders. Before adding a type to `engine/game`, ask: would it be the same without the original game?
 - **No limit of the original in `engine/game` or in Elm**: not the number of players, planets, designs or
   fields of research. What exists is named (`"weapons"`), not numbered, and comes with the game.
@@ -90,6 +90,8 @@ Decided by the user:
 - **Fair play**: the `.m` file holds things the game does not show. The engine only gives Elm what a
   human sees. Before adding a field, find where the game shows it (`stars-bot/FAIRPLAY.md` already
   documents many of them: use it as notes, not as code).
+- **After a change in houston or `engine/legacy`, run `mise r test:compare`** (needs `STARS_HOST`): it compares what we
+  read with the reports of the original engine, for all the turns of `houston/testdata`.
 - **Compare turns by their content** (what houston or `stars-save` reads), never the files: they are encrypted
   with a salt that changes each time.
 - **Registrations are secret**: order files contain the serial number and the hardware fingerprint of

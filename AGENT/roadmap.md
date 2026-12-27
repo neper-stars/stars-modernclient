@@ -48,7 +48,9 @@ The files of the original game were then separated from the rest, before writing
 - [x] Our own packets scan around them, for the race of the packets (`scan.c`, radius (warp + 4)²).
 - [x] Speed with a huge game, in WebKitGTK: 60 frames per second (assessment.md).
 
-Exit: on several turns of `houston/testdata`, the map shows the same objects as the original game.
+Exit: on several turns of `houston/testdata`, the map shows the same objects as the original game. **Checked**
+(2026-12-27) with `mise r test:compare`: no difference with the reports of the original engine on 324 turns, for places,
+planets, fleets and scanners. Minefields, packets, salvage, wormholes and traders are not in those reports.
 
 ## Phase 2: see everything (L)
 

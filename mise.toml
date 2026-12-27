@@ -100,6 +100,10 @@ env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a -s '-screen 0 1440x900x24' \
 description = "Write again the example of the engine that the tests of the interface read"
 run = "go test ./engine/legacy -run TestExample -update"
 
+[tasks."test:compare"]
+description = "Compare what we read with the reports of stars-host, for the turns of houston: STARS_HOST is its path"
+run = "go run ./tests/host/compare \"$STARS_HOST\" ../../houston/testdata"
+
 [tasks."test:host"]
 description = "Test our orders with stars-host: STARS_HOST is the path of the program (see tests/host)"
 depends = ["build:engine"]

@@ -52,6 +52,7 @@ linters:
           files:
             - "!**/engine/legacy/**"
             - "!**/engine/cmd/wasm/**"
+            - "!**/tests/host/**"
           deny:
             - pkg: github.com/neper-stars/stars-modernclient/engine/legacy
               desc: it will be deleted, use engine/game
