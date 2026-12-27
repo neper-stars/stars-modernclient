@@ -1,4 +1,4 @@
-module Order exposing (Leg, Order(..), PlanetSettings, Research, RouteOrder, changesFleets, decoder, describe, encode, encodeRoute, isOfFleet, replaces, routeOrder, submission)
+module Order exposing (Leg, Order(..), PlanetSettings, Research, RouteOrder, changesFleets, decoder, describeAll, encode, encodeRoute, isOfFleet, replaces, routeOrder, submission)
 
 {-| What the player decides, as described in engine/game/orders.go. Orders say what the player wants, and not what
 changes: the last one for the same subject is enough.
@@ -8,7 +8,7 @@ import Format
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
 import Orders
-import Turn exposing (Cargo, Minerals, PacketTarget, PlanetId(..), QueueItem, Target, Task, Turn)
+import Turn exposing (Blueprint, Cargo, Minerals, PacketTarget, PlanetId(..), QueueItem, Target, Task, Turn)
 
 
 type Order
@@ -22,6 +22,16 @@ type Order
     | RenameFleet { fleet : Int, name : String }
     | MoveShips { from : Int, to : Int, ships : List { design : Int, ships : Int } }
     | MergeFleets { into : Int, fleets : List Int }
+    | ChangeDesign { id : DesignId, plan : Blueprint }
+    | DeleteDesign DesignId
+
+
+{-| Ships and starbases have their own numbers.
+-}
+type alias DesignId =
+    { starbase : Bool
+    , number : Int
+    }
 
 
 {-| `load` is what the fleet takes, negative for what it gives.
@@ -68,7 +78,8 @@ type alias PlanetSettings =
     }
 
 
-{-| Whether the first one makes the second one useless.
+{-| Whether the first one makes the second one useless. It is never so for designs: what was ordered in between, like a
+queue, can need the older one.
 -}
 replaces : Order -> Order -> Bool
 replaces new old =
@@ -119,14 +130,53 @@ changesFleets order =
         MergeFleets _ ->
             True
 
+        -- Its ships are destroyed
+        DeleteDesign _ ->
+            True
+
         _ ->
             False
 
 
-{-| For the player: what it is about, then the details.
+{-| For the player: what each one is about, then the details. `received` is the turn without the orders: it has the names
+of the designs that they delete.
 -}
-describe : Turn -> Order -> ( String, List String )
-describe turn order =
+describeAll : { received : Turn, turn : Turn } -> List Order -> List ( String, List String )
+describeAll { received, turn } orders =
+    let
+        ofTurn id =
+            (if id.starbase then
+                received.starbaseDesigns
+
+             else
+                received.designs
+            )
+                |> List.filter (\design -> design.id == id.number)
+                |> List.head
+                |> Maybe.map .name
+                |> Maybe.withDefault "Unknown"
+
+        -- With the latest name of each design
+        step order ( names, done ) =
+            let
+                nameOf id =
+                    names |> List.filter (Tuple.first >> (==) id) |> List.head |> Maybe.map Tuple.second |> Maybe.withDefault (ofTurn id)
+
+                changed =
+                    case order of
+                        ChangeDesign { id, plan } ->
+                            ( id, plan.name ) :: names
+
+                        _ ->
+                            names
+            in
+            ( changed, describe nameOf turn order :: done )
+    in
+    List.foldl step ( [], [] ) orders |> Tuple.second |> List.reverse
+
+
+describe : (DesignId -> String) -> Turn -> Order -> ( String, List String )
+describe nameOfDesign turn order =
     let
         name id =
             Turn.planetWith id turn |> Maybe.map .name |> Maybe.withDefault "Unknown"
@@ -259,6 +309,14 @@ describe turn order =
             , [ "Merge Fleets: " ++ String.join ", " (List.map (\number -> "#" ++ String.fromInt (number + 1)) fleets) ]
             )
 
+        ChangeDesign { plan } ->
+            ( plan.name
+            , plan.hull :: (plan.slots |> List.filter (\{ count } -> count > 0) |> List.map (\{ part, count } -> String.fromInt count ++ " " ++ part))
+            )
+
+        DeleteDesign id ->
+            ( nameOfDesign id, [ "Delete Design" ] )
+
 
 {-| What the giver of the orders takes, or gives when it is negative.
 -}
@@ -353,6 +411,17 @@ encode order =
         MergeFleets { into, fleets } ->
             Encode.object [ ( "merge", Encode.object [ ( "into", Encode.int into ), ( "fleets", Encode.list Encode.int fleets ) ] ) ]
 
+        ChangeDesign { id, plan } ->
+            Encode.object [ ( "design", Encode.object (encodeDesignId id ++ Turn.encodeBlueprint plan) ) ]
+
+        DeleteDesign id ->
+            Encode.object [ ( "deleteDesign", Encode.object (encodeDesignId id) ) ]
+
+
+encodeDesignId : DesignId -> List ( String, Encode.Value )
+encodeDesignId { starbase, number } =
+    [ ( "starbase", Encode.bool starbase ), ( "number", Encode.int number ) ]
+
 
 encodeRoute : RouteOrder -> Encode.Value
 encodeRoute { fleet, here, legs, repeat } =
@@ -386,6 +455,9 @@ decoder =
     let
         planet =
             Decode.field "planet" (Decode.map PlanetId Decode.int)
+
+        designId =
+            Decode.map2 DesignId (Decode.field "starbase" Decode.bool) (Decode.field "number" Decode.int)
     in
     Decode.oneOf
         [ Decode.field "research"
@@ -436,6 +508,8 @@ decoder =
                 (Decode.field "into" Decode.int)
                 (Decode.field "fleets" (Decode.list Decode.int))
             )
+        , Decode.field "design" (Decode.map2 (\id plan -> ChangeDesign { id = id, plan = plan }) designId Turn.blueprint)
+        , Decode.field "deleteDesign" (Decode.map DeleteDesign designId)
         ]
 
 

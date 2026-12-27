@@ -128,7 +128,10 @@ gifts to other players, nor starbases (they need designs, phase 4).
 
 ## Phase 4: complete (L)
 
-- [ ] Ship designer, battle plans, relations, messages to players, passwords.
+- [x] Ship and starbase designer: `engine/rules` calculates what a design can do (compared with the functions of the
+      original for 668,000 random designs), and the orders were tried with the real host. Missing: the pictures of the
+      ships (a design keeps the one that it has), and dragging the parts (two clicks do it, on phones too).
+- [ ] Battle plans, relations, messages to players, passwords.
 - [ ] Battle viewer.
 
 Exit: every order of the original game can be given, or is listed as missing.

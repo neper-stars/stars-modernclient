@@ -21,6 +21,7 @@ type Action
     | MoveMessage Messages.Move
     | GotoMessage
     | DeleteWaypoint { previous : Bool }
+    | OpenDesigner
 
 
 {-| `code` is the place of the key on the keyboard, and `key` what it writes.
@@ -134,6 +135,9 @@ action { code, key, shift, repeated } =
 
                 ( "backspace", False ) ->
                     Just (DeleteWaypoint { previous = True })
+
+                ( "f4", False ) ->
+                    once OpenDesigner
 
                 _ ->
                     Nothing

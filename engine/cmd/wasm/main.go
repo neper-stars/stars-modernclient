@@ -72,6 +72,23 @@ var functions = map[string]any{
 		out, err := json.Marshal(plotted)
 		return string(out), err
 	}),
+	// design(blueprint as JSON) gives what a ship or a starbase would be able to do, finished or not, as JSON
+	"design": function(1, func(args []js.Value) (any, error) {
+		if opened == nil {
+			return nil, errNoTurn
+		}
+		var blueprint game.Blueprint
+		if err := json.Unmarshal([]byte(args[0].String()), &blueprint); err != nil {
+			return nil, fmt.Errorf("%w: %w", game.ErrInvalidOrder, err)
+		}
+		design, err := rules.NewWorkshop(opened.Technologies, opened.DesignRules).Design(blueprint)
+		if err != nil {
+			return nil, err
+		}
+		design.Owner = opened.Player
+		out, err := json.Marshal(design)
+		return string(out), err
+	}),
 }
 
 // errorCodes tell the page what an error is, or nothing.

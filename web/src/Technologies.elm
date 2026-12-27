@@ -1,4 +1,4 @@
-module Technologies exposing (Move(..), State, init, listed, move, only, view)
+module Technologies exposing (Move(..), State, init, listed, move, only, view, viewTechnology)
 
 {-| The technology browser of the original.
 -}

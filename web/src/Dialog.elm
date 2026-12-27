@@ -1,10 +1,10 @@
-module Dialog exposing (buttons, escape, view)
+module Dialog exposing (Question, ask, buttons, escape, view)
 
 {-| A window over the whole page. The page behind it gets no key and no click.
 -}
 
 import Browser.Events
-import Html exposing (Html, button, div, h2, text)
+import Html exposing (Html, button, div, h2, p, text)
 import Html.Attributes exposing (attribute, class, disabled, id, tabindex, type_)
 import Html.Events exposing (onClick, preventDefaultOn)
 import Json.Decode as Decode exposing (Decoder)
@@ -56,6 +56,26 @@ escapeKey answer =
                 else
                     Decode.fail "another key"
             )
+
+
+{-| What the player confirms before something that they could regret.
+-}
+type alias Question msg =
+    { title : String
+    , question : String
+    , yes : msg
+    }
+
+
+ask : { answer : msg -> msg, no : msg } -> Question msg -> Html msg
+ask { answer, no } { title, question, yes } =
+    view { title = title, cancel = no }
+        [ p [] [ text question ]
+        , div [ class "flex justify-end gap-2" ]
+            [ button [ type_ "button", class "btn btn-sm btn-primary", onClick (answer yes) ] [ text "Yes" ]
+            , button [ type_ "button", class "btn btn-sm", onClick no ] [ text "No" ]
+            ]
+        ]
 
 
 {-| `ok` is Nothing when what the player chose is not possible.

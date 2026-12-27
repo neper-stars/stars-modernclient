@@ -40,6 +40,10 @@ export function startEngine(url) {
     async plot(orders, route, leg, hurry) {
       return JSON.parse(unwrap((await engine).plot(JSON.stringify(orders), JSON.stringify(route), leg, hurry)));
     },
+    /** What a ship or a starbase would be able to do: Design in engine/game. */
+    async design(blueprint) {
+      return JSON.parse(unwrap((await engine).design(JSON.stringify(blueprint))));
+    },
     /** The files of the original game. For the hosts that still have some, and nothing else: missing in neper. */
     legacy: {
       /** The history is null when there is none. */

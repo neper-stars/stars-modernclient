@@ -1,4 +1,4 @@
-port module Bridge exposing (Answer(..), Error, RequestId, first, loadTurn, next, plot, preview, responses, saveDraft, saveSettings, submit)
+port module Bridge exposing (Answer(..), Error, RequestId, draw, first, loadTurn, next, plot, preview, responses, saveDraft, saveSettings, submit)
 
 {-| Calls to the host and to the engine, through web/js/bridge.js.
 
@@ -11,7 +11,7 @@ import Draft exposing (Draft)
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
 import Order exposing (Order, RouteOrder)
-import Turn exposing (Changes, Turn)
+import Turn exposing (Blueprint, Changes, Design, Turn)
 
 
 port request : Encode.Value -> Cmd msg
@@ -51,6 +51,7 @@ type Answer
     = Loaded { turn : Turn, draft : Result String Draft }
     | Previewed Changes
     | Plotted RouteOrder
+    | Drawn Design
     | Saved
     | Submitted
 
@@ -72,6 +73,13 @@ preview id orders =
 plot : RequestId -> List Order -> RouteOrder -> { leg : Int, hurry : Bool } -> Cmd msg
 plot id orders route { leg, hurry } =
     call id "plot" [ ( "orders", Encode.list Order.encode orders ), ( "route", Order.encodeRoute route ), ( "leg", Encode.int leg ), ( "hurry", Encode.bool hurry ) ]
+
+
+{-| What a ship or a starbase would be able to do, finished or not.
+-}
+draw : RequestId -> Blueprint -> Cmd msg
+draw id plan =
+    call id "design" [ ( "blueprint", Encode.object (Turn.encodeBlueprint plan) ) ]
 
 
 {-| In this browser, until the submission.
@@ -145,6 +153,9 @@ answerTo name =
 
         "plot" ->
             Decode.map Plotted Order.routeOrder
+
+        "design" ->
+            Decode.map Drawn Turn.design
 
         "saveDraft" ->
             Decode.succeed Saved

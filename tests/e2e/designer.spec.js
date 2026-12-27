@@ -1,0 +1,113 @@
+import { expect, test } from "@playwright/test";
+import { openTurn } from "./turn.js";
+
+const open = async (page, folder = "engine") => {
+  const turn = await openTurn(page, `${folder}/game.xy`, `${folder}/game.m1`);
+  await page.getByRole("button", { name: "Ship Design", exact: true }).click();
+  const figure = (name) => page.locator("dt", { hasText: name }).last().locator("xpath=following-sibling::dd[1]");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const design = page.getByRole("combobox", { name: "Design", exact: true });
+  return { ...turn, figure, button, design, dialog: page.getByRole("dialog"), name: page.getByRole("textbox", { name: "Design", exact: true }) };
+};
+
+test("a new design goes to the queue of a planet, then changes and disappears", async ({ page }) => {
+  const { button, design, dialog, figure, name, orders } = await open(page);
+  await page.getByLabel("Available Hull Types").check();
+  await design.selectOption("Destroyer");
+  await expect(page.getByText("Cost of one Destroyer Hull")).toBeVisible();
+  await expect(figure("Armor:")).toHaveText("200dp");
+  await button("Copy Selected Design").click();
+  await expect(name).toHaveValue("Destroyer");
+  await expect(button("OK")).toBeDisabled();
+
+  // A part, then its slot: the engine calculates the ship
+  await button("Long Hump 6").click();
+  await button("Engine, needs 1").click();
+  await expect(button("Long Hump 6, 1 of 1")).toBeVisible();
+  await expect(page.getByText("does not have any engines")).toHaveCount(0);
+  await button("Long Hump 6").click();
+  await button("Long Hump 6, 1 of 1").click();
+
+  // A slot, then its part: all that the slot can have
+  await button("Armor, up to 2").click();
+  await expect(page.getByText("Can hold up to 2 Armor")).toBeVisible();
+  await expect(button("Long Hump 6")).toHaveCount(0);
+  await button("Tritanium").click();
+  await expect(button("Tritanium, 2 of 2")).toBeVisible();
+  await expect(figure("Armor:")).toHaveText("300dp");
+  await button("Remove Tritanium").click();
+  await expect(figure("Armor:")).toHaveText("250dp");
+  await expect(button("Tritanium, 1 of 2")).toBeVisible();
+  await name.fill("Guard");
+  await button("OK").click();
+  await orders(1);
+  await expect(design.locator("option:checked")).toHaveText("Guard");
+  await expect(page.getByText("0 / 0")).toBeVisible();
+
+  // The planet can build it
+  await button("Planets").click();
+  await button("Sparta").click();
+  const pane = page.getByRole("region", { name: "Command pane" });
+  await pane.getByRole("button", { name: "Change" }).click();
+  await dialog.getByRole("option", { name: "Guard" }).or(dialog.getByRole("button", { name: /^Guard/ })).first().click();
+  await dialog.getByRole("button", { name: /^Add/ }).first().click();
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await orders(2);
+
+  // Its docks are without limit: the change needs no question
+  await button("Ship Design").click();
+  await button("Edit Selected Design").click();
+  await expect(name).toHaveValue("Guard");
+  await name.fill("Watch");
+  await button("OK").click();
+  await orders(3);
+  await button("Delete Selected Design").click();
+  await expect(dialog).toHaveAttribute("aria-label", "Delete Design");
+  await expect(dialog).toContainText("You currently have 1 Watch in production queues. If you delete this design, these ships will be removed from the queues. Are you sure?");
+  await dialog.getByRole("button", { name: "No" }).click();
+  await orders(3);
+  await button("Delete Selected Design").click();
+  await dialog.getByRole("button", { name: "Yes" }).click();
+  await orders(4);
+  await expect(design.locator("option", { hasText: "Watch" })).toHaveCount(0);
+  await button("Orders (4)").click();
+  await expect(dialog).toContainText("Delete Design");
+  await expect(dialog).toContainText("1 Tritanium");
+});
+
+test("ships that exist are deleted with their design, which cannot change", async ({ page }) => {
+  const { button, design, dialog, orders, undo } = await open(page);
+  await design.selectOption("Armed Probe");
+  await expect(button("Edit Selected Design")).toBeDisabled();
+  await button("Delete Selected Design").click();
+  await expect(dialog).toContainText("You currently have 1 Armed Probe. If you delete this design, these ships will be destroyed. Are you sure?");
+  await dialog.getByRole("button", { name: "Yes" }).click();
+  await orders(1);
+  await button("Fleets").click();
+  await expect(page.getByRole("button", { name: /^Armed Probe/ })).toHaveCount(0);
+  await undo();
+  await expect(page.getByRole("button", { name: /^Armed Probe/ })).not.toHaveCount(0);
+
+  // The copy has another name
+  await button("Ship Design").click();
+  await design.selectOption("Armed Probe");
+  await button("Copy Selected Design").click();
+  await button("OK").click();
+  await expect(design.locator("option:checked")).toHaveText("Armed Probe (2)");
+});
+
+test("starbases, components and the ships of others", async ({ page }) => {
+  const { button, figure } = await open(page, "thief");
+  await page.getByLabel("Starbases").check();
+  await expect(figure("Initiative/Moves:")).toHaveText("14 / --");
+  await expect(page.locator("span", { hasText: "Unlimited" })).toBeVisible();
+  await page.getByLabel("Components").check();
+  await expect(button("Copy Selected Design")).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Technology category" }).selectOption("Shields");
+  await expect(page.getByRole("article")).toContainText("Shield Strength:");
+  await page.getByLabel("Ships").check();
+  await page.getByLabel("Enemy Hulls").check();
+  await expect(page.getByText(/^Cost of one .* Hull$/)).toBeVisible();
+  await button("Copy Selected Design").click();
+  await expect(button("Cancel").or(page.getByText("You can't copy this ship design"))).toBeVisible();
+});

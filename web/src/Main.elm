@@ -5,6 +5,7 @@ import Browser
 import Browser.Dom
 import Cargo
 import Command
+import Designer
 import Dialog
 import Draft exposing (Draft)
 import Html exposing (Html, aside, button, div, h1, header, main_, nav, p, text)
@@ -65,7 +66,7 @@ init flags =
             Decode.decodeValue (Decode.field "submits" Decode.bool) flags |> Result.withDefault False
 
         model =
-            { choosesTurn = choosesTurn, submits = submits, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, waiting = False, plotting = Nothing, queued = [], submitting = Nothing, dialog = NoDialog, mode = MapMode.Select, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init, scores = Scores.init, research = Research.init, technologies = Technologies.init }
+            { choosesTurn = choosesTurn, submits = submits, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, drawing = Bridge.first, waiting = False, plotting = Nothing, queued = [], submitting = Nothing, dialog = NoDialog, mode = MapMode.Select, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init, scores = Scores.init, research = Research.init, technologies = Technologies.init, designer = Designer.init }
     in
     if choosesTurn then
         ( model, Cmd.none )
@@ -74,8 +75,8 @@ init flags =
         update OpenTurn model
 
 
-{-| `opening` is the last request for a turn, and `previewing` the last one for a preview: the answers to the others are
-ignored. `submitting` is Nothing when the orders are not being sent. `submits` is false when the host cannot send them.
+{-| `opening` is the last request for a turn, and `previewing` the last one for a preview, `drawing` the last one for the
+figures of a design: the answers to the others are ignored. `submitting` is Nothing when the orders are not being sent. `submits` is false when the host cannot send them.
 
 What the player does to a fleet needs the turn with their last orders. Until the engine gives it (`waiting`), or the warp of a
 new leg (`plotting`), it goes to `queued`. `mode` is what a click on the map does.
@@ -87,6 +88,7 @@ type alias Model =
     , lastRequest : RequestId
     , opening : RequestId
     , previewing : RequestId
+    , drawing : RequestId
     , waiting : Bool
     , plotting : Maybe { id : RequestId, waypoint : Int }
     , queued : List Msg
@@ -103,6 +105,7 @@ type alias Model =
     , scores : Scores.State
     , research : Research.State
     , technologies : Technologies.State
+    , designer : Designer.State
     }
 
 
@@ -115,6 +118,7 @@ type Dialog
     | MergeDialog MergeFleets.State
     | RenameDialog { fleet : Int, before : String, name : String }
     | ZipOrdersDialog ZipOrders.Editor
+    | QuestionDialog (Dialog.Question Msg)
 
 
 {-| The planet as it was when the dialog opened, and what the player did since. `editor` is there while they change the
@@ -134,6 +138,7 @@ type Page
     | ScoresPage
     | ResearchPage
     | TechnologiesPage
+    | DesignerPage
     | RacePage
 
 
@@ -174,6 +179,10 @@ type Msg
     | ChangeResearch Research.State
     | ChangeTechnologies Technologies.State
     | ShowTechnology String
+    | ChangeDesigner Designer.Msg
+    | GiveDesign Order
+    | Ask (Dialog.Question Msg)
+    | Answer Msg
     | MoveMessage Messages.Move
     | ShowAllMessages Bool
     | FilterMessages Turn.Message Bool
@@ -297,6 +306,13 @@ update msg model =
                 Nothing ->
                     ( model, Cmd.none )
 
+        GotAnswer id (Ok (Bridge.Drawn design)) ->
+            if id == model.drawing then
+                ( { model | designer = Designer.figured design model.designer }, Cmd.none )
+
+            else
+                ( model, Cmd.none )
+
         GotAnswer _ (Ok Bridge.Saved) ->
             ( model, Cmd.none )
 
@@ -400,6 +416,38 @@ update msg model =
 
         ShowTechnology name ->
             ( { model | technologies = Technologies.only name, page = TechnologiesPage }, Cmd.none )
+
+        ChangeDesigner change ->
+            case model.game of
+                Just { turn } ->
+                    let
+                        designer =
+                            Designer.update turn change model.designer
+
+                        id =
+                            Bridge.next model.lastRequest
+
+                        changed =
+                            { model | designer = designer }
+                    in
+                    case ( Designer.sketch turn designer == Designer.sketch turn model.designer, Designer.sketch turn designer ) of
+                        ( False, Just plan ) ->
+                            ( { changed | lastRequest = id, drawing = id }, Bridge.draw id plan )
+
+                        _ ->
+                            ( changed, Cmd.none )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        GiveDesign order ->
+            give [ order ] { model | designer = Designer.accepted order model.designer }
+
+        Ask question ->
+            ( { model | dialog = QuestionDialog question }, focusDialog )
+
+        Answer yes ->
+            update yes { model | dialog = NoDialog }
 
         MoveMessage direction ->
             ( { model | game = Maybe.map (\game -> { game | messages = Messages.move game.turn.messages direction game.messages }) model.game }, Cmd.none )
@@ -649,6 +697,7 @@ open turn saved model =
                     , plotting = Nothing
                     , queued = []
                     , mode = MapMode.Select
+                    , designer = Designer.init
                     , game = Just game
                     , problem =
                         case saved of
@@ -1168,6 +1217,9 @@ press action model =
                 Nothing ->
                     ( model, Cmd.none )
 
+        Keyboard.OpenDesigner ->
+            update (Show DesignerPage) model
+
         Keyboard.SelectFirst ->
             case model.game |> Maybe.andThen (\{ turn, map } -> Object.first (Map.selected map) turn) of
                 Just object ->
@@ -1192,7 +1244,7 @@ view model =
                 text ""
 
               else
-                nav [ class "join max-md:order-last max-w-full overflow-x-auto" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets", viewTab model.page (ReportPage Report.Battles) "Battles", viewTab model.page ScoresPage "Score", viewTab model.page ResearchPage "Research", viewTab model.page TechnologiesPage "Technology Browser", viewTab model.page RacePage "Race" ]
+                nav [ class "join max-md:order-last max-w-full overflow-x-auto" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets", viewTab model.page (ReportPage Report.Battles) "Battles", viewTab model.page ScoresPage "Score", viewTab model.page ResearchPage "Research", viewTab model.page DesignerPage "Ship Design", viewTab model.page TechnologiesPage "Technology Browser", viewTab model.page RacePage "Race" ]
             , model.game |> Maybe.map (viewOrders model) |> Maybe.withDefault (text "")
             , if model.choosesTurn then
                 viewOpen model "Open..."
@@ -1226,6 +1278,9 @@ view model =
 
                         TechnologiesPage ->
                             div [ class "absolute inset-0 z-10" ] [ Technologies.view ChangeTechnologies game.turn model.technologies ]
+
+                        DesignerPage ->
+                            div [ class "absolute inset-0 z-10" ] [ Designer.view { change = ChangeDesigner, show = ShowTechnology, give = ifOrders model game GiveDesign, ask = Ask } game.turn model.designer ]
 
                         RacePage ->
                             div [ class "absolute inset-0 z-10" ] [ Race.view game.turn ]
@@ -1310,8 +1365,11 @@ viewDialog model game =
                 , submitted = Draft.submitted game.draft
                 , problem = model.problem
                 }
-                game.turn
+                { received = game.received, turn = game.turn }
                 (Draft.orders game.draft)
+
+        QuestionDialog question ->
+            Dialog.ask { answer = Answer, no = CloseDialog } question
 
         ZipOrdersDialog editor ->
             ZipOrders.view { change = ChangeZipOrders, ok = AcceptZipOrders, cancel = CloseDialog } editor

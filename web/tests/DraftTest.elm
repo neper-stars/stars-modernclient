@@ -33,6 +33,11 @@ colonies =
     ChangeColonies { researchGetsLeftovers = True, items = [ { product = Structure "mine", auto = True, count = 1020 } ] }
 
 
+design : Int -> String -> Order
+design number name =
+    ChangeDesign { id = { starbase = False, number = number }, plan = { name = name, hull = "Scout", picture = 2, slots = [ { part = "Quick Jump 5", count = 1 }, { part = "", count = 0 } ] } }
+
+
 saved : Draft -> Result String Draft
 saved draft =
     Draft.encode draft |> Encode.encode 0 |> Decode.decodeString Draft.decoder |> Result.mapError Decode.errorToString
@@ -50,6 +55,20 @@ suite =
                     |> Draft.give [ research 20 ]
                     |> Draft.orders
                     |> Expect.equal [ queue 7, queue 8, research 20 ]
+        , test "a queue keeps the design that it was given with" <|
+            \() ->
+                Draft.empty
+                    |> Draft.give [ design 6 "Eye" ]
+                    |> Draft.give [ queue 7 ]
+                    |> Draft.give [ design 6 "Ear", DeleteDesign { starbase = True, number = 1 } ]
+                    |> (\draft -> ( Draft.orders draft, saved draft |> Result.map Draft.orders ))
+                    |> (\( given, read ) ->
+                            Expect.all
+                                [ \_ -> Expect.equal [ design 6 "Eye", queue 7, design 6 "Ear", DeleteDesign { starbase = True, number = 1 } ] given
+                                , \_ -> Expect.equal (Ok given) read
+                                ]
+                                ()
+                       )
         , test "undo gives back the replaced order, and orders given together go together" <|
             \() ->
                 let

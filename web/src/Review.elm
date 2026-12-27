@@ -15,8 +15,8 @@ import Warnings
 {-| `submit` is Nothing when the host cannot send orders, or when they already are. `sending` is true until the server
 answers.
 -}
-view : { close : msg, undo : Maybe msg, submit : Maybe msg, sending : Bool, submitted : Bool, problem : Maybe String } -> Turn -> List Order -> Html msg
-view { close, undo, submit, sending, submitted, problem } turn orders =
+view : { close : msg, undo : Maybe msg, submit : Maybe msg, sending : Bool, submitted : Bool, problem : Maybe String } -> { received : Turn, turn : Turn } -> List Order -> Html msg
+view { close, undo, submit, sending, submitted, problem } ({ turn } as turns) orders =
     let
         action attributes name msg =
             button (type_ "button" :: class "btn btn-sm" :: onClick msg :: disabled sending :: attributes) [ text name ]
@@ -29,7 +29,7 @@ view { close, undo, submit, sending, submitted, problem } turn orders =
             p [ class "opacity-70" ] [ text "You did not change anything this year." ]
 
           else
-            ul [ class "bg-base-100 max-h-96 overflow-y-auto p-2 flex flex-col gap-2" ] (List.map (Order.describe turn >> viewSubject) orders)
+            ul [ class "bg-base-100 max-h-96 overflow-y-auto p-2 flex flex-col gap-2" ] (Order.describeAll turns orders |> List.map viewSubject)
         , if submitted then
             text ""
 
