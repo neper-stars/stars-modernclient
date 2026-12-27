@@ -14,11 +14,12 @@ module Settings exposing
     , shown
     )
 
-{-| What the player wants to see on the map.
+{-| What the player wants to see on the map, and their zip orders.
 -}
 
 import Choice exposing (Choice)
 import Turn exposing (Fleet, Relation(..), ShipClass, Turn)
+import ZipOrders exposing (ZipOrders)
 
 
 {-| The choices of designs and classes only count when their filter is on. The numbers of designs only have a meaning
@@ -39,6 +40,7 @@ type alias Settings =
     , classFilter : Bool
     , classes : Choice ShipClass
     , mineralScale : Int
+    , zipOrders : ZipOrders
     }
 
 
@@ -80,6 +82,7 @@ init =
     , classFilter = False
     , classes = Choice.none
     , mineralScale = 5000
+    , zipOrders = ZipOrders.init
     }
 
 

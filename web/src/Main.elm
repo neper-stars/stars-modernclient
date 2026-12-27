@@ -36,6 +36,7 @@ import Technologies
 import Templates exposing (Templates)
 import Toolbar
 import Turn exposing (Economy, Planet, Turn)
+import ZipOrders
 
 
 main : Program Decode.Value Model Msg
@@ -112,6 +113,7 @@ type Dialog
     | ShipsDialog ShipTransfer.State
     | MergeDialog MergeFleets.State
     | RenameDialog { fleet : Int, before : String, name : String }
+    | ZipOrdersDialog ZipOrders.Editor
 
 
 {-| The planet as it was when the dialog opened, and what the player did since. `editor` is there while they change the
@@ -190,6 +192,9 @@ type Msg
     | ChangeTemplates Slots.Msg
     | AcceptTemplates
     | CloseTemplates
+    | OpenZipOrders (List Turn.TransportOrder)
+    | ChangeZipOrders Slots.Msg
+    | AcceptZipOrders
     | OpenCargo Turn.Fleet Object
     | ChangeCargo Cargo.Msg
     | OpenShips Turn.Fleet (Maybe Turn.Fleet)
@@ -466,6 +471,39 @@ update msg model =
 
         CloseTemplates ->
             changeEditor (\_ -> Nothing) model
+
+        OpenZipOrders orders ->
+            ( { model | dialog = ZipOrdersDialog (ZipOrders.edit orders model.settings.zipOrders) }, focusDialog )
+
+        ChangeZipOrders change ->
+            case model.dialog of
+                ZipOrdersDialog editor ->
+                    let
+                        changed =
+                            ZipOrders.update change editor
+                    in
+                    ( { model | dialog = ZipOrdersDialog changed }
+                    , if Slots.isNaming changed.slots == Slots.isNaming editor.slots then
+                        Cmd.none
+
+                      else
+                        focusDialog
+                    )
+
+                _ ->
+                    ( model, Cmd.none )
+
+        AcceptZipOrders ->
+            case model.dialog of
+                ZipOrdersDialog editor ->
+                    let
+                        settings =
+                            model.settings
+                    in
+                    update (SetSettings { settings | zipOrders = ZipOrders.accept editor }) { model | dialog = NoDialog }
+
+                _ ->
+                    ( model, Cmd.none )
 
         OpenCargo fleet object ->
             openFleetDialog msg fleet (\turn present -> Object.refresh turn object |> Maybe.andThen (Cargo.init turn present) |> Maybe.map CargoDialog) model
@@ -1142,7 +1180,7 @@ view model =
                             text ""
 
                         ReportPage kind ->
-                            div [ class "absolute inset-0 z-10" ] [ Report.view { sort = SortReport, select = SelectAndReveal, show = Messages.Place >> GoTo } game.turn model.report kind ]
+                            div [ class "absolute inset-0 z-10" ] [ Report.view { sort = SortReport, select = SelectAndReveal, show = Messages.Place >> GoTo } model.settings.zipOrders game.turn model.report kind ]
 
                         ScoresPage ->
                             div [ class "absolute inset-0 z-10" ] [ Scores.view ChangeScores game.turn model.scores ]
@@ -1239,6 +1277,9 @@ viewDialog model game =
                 game.turn
                 (Draft.orders game.draft)
 
+        ZipOrdersDialog editor ->
+            ZipOrders.view { change = ChangeZipOrders, ok = AcceptZipOrders, cancel = CloseDialog } editor
+
         CargoDialog state ->
             Cargo.view { change = ChangeCargo, ok = AcceptDialog, cancel = CloseDialog } state
 
@@ -1257,7 +1298,7 @@ viewDialog model game =
                     Turn.planetWith planet.id game.turn |> Maybe.withDefault planet
 
                 ( previous, next ) =
-                    Report.neighbours game.turn model.report (Object.Planet now)
+                    Report.neighbours model.settings.zipOrders game.turn model.report (Object.Planet now)
 
                 goTo object =
                     case object of
@@ -1339,7 +1380,7 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                 Just object ->
                     let
                         ( previous, next ) =
-                            Report.neighbours turn report object
+                            Report.neighbours model.settings.zipOrders turn report object
                     in
                     div [ class "p-4 xl:order-1 xl:w-72 xl:shrink-0 xl:overflow-y-auto xl:bg-base-200" ]
                         [ Command.view
@@ -1351,7 +1392,7 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                             , next = next
                             , waypoint = waypoint
                             , production = ifOrders model game { change = OpenProduction, clear = \planet -> Give (Order.ChangeQueue planet.id []), packets = \planet target -> EditPlanet planet.id (SetPacketTarget target) }
-                            , route = commandedFleet game |> Maybe.andThen (\{ number } -> ifOrders model game { edit = EditRoute number })
+                            , route = commandedFleet game |> Maybe.andThen (\{ number } -> ifOrders model game { edit = EditRoute number, zipOrders = ZipOrders.all model.settings.zipOrders, customize = OpenZipOrders })
                             , fleets = ifOrders model game { cargo = OpenCargo, ships = OpenShips, splitAll = SplitAll, merge = OpenMerge, rename = OpenRename }
                             }
                             turn

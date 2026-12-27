@@ -16,6 +16,7 @@ import Map.Viewport exposing (Place)
 import Settings exposing (Settings, View(..))
 import Templates exposing (Templates)
 import Turn exposing (Relation(..), ShipClass(..), Turn)
+import ZipOrders
 
 
 type alias Saved =
@@ -91,6 +92,7 @@ encode { settings, games } =
         , ( "classFilter", Encode.bool settings.classFilter )
         , ( "classes", Choice.encode (encodeNamed classes) settings.classes )
         , ( "mineralScale", Encode.int settings.mineralScale )
+        , ( "zipOrders", ZipOrders.encode settings.zipOrders )
         , ( "games", Encode.list encodeGame games )
         ]
 
@@ -169,6 +171,7 @@ decodeSettings value =
     , classFilter = read "classFilter" Decode.bool first.classFilter
     , classes = read "classes" (Choice.decoder (named classes)) first.classes
     , mineralScale = read "mineralScale" (only (\amount -> List.member amount Settings.mineralScales) Decode.int) first.mineralScale
+    , zipOrders = read "zipOrders" ZipOrders.decoder first.zipOrders
     }
 
 

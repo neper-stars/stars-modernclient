@@ -11,7 +11,8 @@ import Settings.Storage as Storage exposing (Saved)
 import Slots
 import Templates
 import Test exposing (Test, describe, test)
-import Turn exposing (Product(..), Relation(..), ShipClass(..), Turn)
+import Turn exposing (CargoKind(..), Product(..), Relation(..), ShipClass(..), TransportAction(..), Turn)
+import ZipOrders
 
 
 {-| Through text, as in the browser.
@@ -60,6 +61,13 @@ suite =
                         , classFilter = True
                         , classes = Choice.none |> Choice.flip Bomber
                         , mineralScale = 100
+                        , zipOrders =
+                            ZipOrders.edit [ { cargo = Colonists, action = LoadExactly, amount = 25 }, { cargo = Fuel, action = LoadDunnage, amount = 0 } ] first.zipOrders
+                                |> ZipOrders.update (Slots.Choose 3)
+                                |> ZipOrders.update Slots.Import
+                                |> ZipOrders.update (Slots.ChangeName "Settlers")
+                                |> ZipOrders.update Slots.AcceptName
+                                |> ZipOrders.accept
                         }
                 in
                 settingsAgain settings |> Expect.equal settings

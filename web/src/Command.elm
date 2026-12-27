@@ -13,8 +13,9 @@ import MapMode exposing (MapMode)
 import Orders
 import Pane
 import Route
-import Turn exposing (Cargo, Economy, Fleet, Installations, Orders, PacketTarget, Planet, PlanetId, PlanetScanner, Starbase, TargetKind(..), Turn, Waypoint)
+import Turn exposing (Cargo, Economy, Fleet, Installations, Orders, PacketTarget, Planet, PlanetId, PlanetScanner, Starbase, TargetKind(..), TransportOrder, Turn, Waypoint)
 import WaypointTask
+import ZipOrders exposing (ZipOrder)
 
 
 {-| `previous` and `next` are the neighbours of the object in the report. `waypoint` is the selected one: 0 is where the
@@ -30,7 +31,7 @@ type alias Config msg =
     , mode : MapMode
     , setMode : MapMode -> msg
     , production : Maybe { change : Planet -> msg, clear : Planet -> msg, packets : Planet -> PacketTarget -> msg }
-    , route : Maybe { edit : Route.Edit -> msg }
+    , route : Maybe { edit : Route.Edit -> msg, zipOrders : List ZipOrder, customize : List TransportOrder -> msg }
     , fleets :
         Maybe
             { cargo : Fleet -> Object -> msg
@@ -289,7 +290,7 @@ fleetTiles config turn fleet orders cargo =
             div [ class "font-bold opacity-70" ] [ text "In Deep Space" ]
     , Pane.section "Fleet Waypoints" (waypoints config turn fleet orders cargo)
     , Pane.section "Waypoint Task"
-        (WaypointTask.view { change = config.route |> Maybe.map (\{ edit } -> Route.SetTask >> edit) }
+        (WaypointTask.view (config.route |> Maybe.map (\{ edit, zipOrders, customize } -> { set = Route.SetTask >> edit, zipOrders = zipOrders, customize = customize }))
             turn
             fleet
             (case selectedWaypoint config fleet of

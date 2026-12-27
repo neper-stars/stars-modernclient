@@ -94,3 +94,35 @@ test("the warp and the task of a waypoint", async ({ page }) => {
     "Gates: Warning: This fleet has no mine laying pods.",
   );
 });
+
+test("zip orders: transport orders kept for all the fleets", async ({ page }) => {
+  const { orders, pane } = await open(page);
+  await pane.getByRole("button", { name: "Gates" }).click();
+  const zips = pane.getByRole("group", { name: "Custom Orders" });
+  const dialog = page.getByRole("dialog");
+  await pane.getByRole("combobox", { name: "Colonists" }).selectOption("Load Exactly");
+  await pane.getByRole("textbox", { name: "Amount of Colonists" }).fill("25");
+  await page.keyboard.press("Tab");
+  await orders(1);
+  await zips.getByRole("button", { name: "<Customize>" }).click();
+  await expect(dialog.getByText("Empty Custom Slot")).toBeVisible();
+  await dialog.getByRole("radio", { name: "<Unused 2>" }).check();
+  await dialog.getByRole("button", { name: "Import" }).click();
+  await expect(dialog).toHaveAttribute("aria-label", "Rename Zip Order");
+  await dialog.getByLabel("New Name:").fill("Settlers");
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByText("Load Exactly 25kT")).toBeVisible();
+  await dialog.getByRole("button", { name: "OK" }).click();
+
+  // At another waypoint, and still there next time
+  await pane.getByRole("button", { name: "Status" }).click();
+  await zips.getByRole("button", { name: "Settlers" }).click();
+  await expect(pane.getByRole("combobox", { name: "Colonists" })).toHaveValue("Load Exactly");
+  await expect(pane.getByRole("textbox", { name: "Amount of Colonists" })).toHaveValue("25");
+  await page.getByRole("button", { name: "Fleets", exact: true }).click();
+  await expect(page.getByRole("row", { name: "Medium Freighter #2" })).toContainText("Settlers");
+  await page.reload();
+  await open(page);
+  await pane.getByRole("button", { name: "Status" }).click();
+  await expect(zips.getByRole("button", { name: "Settlers" })).toBeVisible();
+});

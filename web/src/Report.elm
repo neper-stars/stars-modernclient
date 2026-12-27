@@ -10,6 +10,7 @@ import Map.Object as Object exposing (Object)
 import Orders
 import Table exposing (Column)
 import Turn exposing (Battle, Economy, Fleet, Installations, Minerals, Planet, PlanetId, Point, ShipClass(..), Turn)
+import ZipOrders exposing (ZipOrders)
 
 
 type Kind
@@ -36,8 +37,8 @@ init =
 
 {-| `select` is for something of the map, and `show` for a place.
 -}
-view : { sort : State -> msg, select : Object -> msg, show : Point -> msg } -> Turn -> State -> Kind -> Html msg
-view { sort, select, show } turn state kind =
+view : { sort : State -> msg, select : Object -> msg, show : Point -> msg } -> ZipOrders -> Turn -> State -> Kind -> Html msg
+view { sort, select, show } zips turn state kind =
     case kind of
         Planets ->
             Table.view (\planets -> sort { state | planets = planets })
@@ -49,7 +50,7 @@ view { sort, select, show } turn state kind =
         Fleets ->
             Table.view (\fleets -> sort { state | fleets = fleets })
                 (Object.Fleet >> select)
-                (fleetColumns turn)
+                (fleetColumns zips turn)
                 (ownFleets turn)
                 state.fleets
 
@@ -83,8 +84,8 @@ ownFleets turn =
 {-| The planets, or the fleets, of the player before and after this one: in the order of the report as in the original,
 and without end. Nothing when there is no other.
 -}
-neighbours : Turn -> State -> Object -> ( Maybe Object, Maybe Object )
-neighbours turn state object =
+neighbours : ZipOrders -> Turn -> State -> Object -> ( Maybe Object, Maybe Object )
+neighbours zips turn state object =
     let
         objects =
             case object of
@@ -92,7 +93,7 @@ neighbours turn state object =
                     Table.sortRows (planetColumns turn) state.planets (planetRows turn) |> List.map (.planet >> Object.Planet)
 
                 Object.Fleet _ ->
-                    Table.sortRows (fleetColumns turn) state.fleets (ownFleets turn) |> List.map Object.Fleet
+                    Table.sortRows (fleetColumns zips turn) state.fleets (ownFleets turn) |> List.map Object.Fleet
 
                 _ ->
                     []
@@ -129,8 +130,8 @@ type alias PlanetRow =
     }
 
 
-fleetColumns : Turn -> List (Column Fleet)
-fleetColumns turn =
+fleetColumns : ZipOrders -> Turn -> List (Column Fleet)
+fleetColumns zips turn =
     [ Table.words "Fleet Name" "" .name
     , Table.amount "ID" "" (\fleet -> fleet.number + 1) String.fromInt
     , Table.words "Location" "" (location turn)
@@ -141,7 +142,7 @@ fleetColumns turn =
       , key = Orders.years turn >> Table.Amount
       , cell = \fleet -> [ text (Orders.eta turn fleet) ]
       }
-    , Table.words "Task" "" (Orders.task turn)
+    , Table.words "Task" "" (Orders.task (ZipOrders.nameOf zips) turn)
     , Table.amount "Fuel" "" (.cargo >> Maybe.map .fuel >> Maybe.withDefault 0) (\fuel -> number fuel ++ "mg")
     , { name = "Cargo"
       , description = ""

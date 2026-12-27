@@ -92,7 +92,7 @@ shows name present waypoint expected =
 
 report : Turn -> Fleet -> List String
 report turn fleet =
-    [ Orders.destination turn fleet, Orders.eta turn fleet, Orders.task turn fleet ]
+    [ Orders.destination turn fleet, Orders.eta turn fleet, Orders.task (\_ -> Nothing) turn fleet ]
 
 
 here : Maybe Task -> Fleet -> Maybe Turn.Orders

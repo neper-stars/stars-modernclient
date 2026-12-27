@@ -69,6 +69,7 @@ module Turn exposing
     , encodeQueueItem
     , encodeTarget
     , encodeTask
+    , encodeTransport
     , fleetWith
     , nameIn
     , planetAt
@@ -80,6 +81,7 @@ module Turn exposing
     , schema
     , target
     , task
+    , transportOrder
     )
 
 {-| What the player knows this year, as described in engine/game/turn.go.

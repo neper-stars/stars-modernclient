@@ -12,6 +12,7 @@ import Json.Decode as Decode
 import Orders
 import Pane
 import Turn exposing (CargoKind(..), Fleet, Target, TargetKind(..), Task(..), TransportAction(..), TransportOrder, Turn)
+import ZipOrders exposing (ZipOrder)
 
 
 {-| `target` is Nothing where the fleet is now.
@@ -23,15 +24,24 @@ type alias Place =
     }
 
 
-{-| `change` is Nothing when the player cannot change the task.
+{-| `zipOrders` are those of the player, that `customize` changes from the present ones.
 -}
-view : { change : Maybe (Maybe Task -> msg) } -> Turn -> Fleet -> Place -> Html msg
-view { change } turn fleet place =
+type alias Config msg =
+    { set : Maybe Task -> msg
+    , zipOrders : List ZipOrder
+    , customize : List TransportOrder -> msg
+    }
+
+
+{-| Without any Config, the player cannot change the task.
+-}
+view : Maybe (Config msg) -> Turn -> Fleet -> Place -> Html msg
+view maybeConfig turn fleet place =
     div [ class "flex flex-col gap-1" ]
-        (case change of
-            Just set ->
-                chooser set turn place
-                    :: (place.task |> Maybe.map (parameters (Just >> set) turn fleet) |> Maybe.withDefault [])
+        (case maybeConfig of
+            Just config ->
+                chooser config.set turn place
+                    :: (place.task |> Maybe.map (parameters config turn fleet) |> Maybe.withDefault [])
                     ++ List.map viewNote (notes turn fleet place)
 
             Nothing ->
@@ -111,11 +121,15 @@ choose what choices now toMsg =
         (List.map (\( key, _ ) -> option [ value key, selected (key == now) ] [ text key ]) choices)
 
 
-parameters : (Task -> msg) -> Turn -> Fleet -> Task -> List (Html msg)
-parameters set turn fleet task =
+parameters : Config msg -> Turn -> Fleet -> Task -> List (Html msg)
+parameters config turn fleet task =
+    let
+        set =
+            Just >> config.set
+    in
     case task of
         Transport list ->
-            transport (Transport >> set) fleet list
+            transport config fleet list
 
         LayMines years ->
             let
@@ -164,9 +178,12 @@ row title content =
 
 {-| Without a hold, a fleet only carries fuel.
 -}
-transport : (List TransportOrder -> msg) -> Fleet -> List TransportOrder -> List (Html msg)
-transport set fleet list =
+transport : Config msg -> Fleet -> List TransportOrder -> List (Html msg)
+transport config fleet list =
     let
+        set =
+            Transport >> Just >> config.set
+
         cargoes =
             if (fleet.orders |> Maybe.map .cargoCapacity |> Maybe.withDefault 0) == 0 then
                 [ Fuel ]
@@ -191,6 +208,10 @@ transport set fleet list =
     in
     div [ class "join w-full", attribute "role" "group", attribute "aria-label" "Zip Orders" ]
         [ zip "QuikLoad" Orders.quikLoad, zip "QuikDrop" Orders.quikDrop, zip "WaitLoad" Orders.waitLoad, zip "Clear" [] ]
+        :: div [ class "flex flex-wrap gap-1", attribute "role" "group", attribute "aria-label" "Custom Orders" ]
+            (List.map (\custom -> zip custom.name custom.orders) config.zipOrders
+                ++ [ button [ type_ "button", class "btn btn-xs", onClick (config.customize list) ] [ text "<Customize>" ] ]
+            )
         :: List.map (\cargo -> cargoRow cargo (orderFor cargo list) (change cargo)) cargoes
 
 

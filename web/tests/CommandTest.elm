@@ -9,6 +9,7 @@ import Orders
 import Report
 import Test exposing (Test, describe, test)
 import Turn exposing (Turn)
+import ZipOrders
 
 
 withTurn : (Turn -> Expect.Expectation) -> Expect.Expectation
@@ -54,7 +55,7 @@ suite =
                                     []
 
                                 else
-                                    case Report.neighbours turn Report.init object |> Tuple.second of
+                                    case Report.neighbours ZipOrders.init turn Report.init object |> Tuple.second of
                                         Just next ->
                                             Object.name turn next :: follow (count - 1) next
 

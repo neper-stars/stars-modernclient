@@ -1,4 +1,4 @@
-module Orders exposing (actionName, cargoName, describe, destination, eta, quikDrop, quikLoad, task, timeTo, waitLoad, warpFactor, years)
+module Orders exposing (actionName, cargoName, describe, destination, eta, quikDrop, quikLoad, task, timeTo, transportOrder, waitLoad, warpFactor, years)
 
 {-| What a fleet of the player will do next, in the words of the original: PszGetDestName, PszGetETA and
 PszGetTaskName of report.c.
@@ -149,10 +149,11 @@ years turn fleet =
             0
 
 
-{-| The task where the fleet is when it stays for it, else the one of the next waypoint.
+{-| The task where the fleet is when it stays for it, else the one of the next waypoint. `zipName` is the name that the
+player gives to some transport orders.
 -}
-task : Turn -> Fleet -> String
-task turn fleet =
+task : (List TransportOrder -> Maybe String) -> Turn -> Fleet -> String
+task zipName turn fleet =
     let
         here =
             fleet.orders |> Maybe.andThen .here
@@ -171,7 +172,15 @@ task turn fleet =
                 _ ->
                     here
     in
-    shown |> Maybe.map describe |> Maybe.withDefault none
+    case shown of
+        Just (Transport list) ->
+            zipName list |> Maybe.withDefault (transport list)
+
+        Just other ->
+            describe other
+
+        Nothing ->
+            none
 
 
 describe : Task -> String
