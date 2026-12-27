@@ -23,6 +23,7 @@ type Action
     | DeleteWaypoint { previous : Bool }
     | OpenDesigner
     | OpenBattlePlans
+    | OpenRelations
 
 
 {-| `code` is the place of the key on the keyboard, and `key` what it writes.
@@ -142,6 +143,9 @@ action { code, key, shift, repeated } =
 
                 ( "f6", False ) ->
                     once OpenBattlePlans
+
+                ( "f7", False ) ->
+                    once OpenRelations
 
                 _ ->
                     Nothing

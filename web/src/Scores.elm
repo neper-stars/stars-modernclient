@@ -294,7 +294,7 @@ seriesOf : Turn -> Measure -> List Series
 seriesOf turn measure =
     let
         ( own, others ) =
-            List.partition (\player -> player.relation == Self) turn.players
+            List.partition (\player -> player.id == turn.player) turn.players
 
         series player ( color, dashed ) =
             { player = player

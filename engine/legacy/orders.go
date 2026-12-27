@@ -64,12 +64,14 @@ type compiler struct {
 	queues  map[int]*lines // by planet
 	designs map[game.DesignID]game.Design
 	plans   rules.BattlePlans
+	// toOthers has the relations after the orders.
+	toOthers game.Diplomacy
 }
 
 func newCompiler(r reader, f *orders.File) *compiler {
 	c := &compiler{
 		reader: r, file: f, fleets: map[int]*squad{}, places: map[game.Target]orders.Target{}, given: map[gift]int{},
-		queues: map[int]*lines{}, designs: map[game.DesignID]game.Design{},
+		queues: map[int]*lines{}, designs: map[game.DesignID]game.Design{}, toOthers: r.diplomacy(),
 	}
 	c.addDesigns()
 	c.addFleets()
@@ -82,7 +84,7 @@ func (c *compiler) add(o game.Order) error {
 	for _, field := range []bool{
 		o.Research != nil, o.Colonies != nil, o.Settings != nil, o.Production != nil, o.Route != nil,
 		o.Rename != nil, o.Transfer != nil, o.Gift != nil, o.Ships != nil, o.Merge != nil, o.Design != nil, o.DeleteDesign != nil,
-		o.BattlePlan != nil, o.DeleteBattlePlan != nil, o.UseBattlePlan != nil,
+		o.BattlePlan != nil, o.DeleteBattlePlan != nil, o.UseBattlePlan != nil, o.Relation != nil,
 	} {
 		if field {
 			set++
@@ -123,6 +125,8 @@ func (c *compiler) add(o game.Order) error {
 		return c.deleteBattlePlan(*o.DeleteBattlePlan)
 	case o.UseBattlePlan != nil:
 		return c.useBattlePlan(o.UseBattlePlan)
+	case o.Relation != nil:
+		return c.relation(o.Relation)
 	default:
 		return c.merge(o.Merge)
 	}

@@ -114,6 +114,7 @@ func load(universe, turn []byte, past func(*blocks.FileHeader) (history, error))
 		Player:          player,
 		Race:            r.race(),
 		Players:         r.players(),
+		Diplomacy:       r.diplomacy(),
 		Designs:         r.drawn.ships,
 		StarbaseDesigns: r.drawn.starbases,
 		OtherDesigns:    r.drawn.others,

@@ -45,6 +45,7 @@ module Turn exposing
     , Race
     , Range
     , Relation(..)
+    , Relationship
     , ResearchCost(..)
     , ResearchField
     , ResearchStatus
@@ -85,6 +86,7 @@ module Turn exposing
     , encodeCargo
     , encodeMinerals
     , encodeQueueItem
+    , encodeRelationship
     , encodeStrategy
     , encodeTarget
     , encodeTask
@@ -98,6 +100,7 @@ module Turn exposing
     , productName
     , queueItem
     , relation
+    , relationship
     , schema
     , strategy
     , target
@@ -120,6 +123,7 @@ type alias Turn =
     , player : Int
     , race : Race
     , players : List Player
+    , diplomacy : Diplomacy
     , designs : List Design
     , starbaseDesigns : List Design
     , otherDesigns : List Design
@@ -285,8 +289,21 @@ type ConditionKind
 type alias Player =
     { id : Int
     , name : String
-    , relation : Relation
     , dead : Bool
+    }
+
+
+{-| The relations are with all the other players of the game. The player cannot change them when they are `fixed`.
+-}
+type alias Diplomacy =
+    { relations : List Relationship
+    , fixed : Bool
+    }
+
+
+type alias Relationship =
+    { player : Int
+    , relation : Relation
     }
 
 
@@ -734,6 +751,7 @@ type alias Changes =
     , designs : List Design
     , starbaseDesigns : List Design
     , battlePlans : List BattlePlan
+    , relations : List Relationship
     , research : ResearchStatus
     , colonies : Colonies
     }
@@ -944,6 +962,9 @@ type alias Scanner =
 apply : Changes -> Turn -> Turn
 apply new turn =
     let
+        diplomacy =
+            turn.diplomacy
+
         planets =
             new.planets |> List.map (\one -> ( idOf one, one )) |> Dict.fromList
 
@@ -969,6 +990,7 @@ apply new turn =
         , designs = new.designs
         , starbaseDesigns = new.starbaseDesigns
         , battlePlans = new.battlePlans
+        , diplomacy = { diplomacy | relations = new.relations }
         , planets = List.map (\one -> Dict.get (idOf one) planets |> Maybe.withDefault one) turn.planets
         , fleets = Dict.union fleets present |> Dict.values
     }
@@ -1061,15 +1083,17 @@ courseTo to from =
         Just { x = dx / distance, y = dy / distance }
 
 
-{-| Somebody the player never met is neutral, as in the game.
--}
 relation : Turn -> Int -> Relation
 relation turn id =
-    turn.players
-        |> List.filter (\other -> other.id == id)
-        |> List.head
-        |> Maybe.map .relation
-        |> Maybe.withDefault Neutral
+    if id == turn.player then
+        Self
+
+    else
+        turn.diplomacy.relations
+            |> List.filter (\other -> other.player == id)
+            |> List.head
+            |> Maybe.map .relation
+            |> Maybe.withDefault Neutral
 
 
 
@@ -1080,7 +1104,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    25
+    26
 
 
 decoder : Decoder Turn
@@ -1110,6 +1134,7 @@ turnDecoder =
         |> field "player" Decode.int
         |> field "race" race
         |> field "players" (Decode.list player)
+        |> field "diplomacy" (Decode.map2 Diplomacy (Decode.field "relations" (Decode.list relationship)) (Decode.field "fixed" Decode.bool))
         |> field "designs" (Decode.list design)
         |> field "starbaseDesigns" (Decode.list design)
         |> field "otherDesigns" (Decode.list design)
@@ -1142,6 +1167,7 @@ changes =
         |> field "designs" (Decode.list design)
         |> field "starbaseDesigns" (Decode.list design)
         |> field "battlePlans" (Decode.list battlePlan)
+        |> field "relations" (Decode.list relationship)
         |> field "research" research
         |> field "colonies" colonies
 
@@ -1303,30 +1329,25 @@ conditionKind =
 
 player : Decoder Player
 player =
-    Decode.map4 Player
+    Decode.map3 Player
         (Decode.field "id" Decode.int)
         (Decode.field "name" Decode.string)
-        (Decode.field "relation" (Decode.andThen relationNamed Decode.string))
         (Decode.field "dead" Decode.bool)
 
 
-relationNamed : String -> Decoder Relation
-relationNamed name =
-    case name of
-        "self" ->
-            Decode.succeed Self
+relationship : Decoder Relationship
+relationship =
+    Decode.map2 Relationship (Decode.field "player" Decode.int) (Decode.field "relation" (named "relation" relationNames))
 
-        "friend" ->
-            Decode.succeed Friend
 
-        "neutral" ->
-            Decode.succeed Neutral
+encodeRelationship : Relationship -> Encode.Value
+encodeRelationship present =
+    Encode.object [ ( "player", Encode.int present.player ), ( "relation", encodeNamed relationNames present.relation ) ]
 
-        "enemy" ->
-            Decode.succeed Enemy
 
-        _ ->
-            Decode.fail ("Unknown relation: " ++ name)
+relationNames : List ( String, Relation )
+relationNames =
+    [ ( "friend", Friend ), ( "neutral", Neutral ), ( "enemy", Enemy ) ]
 
 
 race : Decoder Race

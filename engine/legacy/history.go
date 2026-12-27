@@ -173,7 +173,7 @@ func (r reader) formerPlayers(present []game.Player) []game.Player {
 	list := []game.Player{}
 	for _, p := range r.history.players {
 		if !known[p.PlayerNumber] {
-			list = append(list, game.Player{ID: p.PlayerNumber, Name: p.NamePlural, Relation: r.relation(p.PlayerNumber)})
+			list = append(list, game.Player{ID: p.PlayerNumber, Name: p.NamePlural})
 		}
 	}
 	return list

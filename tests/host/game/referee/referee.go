@@ -90,6 +90,7 @@ func Compare(before *game.Turn, orders []game.Order, after *game.Turn) (*Report,
 	r.designs("ship", r.promised.Designs, after.Designs)
 	r.designs("starbase", r.promised.StarbaseDesigns, after.StarbaseDesigns)
 	r.battlePlans()
+	r.check("relations", "all", r.promised.Diplomacy, after.Diplomacy, nil)
 	for i := range r.promised.Fleets {
 		if f := &r.promised.Fleets[i]; f.Owner == before.Player {
 			r.fleet(f)
@@ -108,6 +109,7 @@ func with(turn *game.Turn, changes *game.Changes) *game.Turn {
 	result := *turn
 	result.Research, result.Colonies = changes.Research, changes.Colonies
 	result.Designs, result.StarbaseDesigns, result.BattlePlans = changes.Designs, changes.StarbaseDesigns, changes.BattlePlans
+	result.Diplomacy.Relations = changes.Relations
 	result.Planets = slices.Clone(turn.Planets)
 	for i, p := range result.Planets {
 		if at := slices.IndexFunc(changes.Planets, func(c game.Planet) bool { return c.ID == p.ID }); at >= 0 {

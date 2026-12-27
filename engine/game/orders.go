@@ -15,8 +15,8 @@ type Submission struct {
 
 // Order is one order of the list kept by the interface. Exactly one field is set.
 //
-// Research, Colonies, Settings, Production, Route, Rename, BattlePlan and UseBattlePlan say what the player wants, not what
-// changes: the last one for the same planet, fleet or plan is enough. The others are done one after the other, before anything moves.
+// Research, Colonies, Settings, Production, Route, Rename, BattlePlan, UseBattlePlan and Relation say what the player wants, not what
+// changes: the last one for the same planet, fleet, plan or player is enough. The others are done one after the other, before anything moves.
 type Order struct {
 	Research   *Research       `json:"research,omitempty"`
 	Colonies   *Colonies       `json:"colonies,omitempty"`
@@ -36,6 +36,8 @@ type Order struct {
 	// DeleteBattlePlan is an ID. The fleets that use the plan get the one before it in the list.
 	DeleteBattlePlan *int         `json:"deleteBattlePlan,omitempty"`
 	UseBattlePlan    *PlanOfFleet `json:"useBattlePlan,omitempty"`
+
+	Relation *Relationship `json:"relation,omitempty"`
 }
 
 // Research changes the share of the resources for research, and its fields.

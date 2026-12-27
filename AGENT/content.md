@@ -38,8 +38,8 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   engine has the orders and neper takes them as JSON. The interface gives all of them, with production templates and
   warnings before the submission.
 - 2026-12-27: phase 3 done: a robot played 50 years with the interface (`mise r test:game`). Next: phase 4.
-- 2026-12-28: phase 4: the ship and starbase designer and the battle plans are there. Next: relations, messages to
-  players and passwords.
+- 2026-12-28: phase 4: the ship and starbase designer, the battle plans and the relations are there. Next: messages
+  to players and passwords.
 
 ## Decisions
 

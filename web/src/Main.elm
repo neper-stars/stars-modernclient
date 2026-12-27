@@ -23,6 +23,7 @@ import Messages
 import Order exposing (Order)
 import Production
 import Race
+import Relations
 import Rename
 import Report
 import Research
@@ -120,6 +121,7 @@ type Dialog
     | RenameDialog { fleet : Int, before : String, name : String }
     | ZipOrdersDialog ZipOrders.Editor
     | BattlePlansDialog BattlePlans.State
+    | RelationsDialog
     | QuestionDialog (Dialog.Question Msg)
 
 
@@ -219,6 +221,7 @@ type Msg
     | OpenRename Turn.Fleet
     | ChangeName String
     | OpenBattlePlans
+    | OpenRelations
     | ChangeBattlePlans BattlePlans.Msg
     | AcceptDialog
     | AcceptProductionAndOpen Planet
@@ -682,6 +685,14 @@ update msg model =
             in
             ( { model | dialog = BattlePlansDialog (BattlePlans.init plan) }, focusDialog )
 
+        -- Not without other humans, like the original
+        OpenRelations ->
+            if relationsAreFixed model then
+                ( model, Cmd.none )
+
+            else
+                ( { model | dialog = RelationsDialog }, focusDialog )
+
         ChangeBattlePlans change ->
             case ( model.dialog, model.game ) of
                 ( BattlePlansDialog state, Just { turn } ) ->
@@ -1047,6 +1058,11 @@ settle model =
 -- ORDERS
 
 
+relationsAreFixed : Model -> Bool
+relationsAreFixed { game } =
+    game |> Maybe.map (.turn >> .diplomacy >> .fixed) |> Maybe.withDefault True
+
+
 {-| Orders do not change while they are sent, nor after.
 -}
 canOrder : Model -> Draft -> Bool
@@ -1295,6 +1311,9 @@ press action model =
         Keyboard.OpenBattlePlans ->
             update OpenBattlePlans model
 
+        Keyboard.OpenRelations ->
+            update OpenRelations model
+
         Keyboard.SelectFirst ->
             case model.game |> Maybe.andThen (\{ turn, map } -> Object.first (Map.selected map) turn) of
                 Just object ->
@@ -1319,7 +1338,7 @@ view model =
                 text ""
 
               else
-                nav [ class "join max-md:order-last max-w-full overflow-x-auto" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets", viewTab model.page (ReportPage Report.Battles) "Battles", viewTab model.page ScoresPage "Score", viewTab model.page ResearchPage "Research", viewTab model.page DesignerPage "Ship Design", button [ class "join-item btn btn-sm", onClick OpenBattlePlans ] [ text "Battle Plans" ], viewTab model.page TechnologiesPage "Technology Browser", viewTab model.page RacePage "Race" ]
+                nav [ class "join max-md:order-last max-w-full overflow-x-auto" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets", viewTab model.page (ReportPage Report.Battles) "Battles", viewTab model.page ScoresPage "Score", viewTab model.page ResearchPage "Research", viewTab model.page DesignerPage "Ship Design", button [ class "join-item btn btn-sm", onClick OpenBattlePlans ] [ text "Battle Plans" ], button [ class "join-item btn btn-sm", disabled (relationsAreFixed model), onClick OpenRelations ] [ text "Player Relations" ], viewTab model.page TechnologiesPage "Technology Browser", viewTab model.page RacePage "Race" ]
             , model.game |> Maybe.map (viewOrders model) |> Maybe.withDefault (text "")
             , if model.choosesTurn then
                 viewOpen model "Open..."
@@ -1442,6 +1461,9 @@ viewDialog model game =
                 }
                 { received = game.received, turn = game.turn }
                 (Draft.orders game.draft)
+
+        RelationsDialog ->
+            Relations.view { set = ifOrders model game (Order.ChangeRelation >> Give), close = CloseDialog } game.turn
 
         BattlePlansDialog state ->
             BattlePlans.view

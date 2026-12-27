@@ -27,7 +27,7 @@ func (r reader) mine(owner int) bool { return owner == r.player.PlayerNumber }
 func (r reader) players() []game.Player {
 	list := []game.Player{}
 	for _, p := range r.store.AllPlayers() {
-		list = append(list, game.Player{ID: p.PlayerNumber, Name: p.NamePlural, Relation: r.relation(p.PlayerNumber), Dead: isDead(p)})
+		list = append(list, game.Player{ID: p.PlayerNumber, Name: p.NamePlural, Dead: isDead(p)})
 	}
 	list = append(list, r.formerPlayers(list)...)
 	slices.SortFunc(list, func(a, b game.Player) int { return cmp.Compare(a.ID, b.ID) })
@@ -41,20 +41,6 @@ func isDead(p *store.PlayerEntity) bool {
 		}
 	}
 	return false
-}
-
-func (r reader) relation(player int) game.Relation {
-	if r.mine(player) {
-		return game.Self
-	}
-	switch r.player.GetRelationTo(player) {
-	case blocks.StoredRelationFriend:
-		return game.Friend
-	case blocks.StoredRelationEnemy:
-		return game.Enemy
-	default:
-		return game.Neutral
-	}
 }
 
 func (r reader) planets() []game.Planet {

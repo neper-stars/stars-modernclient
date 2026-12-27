@@ -135,7 +135,10 @@ nor gifts to other players.
 - [x] Battle plans (2026-12-28): the dialog of the original (F6), and the plan of a fleet in its command pane. The orders
       were tried with the real host, and the robot makes, changes, deletes and uses plans. In the turn a plan keeps its
       ID when another one is deleted; the original gives new numbers.
-- [ ] Relations, messages to players, passwords.
+- [x] Relations (2026-12-28): the dialog of the original (F7), with all the players of the game. The orders were tried
+      with the real host. The robot does not use them: it plays without other humans, and then they are fixed.
+      Missing: the Goto of the messages about relations.
+- [ ] Messages to players, passwords.
 - [ ] Battle viewer.
 
 Exit: every order of the original game can be given, or is listed as missing.

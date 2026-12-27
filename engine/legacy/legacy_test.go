@@ -58,7 +58,6 @@ func TestLoad(t *testing.T) {
 	assert.Equal(t, &game.Environment{Gravity: 87, Temperature: 66, Radiation: 23}, sparta.Environment)
 	assert.Nil(t, turn.Race.Gravity, "immune")
 	assert.Equal(t, &game.Range{Low: 12, High: 88}, turn.Race.Temperature)
-	assert.Equal(t, game.Self, turn.Players[0].Relation)
 }
 
 func TestHistory(t *testing.T) {

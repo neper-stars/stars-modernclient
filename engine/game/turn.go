@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 25
+const Schema = 26
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -22,7 +22,8 @@ type Turn struct {
 	// Race is what the race of the player tolerates.
 	Race Race `json:"race"`
 
-	Players []Player `json:"players"`
+	Players   []Player  `json:"players"`
+	Diplomacy Diplomacy `json:"diplomacy"`
 	// Designs are the ships that the player can build or has, and StarbaseDesigns their starbases, both by ID.
 	// OtherDesigns are the ships and the starbases of the others that the player saw.
 	Designs         []Design    `json:"designs"`
@@ -276,10 +277,22 @@ type ClassCount struct {
 type Player struct {
 	ID   int    `json:"id"` // from 0, displayed as ID+1
 	Name string `json:"name"`
-	// Relation is what the player decided about them. It is Self for the player.
-	Relation Relation `json:"relation"`
 	// Dead is true when the player lost everything.
 	Dead bool `json:"dead"`
+}
+
+// Diplomacy is what the player decided about the others.
+type Diplomacy struct {
+	// Relations are with all the other players of the game, by ID, even those that the player never met.
+	Relations []Relationship `json:"relations"`
+	// Fixed is true when the player cannot change them: in a game without other humans.
+	Fixed bool `json:"fixed"`
+}
+
+// Relationship is the relation with a player.
+type Relationship struct {
+	Player   int      `json:"player"`
+	Relation Relation `json:"relation"`
 }
 
 // Relation is how the player treats somebody.
@@ -287,7 +300,6 @@ type Relation string
 
 // The relations.
 const (
-	Self    Relation = "self"
 	Friend  Relation = "friend"
 	Neutral Relation = "neutral"
 	Enemy   Relation = "enemy"
@@ -522,6 +534,7 @@ type Changes struct {
 	Designs         []Design       `json:"designs"`
 	StarbaseDesigns []Design       `json:"starbaseDesigns"`
 	BattlePlans     []BattlePlan   `json:"battlePlans"` // all of them
+	Relations       []Relationship `json:"relations"`   // all of them
 	Research        ResearchStatus `json:"research"`
 	Colonies        ColoniesPlan   `json:"colonies"`
 }

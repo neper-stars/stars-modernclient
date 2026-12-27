@@ -9,7 +9,7 @@ import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
 import Orders
 import Strategies
-import Turn exposing (Blueprint, Cargo, Minerals, PacketTarget, PlanetId(..), QueueItem, Strategy, Target, Task, Turn)
+import Turn exposing (Blueprint, Cargo, Minerals, PacketTarget, PlanetId(..), QueueItem, Relation(..), Relationship, Strategy, Target, Task, Turn)
 
 
 type Order
@@ -28,6 +28,7 @@ type Order
     | ChangeBattlePlan { id : Int, strategy : Strategy }
     | DeleteBattlePlan Int
     | UseBattlePlan { fleet : Int, plan : Int }
+    | ChangeRelation Relationship
 
 
 {-| Ships and starbases have their own numbers.
@@ -108,6 +109,9 @@ replaces new old =
 
         ( UseBattlePlan a, UseBattlePlan b ) ->
             a.fleet == b.fleet
+
+        ( ChangeRelation a, ChangeRelation b ) ->
+            a.player == b.player
 
         _ ->
             False
@@ -364,6 +368,23 @@ describe nameOf turn order =
         UseBattlePlan { fleet, plan } ->
             ( fleetName fleet, [ "Battle Plan: " ++ nameOf.plan plan ] )
 
+        ChangeRelation { player, relation } ->
+            ( "Player Relations"
+            , [ Turn.playerName turn player
+                    ++ ": "
+                    ++ (case relation of
+                            Friend ->
+                                "Friend"
+
+                            Enemy ->
+                                "Enemy"
+
+                            _ ->
+                                "Neutral"
+                       )
+              ]
+            )
+
 
 {-| What the giver of the orders takes, or gives when it is negative.
 -}
@@ -473,6 +494,9 @@ encode order =
         UseBattlePlan { fleet, plan } ->
             Encode.object [ ( "useBattlePlan", Encode.object [ ( "fleet", Encode.int fleet ), ( "plan", Encode.int plan ) ] ) ]
 
+        ChangeRelation new ->
+            Encode.object [ ( "relation", Turn.encodeRelationship new ) ]
+
 
 encodeDesignId : DesignId -> List ( String, Encode.Value )
 encodeDesignId { starbase, number } =
@@ -569,6 +593,7 @@ decoder =
         , Decode.field "battlePlan"
             (Decode.map2 (\id strategy -> ChangeBattlePlan { id = id, strategy = strategy }) (Decode.field "id" Decode.int) Turn.strategy)
         , Decode.field "deleteBattlePlan" (Decode.map DeleteBattlePlan Decode.int)
+        , Decode.field "relation" (Decode.map ChangeRelation Turn.relationship)
         , Decode.field "useBattlePlan"
             (Decode.map2 (\fleet plan -> UseBattlePlan { fleet = fleet, plan = plan }) (Decode.field "fleet" Decode.int) (Decode.field "plan" Decode.int))
         ]

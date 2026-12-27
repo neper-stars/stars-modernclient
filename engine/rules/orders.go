@@ -25,7 +25,7 @@ func clone(turn *game.Turn) *game.Turn {
 	after := *turn
 	after.Research.Fields = slices.Clone(turn.Research.Fields)
 	after.Designs, after.StarbaseDesigns = slices.Clone(turn.Designs), slices.Clone(turn.StarbaseDesigns)
-	after.BattlePlans = slices.Clone(turn.BattlePlans)
+	after.BattlePlans, after.Diplomacy.Relations = slices.Clone(turn.BattlePlans), slices.Clone(turn.Diplomacy.Relations)
 	after.Planets = slices.Clone(turn.Planets)
 	for i := range after.Planets {
 		p := &after.Planets[i]
@@ -98,6 +98,8 @@ func (w *world) apply(order game.Order) error {
 		return w.deleteBattlePlan(*order.DeleteBattlePlan)
 	case order.UseBattlePlan != nil:
 		return w.useBattlePlan(order.UseBattlePlan)
+	case order.Relation != nil:
+		return ChangeRelation(&w.Diplomacy, *order.Relation)
 	default:
 		return errors.New("no preview for this order")
 	}
