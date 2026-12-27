@@ -325,7 +325,7 @@ composition config turn fleet orders =
     div [ class "flex flex-col gap-1" ]
         [ Pane.rows
             (List.map (\{ name, ships } -> ( name, number ships )) fleet.composition
-                ++ [ ( "Battle Plan", orders.battlePlan )
+                ++ [ ( "Battle Plan", Turn.battlePlanName turn orders.battlePlan )
                    , ( "Est. Range", orders.range |> Maybe.map (\distance -> number distance ++ " l.y.") |> Maybe.withDefault "Infinite" )
                    , ( "Percent Cloaked"
                      , if orders.cloak == 0 then

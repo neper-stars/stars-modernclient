@@ -167,6 +167,10 @@ func TestCompileRefuses(t *testing.T) {
 		"starbase as a ship":   design(7, "Orbital Fort", game.Fitting{}, game.Fitting{}, game.Fitting{}, game.Fitting{}, game.Fitting{}),
 		"no such hull":         design(7, "Raft"),
 		"deletes nothing":      {DeleteDesign: &game.DesignID{Number: 7}},
+		"empty battle plan":    {BattlePlan: &game.BattlePlanChange{ID: 1}},
+		"no default plan":      {DeleteBattlePlan: number(0)},
+		"no such plan":         {UseBattlePlan: &game.PlanOfFleet{Plan: 5}},
+		"plan of no fleet":     {UseBattlePlan: &game.PlanOfFleet{Fleet: 99}},
 	}
 	for name, order := range tests {
 		t.Run(name, func(t *testing.T) {

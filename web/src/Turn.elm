@@ -1,6 +1,8 @@
 module Turn exposing
     ( Area
     , Battle
+    , BattlePlan
+    , BattlePlanRules
     , Blueprint
     , Buildable
     , Cargo
@@ -19,6 +21,7 @@ module Turn exposing
     , Environment
     , Fitting
     , Fleet
+    , Foes(..)
     , Forces
     , GateTrouble(..)
     , Goto(..)
@@ -35,6 +38,7 @@ module Turn exposing
     , PlanetScanner
     , Player
     , Point
+    , Prey(..)
     , Product(..)
     , Production
     , QueueItem
@@ -52,6 +56,8 @@ module Turn exposing
     , Slot
     , Squadron
     , Starbase
+    , Strategy
+    , Tactic(..)
     , Target
     , TargetKind(..)
     , Task(..)
@@ -66,6 +72,7 @@ module Turn exposing
     , Waypoint
     , Wormhole
     , apply
+    , battlePlanName
     , blueprint
     , capacity
     , cargo
@@ -78,6 +85,7 @@ module Turn exposing
     , encodeCargo
     , encodeMinerals
     , encodeQueueItem
+    , encodeStrategy
     , encodeTarget
     , encodeTask
     , encodeTransport
@@ -91,6 +99,7 @@ module Turn exposing
     , queueItem
     , relation
     , schema
+    , strategy
     , target
     , task
     , transportOrder
@@ -115,6 +124,8 @@ type alias Turn =
     , starbaseDesigns : List Design
     , otherDesigns : List Design
     , designRules : DesignRules
+    , battlePlans : List BattlePlan
+    , battlePlanRules : BattlePlanRules
     , planets : List Planet
     , fleets : List Fleet
     , minefields : List Minefield
@@ -354,6 +365,67 @@ type alias DesignRules =
     , starbases : Int
     , nameLength : Int
     , pictures : Int
+    }
+
+
+{-| What the fleets that use it do in a battle. The permanent one has always the same name, and the player cannot delete it.
+-}
+type alias BattlePlan =
+    { id : Int
+    , permanent : Bool
+    , strategy : Strategy
+    }
+
+
+type alias Strategy =
+    { name : String
+    , primary : Prey
+    , secondary : Prey
+    , tactic : Tactic
+    , attack : Foes
+    , dumpCargo : Bool
+    }
+
+
+{-| What the ships shoot at.
+-}
+type Prey
+    = NoPrey
+    | AnyPrey
+    | Starbases
+    | ArmedShips
+    | BombersFreighters
+    | UnarmedShips
+    | FuelTransports
+    | Freighters
+
+
+type Tactic
+    = Disengage
+    | DisengageIfChallenged
+    | MinimizeDamageToSelf
+    | MaximizeNetDamage
+    | MaximizeDamageRatio
+    | MaximizeDamage
+
+
+{-| `OnePlayer` has their ID.
+-}
+type Foes
+    = Nobody
+    | Enemies
+    | NeutralsAndEnemies
+    | Everyone
+    | OnePlayer Int
+
+
+{-| `most` is how many plans the player can have, and `foes` the players that a plan can attack. Without any, everyone is an
+enemy.
+-}
+type alias BattlePlanRules =
+    { most : Int
+    , nameLength : Int
+    , foes : List Int
     }
 
 
@@ -661,6 +733,7 @@ type alias Changes =
     , gone : List Int
     , designs : List Design
     , starbaseDesigns : List Design
+    , battlePlans : List BattlePlan
     , research : ResearchStatus
     , colonies : Colonies
     }
@@ -705,7 +778,7 @@ type alias Cargo =
 type alias Orders =
     { mass : Int
     , cloak : Int
-    , battlePlan : String
+    , battlePlan : Int
     , repeat : Bool
     , here : Maybe Task
     , mines : Int
@@ -895,6 +968,7 @@ apply new turn =
         , colonies = new.colonies
         , designs = new.designs
         , starbaseDesigns = new.starbaseDesigns
+        , battlePlans = new.battlePlans
         , planets = List.map (\one -> Dict.get (idOf one) planets |> Maybe.withDefault one) turn.planets
         , fleets = Dict.union fleets present |> Dict.values
     }
@@ -936,6 +1010,11 @@ playerName turn id =
         |> List.head
         |> Maybe.map .name
         |> Maybe.withDefault ("Player " ++ String.fromInt (id + 1))
+
+
+battlePlanName : Turn -> Int -> String
+battlePlanName turn id =
+    turn.battlePlans |> List.filter (.id >> (==) id) |> List.head |> Maybe.map (.strategy >> .name) |> Maybe.withDefault "Unknown"
 
 
 designName : Int -> Turn -> String
@@ -1001,7 +1080,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    24
+    25
 
 
 decoder : Decoder Turn
@@ -1035,6 +1114,8 @@ turnDecoder =
         |> field "starbaseDesigns" (Decode.list design)
         |> field "otherDesigns" (Decode.list design)
         |> field "designRules" designRules
+        |> field "battlePlans" (Decode.list battlePlan)
+        |> field "battlePlanRules" battlePlanRules
         |> field "planets" (Decode.list planet)
         |> field "fleets" (Decode.list fleet)
         |> field "minefields" (Decode.list minefield)
@@ -1060,6 +1141,7 @@ changes =
         |> field "gone" (Decode.list Decode.int)
         |> field "designs" (Decode.list design)
         |> field "starbaseDesigns" (Decode.list design)
+        |> field "battlePlans" (Decode.list battlePlan)
         |> field "research" research
         |> field "colonies" colonies
 
@@ -1539,6 +1621,85 @@ designRules =
         (Decode.field "pictures" Decode.int)
 
 
+battlePlan : Decoder BattlePlan
+battlePlan =
+    Decode.map3 BattlePlan (Decode.field "id" Decode.int) (Decode.field "permanent" Decode.bool) strategy
+
+
+strategy : Decoder Strategy
+strategy =
+    let
+        foes =
+            Decode.oneOf
+                [ Decode.map OnePlayer (Decode.field "player" Decode.int)
+                , Decode.field "attack" (named "attack" foesNames)
+                ]
+    in
+    Decode.map6 Strategy
+        (Decode.field "name" Decode.string)
+        (Decode.field "primary" (named "target" preyNames))
+        (Decode.field "secondary" (named "target" preyNames))
+        (Decode.field "tactic" (named "tactic" tacticNames))
+        foes
+        (Decode.field "dumpCargo" Decode.bool)
+
+
+{-| The fields, for the orders that have others.
+-}
+encodeStrategy : Strategy -> List ( String, Encode.Value )
+encodeStrategy plan =
+    [ ( "name", Encode.string plan.name )
+    , ( "primary", encodeNamed preyNames plan.primary )
+    , ( "secondary", encodeNamed preyNames plan.secondary )
+    , ( "tactic", encodeNamed tacticNames plan.tactic )
+    , ( "dumpCargo", Encode.bool plan.dumpCargo )
+    ]
+        ++ (case plan.attack of
+                OnePlayer id ->
+                    [ ( "attack", Encode.string "player" ), ( "player", Encode.int id ) ]
+
+                foes ->
+                    [ ( "attack", encodeNamed foesNames foes ), ( "player", Encode.null ) ]
+           )
+
+
+preyNames : List ( String, Prey )
+preyNames =
+    [ ( "none", NoPrey )
+    , ( "any", AnyPrey )
+    , ( "starbase", Starbases )
+    , ( "armedShips", ArmedShips )
+    , ( "bombersFreighters", BombersFreighters )
+    , ( "unarmedShips", UnarmedShips )
+    , ( "fuelTransports", FuelTransports )
+    , ( "freighters", Freighters )
+    ]
+
+
+tacticNames : List ( String, Tactic )
+tacticNames =
+    [ ( "disengage", Disengage )
+    , ( "disengageIfChallenged", DisengageIfChallenged )
+    , ( "minimizeDamageToSelf", MinimizeDamageToSelf )
+    , ( "maximizeNetDamage", MaximizeNetDamage )
+    , ( "maximizeDamageRatio", MaximizeDamageRatio )
+    , ( "maximizeDamage", MaximizeDamage )
+    ]
+
+
+foesNames : List ( String, Foes )
+foesNames =
+    [ ( "nobody", Nobody ), ( "enemies", Enemies ), ( "neutralsAndEnemies", NeutralsAndEnemies ), ( "everyone", Everyone ) ]
+
+
+battlePlanRules : Decoder BattlePlanRules
+battlePlanRules =
+    Decode.map3 BattlePlanRules
+        (Decode.field "most" Decode.int)
+        (Decode.field "nameLength" Decode.int)
+        (Decode.field "foes" (Decode.list Decode.int))
+
+
 fitting : Decoder Fitting
 fitting =
     Decode.map2 Fitting (Decode.field "part" Decode.string) (Decode.field "count" Decode.int)
@@ -1749,7 +1910,7 @@ orders =
     Decode.succeed Orders
         |> field "mass" Decode.int
         |> field "cloak" Decode.int
-        |> field "battlePlan" Decode.string
+        |> field "battlePlan" Decode.int
         |> field "repeat" Decode.bool
         |> field "here" (Decode.nullable task)
         |> field "mines" Decode.int

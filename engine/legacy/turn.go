@@ -118,6 +118,8 @@ func load(universe, turn []byte, past func(*blocks.FileHeader) (history, error))
 		StarbaseDesigns: r.drawn.starbases,
 		OtherDesigns:    r.drawn.others,
 		DesignRules:     r.designRules(),
+		BattlePlans:     r.battlePlans(),
+		BattlePlanRules: r.battlePlanRules(),
 		Planets:         r.planets(),
 		Fleets:          r.fleets(),
 		Minefields:      []game.Minefield{},

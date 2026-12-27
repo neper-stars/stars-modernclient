@@ -6,7 +6,7 @@ import Json.Decode as Decode
 import Json.Encode as Encode
 import Order exposing (Order(..))
 import Test exposing (Test, describe, test)
-import Turn exposing (PlanetId(..), Product(..))
+import Turn exposing (Foes(..), PlanetId(..), Prey(..), Product(..), Tactic(..))
 
 
 research : Int -> Order
@@ -38,6 +38,11 @@ design number name =
     ChangeDesign { id = { starbase = False, number = number }, plan = { name = name, hull = "Scout", picture = 2, slots = [ { part = "Quick Jump 5", count = 1 }, { part = "", count = 0 } ] } }
 
 
+battlePlan : Int -> String -> Order
+battlePlan id name =
+    ChangeBattlePlan { id = id, strategy = { name = name, primary = Freighters, secondary = AnyPrey, tactic = DisengageIfChallenged, attack = OnePlayer 2, dumpCargo = True } }
+
+
 saved : Draft -> Result String Draft
 saved draft =
     Draft.encode draft |> Encode.encode 0 |> Decode.decodeString Draft.decoder |> Result.mapError Decode.errorToString
@@ -65,6 +70,23 @@ suite =
                     |> (\( given, read ) ->
                             Expect.all
                                 [ \_ -> Expect.equal [ design 6 "Eye", queue 7, design 6 "Ear", DeleteDesign { starbase = True, number = 1 } ] given
+                                , \_ -> Expect.equal (Ok given) read
+                                ]
+                                ()
+                       )
+        , test "a changed battle plan stays before the fleets that use it, but not before a deletion" <|
+            \() ->
+                let
+                    use plan =
+                        UseBattlePlan { fleet = 3, plan = plan }
+                in
+                Draft.empty
+                    |> Draft.give [ battlePlan 5 "Raid", use 5, battlePlan 5 "Hide", use 4, use 5 ]
+                    |> Draft.give [ DeleteBattlePlan 5, battlePlan 5 "New", battlePlan 5 "Newer" ]
+                    |> (\draft -> ( Draft.orders draft, saved draft |> Result.map Draft.orders ))
+                    |> (\( given, read ) ->
+                            Expect.all
+                                [ \_ -> Expect.equal [ battlePlan 5 "Hide", use 5, DeleteBattlePlan 5, battlePlan 5 "Newer" ] given
                                 , \_ -> Expect.equal (Ok given) read
                                 ]
                                 ()

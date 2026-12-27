@@ -94,9 +94,15 @@ func minerals(m *game.Minerals) [3]string {
 	return [3]string{strconv.Itoa(m.Ironium), strconv.Itoa(m.Boranium), strconv.Itoa(m.Germanium)}
 }
 
-func orders(where string, row map[string]string, f *game.Fleet) {
+func orders(where string, row map[string]string, f *game.Fleet, plans []game.BattlePlan) {
 	o := f.Orders
-	check("orders: battle plan", where, row["Battle Plan"], o.BattlePlan)
+	plan := ""
+	for _, p := range plans {
+		if p.ID == o.BattlePlan {
+			plan = p.Name
+		}
+	}
+	check("orders: battle plan", where, row["Battle Plan"], plan)
 	check("orders: mass", where, row["Mass"], strconv.Itoa(o.Mass))
 	check("orders: cloak", where, row["Cloak"], strconv.Itoa(o.Cloak))
 	check("orders: mines", where, row["Laying"], strconv.Itoa(o.Mines))
@@ -426,7 +432,7 @@ func compare(host, root, path string) {
 			}
 		}
 		if f.Orders != nil {
-			orders(where, row, f)
+			orders(where, row, f, turn.BattlePlans)
 		}
 		check("fleet: warp", where, row["Warp"], strconv.Itoa(warp))
 		if f.Seen == nil {

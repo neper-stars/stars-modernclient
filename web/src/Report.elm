@@ -171,7 +171,7 @@ fleetColumns zips turn =
                     cloak ->
                         [ text (percent cloak) ]
       }
-    , Table.words "Battle Plan" "" (.orders >> Maybe.map .battlePlan >> Maybe.withDefault "")
+    , Table.words "Battle Plan" "" (.orders >> Maybe.map (.battlePlan >> Turn.battlePlanName turn) >> Maybe.withDefault "")
     , Table.amount "Mass" "" (.orders >> Maybe.map .mass >> Maybe.withDefault 0) number
     ]
 

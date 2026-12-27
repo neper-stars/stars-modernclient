@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 24
+const Schema = 25
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -29,14 +29,17 @@ type Turn struct {
 	StarbaseDesigns []Design    `json:"starbaseDesigns"`
 	OtherDesigns    []Design    `json:"otherDesigns"`
 	DesignRules     DesignRules `json:"designRules"`
-	Planets         []Planet    `json:"planets"`
-	Fleets          []Fleet     `json:"fleets"`
-	Minefields      []Minefield `json:"minefields"`
-	Packets         []Packet    `json:"packets"`
-	Salvages        []Salvage   `json:"salvages"`
-	Wormholes       []Wormhole  `json:"wormholes"`
-	Traders         []Trader    `json:"traders"`
-	Scanners        []Scanner   `json:"scanners"`
+	// BattlePlans are those of the player, in the order of the game.
+	BattlePlans     []BattlePlan    `json:"battlePlans"`
+	BattlePlanRules BattlePlanRules `json:"battlePlanRules"`
+	Planets         []Planet        `json:"planets"`
+	Fleets          []Fleet         `json:"fleets"`
+	Minefields      []Minefield     `json:"minefields"`
+	Packets         []Packet        `json:"packets"`
+	Salvages        []Salvage       `json:"salvages"`
+	Wormholes       []Wormhole      `json:"wormholes"`
+	Traders         []Trader        `json:"traders"`
+	Scanners        []Scanner       `json:"scanners"`
 	// Messages are in the order that the player reads them.
 	Messages []Message `json:"messages"`
 	Battles  []Battle  `json:"battles"`
@@ -518,6 +521,7 @@ type Changes struct {
 	// Designs and StarbaseDesigns are all those of the player.
 	Designs         []Design       `json:"designs"`
 	StarbaseDesigns []Design       `json:"starbaseDesigns"`
+	BattlePlans     []BattlePlan   `json:"battlePlans"` // all of them
 	Research        ResearchStatus `json:"research"`
 	Colonies        ColoniesPlan   `json:"colonies"`
 }
@@ -627,9 +631,9 @@ type Cargo struct {
 
 // Orders is what else the player knows of an own fleet.
 type Orders struct {
-	Mass       int    `json:"mass"`  // kT, with the cargo
-	Cloak      int    `json:"cloak"` // percent
-	BattlePlan string `json:"battlePlan"`
+	Mass       int `json:"mass"`       // kT, with the cargo
+	Cloak      int `json:"cloak"`      // percent
+	BattlePlan int `json:"battlePlan"` // an ID of BattlePlans
 	// Repeat is true when the fleet starts its route again at the end.
 	Repeat bool `json:"repeat"`
 	// Here is the task where the fleet is now.

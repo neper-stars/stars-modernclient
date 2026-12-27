@@ -44,10 +44,7 @@ const layMinesForever = 5
 
 // orders are completed by rules.Forecast, like the route.
 func (r reader) orders(f *store.FleetEntity) *game.Orders {
-	o := &game.Orders{Repeat: f.RepeatOrders}
-	if plan, ok := r.store.BattlePlan(f.Owner, f.BattlePlan); ok {
-		o.BattlePlan = plan.Name
-	}
+	o := &game.Orders{Repeat: f.RepeatOrders, BattlePlan: f.BattlePlan}
 	if len(f.Waypoints) > 0 {
 		o.Here = task(f.Waypoints[0])
 	}

@@ -49,8 +49,24 @@ add order list =
 
         replaced =
             List.filter (Order.replaces order >> not)
+
+        -- A number can be the one of another plan after a deletion
+        ( others, present ) =
+            splitAtLast Order.deletesBattlePlan list
     in
-    if Order.isOfFleet order then
+    if List.any (Order.replacesInPlace order) present then
+        others
+            ++ List.map
+                (\old ->
+                    if Order.replacesInPlace order old then
+                        order
+
+                    else
+                        old
+                )
+                present
+
+    else if Order.isOfFleet order then
         before ++ replaced after ++ [ order ]
 
     else

@@ -9,6 +9,7 @@ import (
 	"github.com/neper-stars/houston/orders"
 
 	"github.com/neper-stars/stars-modernclient/engine/game"
+	"github.com/neper-stars/stars-modernclient/engine/rules"
 )
 
 // The fields of technology, by their number in the files.
@@ -62,6 +63,7 @@ type compiler struct {
 	given   map[gift]int
 	queues  map[int]*lines // by planet
 	designs map[game.DesignID]game.Design
+	plans   rules.BattlePlans
 }
 
 func newCompiler(r reader, f *orders.File) *compiler {
@@ -71,6 +73,7 @@ func newCompiler(r reader, f *orders.File) *compiler {
 	}
 	c.addDesigns()
 	c.addFleets()
+	c.addBattlePlans()
 	return c
 }
 
@@ -79,6 +82,7 @@ func (c *compiler) add(o game.Order) error {
 	for _, field := range []bool{
 		o.Research != nil, o.Colonies != nil, o.Settings != nil, o.Production != nil, o.Route != nil,
 		o.Rename != nil, o.Transfer != nil, o.Gift != nil, o.Ships != nil, o.Merge != nil, o.Design != nil, o.DeleteDesign != nil,
+		o.BattlePlan != nil, o.DeleteBattlePlan != nil, o.UseBattlePlan != nil,
 	} {
 		if field {
 			set++
@@ -113,6 +117,12 @@ func (c *compiler) add(o game.Order) error {
 		return c.design(o.Design)
 	case o.DeleteDesign != nil:
 		return c.deleteDesign(*o.DeleteDesign)
+	case o.BattlePlan != nil:
+		return c.battlePlan(o.BattlePlan)
+	case o.DeleteBattlePlan != nil:
+		return c.deleteBattlePlan(*o.DeleteBattlePlan)
+	case o.UseBattlePlan != nil:
+		return c.useBattlePlan(o.UseBattlePlan)
 	default:
 		return c.merge(o.Merge)
 	}

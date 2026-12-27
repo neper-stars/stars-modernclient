@@ -1,4 +1,4 @@
-module Order exposing (Leg, Order(..), PlanetSettings, Research, RouteOrder, changesFleets, decoder, describeAll, encode, encodeRoute, isOfFleet, replaces, routeOrder, submission)
+module Order exposing (Leg, Order(..), PlanetSettings, Research, RouteOrder, changesFleets, decoder, deletesBattlePlan, describeAll, encode, encodeRoute, isOfFleet, replaces, replacesInPlace, routeOrder, submission)
 
 {-| What the player decides, as described in engine/game/orders.go. Orders say what the player wants, and not what
 changes: the last one for the same subject is enough.
@@ -8,7 +8,8 @@ import Format
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
 import Orders
-import Turn exposing (Blueprint, Cargo, Minerals, PacketTarget, PlanetId(..), QueueItem, Target, Task, Turn)
+import Strategies
+import Turn exposing (Blueprint, Cargo, Minerals, PacketTarget, PlanetId(..), QueueItem, Strategy, Target, Task, Turn)
 
 
 type Order
@@ -24,6 +25,9 @@ type Order
     | MergeFleets { into : Int, fleets : List Int }
     | ChangeDesign { id : DesignId, plan : Blueprint }
     | DeleteDesign DesignId
+    | ChangeBattlePlan { id : Int, strategy : Strategy }
+    | DeleteBattlePlan Int
+    | UseBattlePlan { fleet : Int, plan : Int }
 
 
 {-| Ships and starbases have their own numbers.
@@ -102,6 +106,21 @@ replaces new old =
         ( RenameFleet a, RenameFleet b ) ->
             a.fleet == b.fleet
 
+        ( UseBattlePlan a, UseBattlePlan b ) ->
+            a.fleet == b.fleet
+
+        _ ->
+            False
+
+
+{-| Whether the first one does the same as the second one, at its place: a fleet that uses a new battle plan needs it before.
+-}
+replacesInPlace : Order -> Order -> Bool
+replacesInPlace new old =
+    case ( new, old ) of
+        ( ChangeBattlePlan a, ChangeBattlePlan b ) ->
+            a.id == b.id
+
         _ ->
             False
 
@@ -113,6 +132,9 @@ isOfFleet order =
             True
 
         RenameFleet _ ->
+            True
+
+        UseBattlePlan _ ->
             True
 
         _ ->
@@ -138,8 +160,18 @@ changesFleets order =
             False
 
 
+deletesBattlePlan : Order -> Bool
+deletesBattlePlan order =
+    case order of
+        DeleteBattlePlan _ ->
+            True
+
+        _ ->
+            False
+
+
 {-| For the player: what each one is about, then the details. `received` is the turn without the orders: it has the names
-of the designs that they delete.
+of the designs and the battle plans that they delete.
 -}
 describeAll : { received : Turn, turn : Turn } -> List Order -> List ( String, List String )
 describeAll { received, turn } orders =
@@ -156,27 +188,33 @@ describeAll { received, turn } orders =
                 |> Maybe.map .name
                 |> Maybe.withDefault "Unknown"
 
-        -- With the latest name of each design
-        step order ( names, done ) =
+        planOfTurn id =
+            received.battlePlans |> List.filter (.id >> (==) id) |> List.head |> Maybe.map (.strategy >> .name) |> Maybe.withDefault "Unknown"
+
+        latest ofReceived names id =
+            names |> List.filter (Tuple.first >> (==) id) |> List.head |> Maybe.map Tuple.second |> Maybe.withDefault (ofReceived id)
+
+        -- With the latest name of each design and battle plan
+        step order { designs, plans, done } =
             let
-                nameOf id =
-                    names |> List.filter (Tuple.first >> (==) id) |> List.head |> Maybe.map Tuple.second |> Maybe.withDefault (ofTurn id)
-
-                changed =
-                    case order of
-                        ChangeDesign { id, plan } ->
-                            ( id, plan.name ) :: names
-
-                        _ ->
-                            names
+                next =
+                    { designs = designs, plans = plans, done = describe { design = latest ofTurn designs, plan = latest planOfTurn plans } turn order :: done }
             in
-            ( changed, describe nameOf turn order :: done )
+            case order of
+                ChangeDesign { id, plan } ->
+                    { next | designs = ( id, plan.name ) :: designs }
+
+                ChangeBattlePlan { id, strategy } ->
+                    { next | plans = ( id, strategy.name ) :: plans }
+
+                _ ->
+                    next
     in
-    List.foldl step ( [], [] ) orders |> Tuple.second |> List.reverse
+    List.foldl step { designs = [], plans = [], done = [] } orders |> .done |> List.reverse
 
 
-describe : (DesignId -> String) -> Turn -> Order -> ( String, List String )
-describe nameOfDesign turn order =
+describe : { design : DesignId -> String, plan : Int -> String } -> Turn -> Order -> ( String, List String )
+describe nameOf turn order =
     let
         name id =
             Turn.planetWith id turn |> Maybe.map .name |> Maybe.withDefault "Unknown"
@@ -210,7 +248,7 @@ describe nameOfDesign turn order =
         ChangeColonies { researchGetsLeftovers, items } ->
             let
                 -- Any planet has the name of what is automatic
-                nameOf item =
+                itemName item =
                     turn.planets
                         |> List.filterMap .economy
                         |> List.map (\economy -> Turn.nameIn economy item)
@@ -224,7 +262,7 @@ describe nameOfDesign turn order =
                         [ "<No Auto Build Orders>" ]
 
                     else
-                        List.map (\item -> Format.production { name = nameOf item, auto = item.auto, count = item.count }) items
+                        List.map (\item -> Format.production { name = itemName item, auto = item.auto, count = item.count }) items
                    )
             )
 
@@ -315,7 +353,16 @@ describe nameOfDesign turn order =
             )
 
         DeleteDesign id ->
-            ( nameOfDesign id, [ "Delete Design" ] )
+            ( nameOf.design id, [ "Delete Design" ] )
+
+        ChangeBattlePlan { strategy } ->
+            ( "Battle Plan: " ++ strategy.name, Strategies.describe turn strategy )
+
+        DeleteBattlePlan id ->
+            ( "Battle Plan: " ++ nameOf.plan id, [ "Delete" ] )
+
+        UseBattlePlan { fleet, plan } ->
+            ( fleetName fleet, [ "Battle Plan: " ++ nameOf.plan plan ] )
 
 
 {-| What the giver of the orders takes, or gives when it is negative.
@@ -417,6 +464,15 @@ encode order =
         DeleteDesign id ->
             Encode.object [ ( "deleteDesign", Encode.object (encodeDesignId id) ) ]
 
+        ChangeBattlePlan { id, strategy } ->
+            Encode.object [ ( "battlePlan", Encode.object (( "id", Encode.int id ) :: Turn.encodeStrategy strategy) ) ]
+
+        DeleteBattlePlan id ->
+            Encode.object [ ( "deleteBattlePlan", Encode.int id ) ]
+
+        UseBattlePlan { fleet, plan } ->
+            Encode.object [ ( "useBattlePlan", Encode.object [ ( "fleet", Encode.int fleet ), ( "plan", Encode.int plan ) ] ) ]
+
 
 encodeDesignId : DesignId -> List ( String, Encode.Value )
 encodeDesignId { starbase, number } =
@@ -510,6 +566,11 @@ decoder =
             )
         , Decode.field "design" (Decode.map2 (\id plan -> ChangeDesign { id = id, plan = plan }) designId Turn.blueprint)
         , Decode.field "deleteDesign" (Decode.map DeleteDesign designId)
+        , Decode.field "battlePlan"
+            (Decode.map2 (\id strategy -> ChangeBattlePlan { id = id, strategy = strategy }) (Decode.field "id" Decode.int) Turn.strategy)
+        , Decode.field "deleteBattlePlan" (Decode.map DeleteBattlePlan Decode.int)
+        , Decode.field "useBattlePlan"
+            (Decode.map2 (\fleet plan -> UseBattlePlan { fleet = fleet, plan = plan }) (Decode.field "fleet" Decode.int) (Decode.field "plan" Decode.int))
         ]
 
 
