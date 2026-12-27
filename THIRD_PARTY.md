@@ -28,3 +28,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## game-icons.net
+
+https://game-icons.net, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). In `web/src/Icon.elm`, without
+their background and in the color of the text:
+
+- "Radar dish" by Lorc, http://lorcblog.blogspot.com
+- "Team upgrade" by Delapouite, http://delapouite.com

@@ -33,7 +33,7 @@ The files of the original game were then separated from the rest, before writing
 - [x] Filters as in the original (`tb.c`, and `CShipsScanVis` in `scan.c`): our ships by design, those of others by
       class, minefields by relation, idle fleets. Ship counts only count what passes them.
 - [x] Percentage of the scanner ranges.
-- [ ] Icons in the toolbar (game-icons.net).
+- [x] Icons in the toolbar: drawings of what the map shows, two from game-icons.net. With names on large screens.
 - [x] Keep the settings between two sessions. For each game and player: the chosen designs, whose numbers mean other
       ships elsewhere, and the place and zoom of the map. The original keeps one choice and one zoom for all games.
 - [x] Summaries: age of the report, minerals mined until next year.

@@ -5,9 +5,10 @@ module Toolbar exposing (view)
 
 import Choice exposing (Choice)
 import Format
-import Html exposing (Html, button, div, input, label, li, option, select, text, ul)
+import Html exposing (Html, button, div, input, label, li, option, select, span, text, ul)
 import Html.Attributes exposing (attribute, checked, class, classList, id, selected, style, title, type_, value)
 import Html.Events exposing (on, onClick, onInput, targetValue)
+import Icon exposing (Icon)
 import Json.Decode as Decode
 import Settings exposing (Settings, Switch(..), View(..))
 import Turn exposing (Design, Relation(..), ShipClass(..))
@@ -24,34 +25,35 @@ view designs settings =
         ]
         [ div [ class "join" ]
             (List.map (viewButton settings)
-                [ ( Normal, "Normal", "Who owns the planets (1)" )
-                , ( Surface, "Minerals", "Minerals on the surface (2)" )
-                , ( Concentration, "Concentrations", "Mineral concentrations (3)" )
-                , ( Value, "Value", "What the planets are worth for your race (4)" )
-                , ( Population, "Population", "How many people live on the planets (5)" )
-                , ( NoPlayers, "No players", "Only the planets (6)" )
+                [ { to = Normal, icon = Icon.normal, name = "Normal", description = "Who owns the planets (1)" }
+                , { to = Surface, icon = Icon.minerals, name = "Minerals", description = "Minerals on the surface (2)" }
+                , { to = Concentration, icon = Icon.concentrations, name = "Concentrations", description = "Mineral concentrations (3)" }
+                , { to = Value, icon = Icon.value, name = "Value", description = "What the planets are worth for your race (4)" }
+                , { to = Population, icon = Icon.population, name = "Population", description = "How many people live on the planets (5)" }
+                , { to = NoPlayers, icon = Icon.noPlayers, name = "No players", description = "Only the planets (6)" }
                 ]
             )
         , div [ class "flex gap-1" ]
             (List.map (switchButton settings)
-                [ ( Names, "Names", "Names of the planets (0)" )
-                , ( Ships, "Ships", "Numbers of ships (Shift+0)" )
-                , ( Routes, "Routes", "Where your fleets go (9)" )
-                , ( IdleOnly, "Idle only", "Your fleets without orders, and those of others that move" )
+                [ { to = Names, icon = Icon.names, name = "Names", description = "Names of the planets (0)" }
+                , { to = Ships, icon = Icon.ships, name = "Ships", description = "Numbers of ships (Shift+0)" }
+                , { to = Routes, icon = Icon.routes, name = "Routes", description = "Where your fleets go (9)" }
+                , { to = IdleOnly, icon = Icon.idle, name = "Idle only", description = "Your fleets without orders, and those of others that move" }
                 ]
             )
         , div [ class "join" ]
-            (switchButton settings ( Scanners, "Scanners", "What your scanners cover (7)" ) :: scannerPercent settings)
+            (switchButton settings { to = Scanners, icon = Icon.scanners, name = "Scanners", description = "What your scanners cover (7)" } :: scannerPercent settings)
         , div [ class "join" ]
-            (switchButton settings ( Minefields, "Minefields", "Minefields (8)" ) :: minefieldMenu settings)
+            (switchButton settings { to = Minefields, icon = Icon.minefields, name = "Minefields", description = "Minefields (8)" } :: minefieldMenu settings)
         , div [ class "join" ]
-            (switchButton settings ( DesignFilter, "My ships", "Only your ships of the chosen designs" ) :: designMenu designs settings)
+            (switchButton settings { to = DesignFilter, icon = Icon.designs, name = "My ships", description = "Only your ships of the chosen designs" } :: designMenu designs settings)
         , div [ class "join" ]
-            (switchButton settings ( ClassFilter, "Other ships", "Only the ships of others of the chosen classes" ) :: classMenu settings)
-        , label [ class "flex items-center gap-2 text-sm" ]
-            [ text "Mineral scale"
+            (switchButton settings { to = ClassFilter, icon = Icon.classes, name = "Other ships", description = "Only the ships of others of the chosen classes" } :: classMenu settings)
+        , label [ class "flex items-center gap-2 text-sm", title "Mineral scale: what a full bar of minerals is worth" ]
+            [ Icon.minerals
             , select
-                [ class "select select-xs w-28 pointer-coarse:select-md"
+                [ class "select select-sm w-28 pointer-coarse:select-md"
+                , attribute "aria-label" "Mineral scale"
                 , onInput (\text -> { settings | mineralScale = String.toInt text |> Maybe.withDefault settings.mineralScale })
                 ]
                 (List.map (scale settings) Settings.mineralScales)
@@ -59,14 +61,18 @@ view designs settings =
         ]
 
 
-viewButton : Settings -> ( View, String, String ) -> Html Settings
-viewButton settings ( wanted, name, description ) =
-    pressable "join-item" name description (settings.view == wanted) { settings | view = wanted }
+type alias Button a =
+    { to : a, icon : Icon Settings, name : String, description : String }
 
 
-switchButton : Settings -> ( Switch, String, String ) -> Html Settings
-switchButton settings ( switch, name, description ) =
-    pressable "join-item" name description (Settings.isOn switch settings) (Settings.flip switch settings)
+viewButton : Settings -> Button View -> Html Settings
+viewButton settings button =
+    pressable button (settings.view == button.to) { settings | view = button.to }
+
+
+switchButton : Settings -> Button Switch -> Html Settings
+switchButton settings button =
+    pressable button (Settings.isOn button.to settings) (Settings.flip button.to settings)
 
 
 {-| As in the original, any percentage can be typed. Not a field of type number: its arrows leave no room to click,
@@ -93,7 +99,7 @@ scannerPercent settings =
             else
                 Decode.fail "another key"
     in
-    label [ class "join-item input input-xs w-14 gap-1 px-2 pointer-coarse:input-md pointer-coarse:w-20", title "Percentage of the scanner ranges to show" ]
+    label [ class "join-item input input-sm w-16 gap-1 px-2 pointer-coarse:input-md pointer-coarse:w-20", title "Percentage of the scanner ranges to show" ]
         [ input
             [ attribute "inputmode" "numeric"
             , attribute "aria-label" "Scanner percentage"
@@ -174,7 +180,7 @@ scrolls, and would cut it.
 menu : String -> String -> List ( String, Settings ) -> List ( String, Bool, Settings ) -> List (Html Settings)
 menu name description actions items =
     [ button
-        [ class "join-item btn btn-xs btn-secondary px-1 pointer-coarse:btn-md"
+        [ class "join-item btn btn-sm btn-secondary px-1 pointer-coarse:btn-md"
         , attribute "popovertarget" name
         , style "anchor-name" ("--" ++ name)
         , title description
@@ -207,13 +213,15 @@ menu name description actions items =
     ]
 
 
-pressable : String -> String -> String -> Bool -> Settings -> Html Settings
-pressable classes name description pressed settings =
+{-| The name is written when there is room for all of them.
+-}
+pressable : Button a -> Bool -> Settings -> Html Settings
+pressable { icon, name, description } pressed settings =
     button
-        [ class "btn btn-xs pointer-coarse:btn-md"
-        , class classes
+        [ class "join-item btn btn-sm px-2 pointer-coarse:btn-md"
         , classList [ ( "btn-primary", pressed ), ( "btn-secondary", not pressed ) ]
-        , title description
+        , title (name ++ ": " ++ description)
+        , attribute "aria-label" name
         , attribute "aria-pressed"
             (if pressed then
                 "true"
@@ -223,7 +231,7 @@ pressable classes name description pressed settings =
             )
         , onClick settings
         ]
-        [ text name ]
+        [ icon, span [ class "max-[130rem]:hidden" ] [ text name ] ]
 
 
 scale : Settings -> Int -> Html msg
