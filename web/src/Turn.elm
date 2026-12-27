@@ -2,6 +2,8 @@ module Turn exposing
     ( Battle
     , Cargo
     , CargoKind(..)
+    , Condition
+    , ConditionKind(..)
     , Course
     , Design
     , Economy
@@ -27,6 +29,7 @@ module Turn exposing
     , Relation(..)
     , Salvage
     , Scanner
+    , Score
     , SeenFleet
     , ShipClass(..)
     , Squadron
@@ -37,6 +40,7 @@ module Turn exposing
     , TransportAction(..)
     , TransportOrder
     , Turn
+    , Victory
     , Waypoint
     , Wormhole
     , capacity
@@ -72,13 +76,62 @@ type alias Turn =
     , scanners : List Scanner
     , messages : List Message
     , battles : List Battle
+    , scores : List Score
+    , victory : Victory
     }
+
+
+{-| Of a player, in a year. `rank` is only known this year. `met` has also the conditions that do not count in this game.
+-}
+type alias Score =
+    { player : Int
+    , year : Int
+    , rank : Maybe Int
+    , score : Int
+    , resources : Int
+    , planets : Int
+    , starbases : Int
+    , unarmedShips : Int
+    , escortShips : Int
+    , capitalShips : Int
+    , techLevels : Int
+    , met : List ConditionKind
+    , winner : Bool
+    }
+
+
+{-| The winner must meet `needed` of the chosen conditions, after at least this number of years.
+-}
+type alias Victory =
+    { conditions : List Condition
+    , needed : Int
+    , years : Int
+    }
+
+
+type alias Condition =
+    { kind : ConditionKind
+    , chosen : Bool
+    , value : Int
+    , fields : Int
+    }
+
+
+type ConditionKind
+    = OwnPlanets
+    | AttainTech
+    | ExceedScore
+    | ExceedSecond
+    | HaveProduction
+    | OwnCapitalShips
+    | HighestScore
 
 
 type alias Player =
     { id : Int
     , name : String
     , relation : Relation
+    , dead : Bool
     }
 
 
@@ -195,6 +248,7 @@ type Goto
     | GotoPlace Point
     | GotoBattle Int Point
     | GotoBattles
+    | GotoScores
 
 
 type alias Course =
@@ -532,7 +586,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    14
+    15
 
 
 decoder : Decoder Turn
@@ -573,14 +627,84 @@ turnDecoder =
         |> field "scanners" (Decode.list scanner)
         |> field "messages" (Decode.list message)
         |> field "battles" (Decode.list battle)
+        |> field "scores" (Decode.list score)
+        |> field "victory" victory
+
+
+score : Decoder Score
+score =
+    Decode.succeed Score
+        |> field "player" Decode.int
+        |> field "year" Decode.int
+        |> field "rank" (Decode.nullable Decode.int)
+        |> field "score" Decode.int
+        |> field "resources" Decode.int
+        |> field "planets" Decode.int
+        |> field "starbases" Decode.int
+        |> field "unarmedShips" Decode.int
+        |> field "escortShips" Decode.int
+        |> field "capitalShips" Decode.int
+        |> field "techLevels" Decode.int
+        |> field "met" (Decode.list conditionKind)
+        |> field "winner" Decode.bool
+
+
+victory : Decoder Victory
+victory =
+    Decode.map3 Victory
+        (Decode.field "conditions" (Decode.list condition))
+        (Decode.field "needed" Decode.int)
+        (Decode.field "years" Decode.int)
+
+
+condition : Decoder Condition
+condition =
+    Decode.map4 Condition
+        (Decode.field "kind" conditionKind)
+        (Decode.field "chosen" Decode.bool)
+        (Decode.field "value" Decode.int)
+        (Decode.field "fields" Decode.int)
+
+
+conditionKind : Decoder ConditionKind
+conditionKind =
+    Decode.string
+        |> Decode.andThen
+            (\kind ->
+                case kind of
+                    "planets" ->
+                        Decode.succeed OwnPlanets
+
+                    "tech" ->
+                        Decode.succeed AttainTech
+
+                    "score" ->
+                        Decode.succeed ExceedScore
+
+                    "second" ->
+                        Decode.succeed ExceedSecond
+
+                    "production" ->
+                        Decode.succeed HaveProduction
+
+                    "capitalShips" ->
+                        Decode.succeed OwnCapitalShips
+
+                    "highest" ->
+                        Decode.succeed HighestScore
+
+                    _ ->
+                        Decode.fail ("Unknown victory condition: " ++ kind)
+            )
 
 
 player : Decoder Player
 player =
-    Decode.map3 Player
+    Decode.map4 Player
         (Decode.field "id" Decode.int)
         (Decode.field "name" Decode.string)
         (Decode.field "relation" (Decode.andThen relationNamed Decode.string))
+        (Decode.field "dead" Decode.bool)
 
 
 relationNamed : String -> Decoder Relation
@@ -843,6 +967,9 @@ goto =
 
                     "battles" ->
                         Decode.succeed GotoBattles
+
+                    "scores" ->
+                        Decode.succeed GotoScores
 
                     _ ->
                         Decode.fail ("Unknown goto: " ++ kind)

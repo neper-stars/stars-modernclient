@@ -71,6 +71,11 @@ func Load(universe, turn, past []byte) (result *game.Turn, err error) {
 			r.battles = append(r.battles, battle)
 		}
 	}
+	r.scores = scoresIn(list, int(turnHeader.Turn))
+	places, err := parser.FileData(universe).BlockList()
+	if err != nil {
+		return nil, fmt.Errorf("%w: map: %w", ErrInvalidFile, err)
+	}
 	if past != nil {
 		if r.history, err = readHistory(universe, past, turnHeader); err != nil {
 			return nil, err
@@ -94,6 +99,8 @@ func Load(universe, turn, past []byte) (result *game.Turn, err error) {
 		Scanners:   r.scanners(),
 		Messages:   r.messages(),
 		Battles:    r.battlesReport(),
+		Scores:     r.scoresReport(),
+		Victory:    victory(places),
 	}
 	r.objects(result)
 	result.ID = identifier(mapHeader.GameID, result.Planets)

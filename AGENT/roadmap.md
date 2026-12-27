@@ -63,7 +63,7 @@ planets, fleets and scanners. Minefields, packets, salvage, wormholes and trader
       of 324 turns.
 - [x] Messages of the game and of the other players, compared with the original engine (2026-12-27): the same texts for
       11,978 messages of 324 turns. The player filters them by type.
-      Missing: Goto for what has no page yet (research, scores, ship designs, relations, technologies), and
+      Missing: Goto for what has no page yet (research, ship designs, relations, technologies), and
       View for battles (phase 4).
 - [x] Report of battles, with the numbers of the original engine for the 23 battles of the test turns.
 - [x] Command pane, read-only (2026-12-27): the planet or the fleet of the player that receives the orders, apart from
@@ -71,7 +71,9 @@ planets, fleets and scanners. Minefields, packets, salvage, wormholes and trader
       defenses and starbases are those of the original engine for 340 turns. No test turn has a damaged
       starbase, two mass drivers, or a dock with a limit.
       Missing: whether a stargate is safe for a fleet (its time is left empty).
-- [ ] Technologies, race, scores.
+- [x] Scores, victory conditions and progress timeline (2026-12-27). Checked with a screenshot of the original for one
+      player, and looked at with games of 3 and 7 players, with winners and dead players.
+- [ ] Technologies, research, race.
 - [x] Memory of old reports, from the history (`.h`) of the original: optional file, `engine/legacy/history.go`.
 - [ ] The same with neper, that has no `.h`: from the earlier turns, or given by neper with the turn (N5).
 - [ ] `neper.js` adapter, read-only (request N5, turns). Then the same in astrum (request A1).

@@ -13,6 +13,7 @@ import Map
 import Map.Object as Object exposing (Object)
 import Messages
 import Report
+import Scores
 import Settings exposing (Settings)
 import Settings.Storage exposing (Saved)
 import Summary
@@ -23,7 +24,7 @@ import Turn exposing (Turn)
 main : Program Decode.Value Model Msg
 main =
     Browser.element
-        { init = \saved -> ( { lastRequest = Bridge.first, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init }, Cmd.none )
+        { init = \saved -> ( { lastRequest = Bridge.first, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init, scores = Scores.init }, Cmd.none )
         , update = update
         , subscriptions = subscriptions
         , view = view
@@ -39,12 +40,14 @@ type alias Model =
     , game : Maybe Game
     , page : Page
     , report : Report.State
+    , scores : Scores.State
     }
 
 
 type Page
     = MapPage
     | ReportPage Report.Kind
+    | ScoresPage
 
 
 {-| `waypoint` is the selected one of the fleet that receives the orders. `shown` is the turn without what the settings hide. It is kept because the map is drawn again when it is
@@ -70,6 +73,7 @@ type Msg
     | GoTo Messages.Target
     | Show Page
     | SortReport Report.State
+    | ChangeScores Scores.State
     | MoveMessage Messages.Move
     | ShowAllMessages Bool
     | FilterMessages Turn.Message Bool
@@ -172,11 +176,17 @@ update msg model =
         GoTo Messages.BattlesReport ->
             update (Show (ReportPage Report.Battles)) model
 
+        GoTo Messages.ScoresReport ->
+            update (Show ScoresPage) model
+
         Show page ->
             ( { model | page = page }, Cmd.none )
 
         SortReport report ->
             ( { model | report = report }, Cmd.none )
+
+        ChangeScores scores ->
+            ( { model | scores = scores }, Cmd.none )
 
         MoveMessage direction ->
             ( { model | game = Maybe.map (\game -> { game | messages = Messages.move game.turn.messages direction game.messages }) model.game }, Cmd.none )
@@ -289,7 +299,7 @@ view model =
                 text ""
 
               else
-                nav [ class "join max-md:order-last max-w-full overflow-x-auto" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets", viewTab model.page (ReportPage Report.Battles) "Battles" ]
+                nav [ class "join max-md:order-last max-w-full overflow-x-auto" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets", viewTab model.page (ReportPage Report.Battles) "Battles", viewTab model.page ScoresPage "Score" ]
             , button [ class "btn btn-primary btn-sm ml-auto", onClick OpenTurn, disabled model.loading ] [ text "Open..." ]
             ]
         , model.problem
@@ -306,6 +316,9 @@ view model =
 
                         ReportPage kind ->
                             div [ class "absolute inset-0 z-10" ] [ Report.view { sort = SortReport, select = SelectAndReveal, show = Messages.Place >> GoTo } game.turn model.report kind ]
+
+                        ScoresPage ->
+                            div [ class "absolute inset-0 z-10" ] [ Scores.view ChangeScores game.turn model.scores ]
                     ]
 
             Nothing ->

@@ -18,6 +18,7 @@ type reader struct {
 	player  *store.PlayerEntity
 	history history
 	battles []blocks.BattleBlock
+	scores  []yearScore
 }
 
 func (r reader) mine(owner int) bool { return owner == r.player.PlayerNumber }
@@ -25,11 +26,20 @@ func (r reader) mine(owner int) bool { return owner == r.player.PlayerNumber }
 func (r reader) players() []game.Player {
 	list := []game.Player{}
 	for _, p := range r.store.AllPlayers() {
-		list = append(list, game.Player{ID: p.PlayerNumber, Name: p.NamePlural, Relation: r.relation(p.PlayerNumber)})
+		list = append(list, game.Player{ID: p.PlayerNumber, Name: p.NamePlural, Relation: r.relation(p.PlayerNumber), Dead: isDead(p)})
 	}
 	list = append(list, r.formerPlayers(list)...)
 	slices.SortFunc(list, func(a, b game.Player) int { return cmp.Compare(a.ID, b.ID) })
 	return list
+}
+
+func isDead(p *store.PlayerEntity) bool {
+	for _, b := range p.RawBlocks() {
+		if block, ok := b.(blocks.PlayerBlock); ok {
+			return block.Flags.Dead
+		}
+	}
+	return false
 }
 
 func (r reader) relation(player int) game.Relation {

@@ -116,6 +116,9 @@ func (r reader) gotoTarget(m blocks.TurnMessage) *game.Goto {
 	if m.Goto == blocks.MessageGotoBattleReport {
 		return &game.Goto{Kind: game.GotoBattles}
 	}
+	if m.Goto == blocks.MessageGotoScore {
+		return &game.Goto{Kind: game.GotoScores}
+	}
 	if m.Goto == blocks.MessageGotoObject && len(m.Params) > 0 {
 		number, owner, kind := m.Params[0]&(1<<fleetNumberBits-1), m.Params[0]>>fleetNumberBits&0xF, m.Params[0]>>(fleetNumberBits+4)&0x7
 		if o, ok := r.store.Object(kind, owner, number); ok {

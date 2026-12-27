@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 14
+const Schema = 15
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -36,7 +36,63 @@ type Turn struct {
 	// Messages are in the order that the player reads them.
 	Messages []Message `json:"messages"`
 	Battles  []Battle  `json:"battles"`
+	// Scores are by player, then by year. Those of the other players are only known when they are public.
+	Scores  []Score `json:"scores"`
+	Victory Victory `json:"victory"`
 }
+
+// Score is the one of a player in a year.
+type Score struct {
+	Player int `json:"player"`
+	Year   int `json:"year"`
+	// Rank is 1 for the best, and nil for the earlier years.
+	Rank         *int `json:"rank"`
+	Score        int  `json:"score"`
+	Resources    int  `json:"resources"`
+	Planets      int  `json:"planets"`
+	Starbases    int  `json:"starbases"`
+	UnarmedShips int  `json:"unarmedShips"`
+	EscortShips  int  `json:"escortShips"`
+	CapitalShips int  `json:"capitalShips"`
+	TechLevels   int  `json:"techLevels"`
+	// Met are the victory conditions that the player meets, also those that do not count in this game.
+	Met []ConditionKind `json:"met"`
+	// Winner is true when the player meets all that is needed to win.
+	Winner bool `json:"winner"`
+}
+
+// Victory is how to win the game.
+type Victory struct {
+	// Conditions are all of them, in the order in which the game shows them.
+	Conditions []Condition `json:"conditions"`
+	// Needed is how many of the chosen ones the winner must meet, and Years how long the game lasts at least.
+	Needed int `json:"needed"`
+	Years  int `json:"years"`
+}
+
+// Condition is a way to win.
+type Condition struct {
+	Kind ConditionKind `json:"kind"`
+	// Chosen is false when it does not count in this game.
+	Chosen bool `json:"chosen"`
+	Value  int  `json:"value"`
+	// Fields is how many of them must be at the level of AttainTech, 0 for the others.
+	Fields int `json:"fields"`
+}
+
+// ConditionKind is what a condition is about.
+type ConditionKind string
+
+// What the Value of each condition is.
+const (
+	OwnPlanets      ConditionKind = "planets"      // planets
+	AttainTech      ConditionKind = "tech"         // level
+	ExceedScore     ConditionKind = "score"        // points
+	ExceedSecond    ConditionKind = "second"       // percent more than the second player
+	HaveProduction  ConditionKind = "production"   // thousands of resources
+	OwnCapitalShips ConditionKind = "capitalShips" // ships
+	HighestScore    ConditionKind = "highest"      // years
+)
 
 // Message is what the game, or another player, tells the player.
 type Message struct {
@@ -64,6 +120,8 @@ const (
 	GotoBattle GotoKind = "battle"
 	// GotoBattles is the report of battles.
 	GotoBattles GotoKind = "battles"
+	// GotoScores is the report of scores.
+	GotoScores GotoKind = "scores"
 )
 
 // Goto is what a message is about.
@@ -108,6 +166,8 @@ type Player struct {
 	Name string `json:"name"`
 	// Relation is what the player decided about them. It is Self for the player.
 	Relation Relation `json:"relation"`
+	// Dead is true when the player lost everything.
+	Dead bool `json:"dead"`
 }
 
 // Relation is how the player treats somebody.

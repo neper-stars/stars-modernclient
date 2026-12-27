@@ -189,6 +189,27 @@ func TestMessages(t *testing.T) {
 	}
 }
 
+// The numbers are those of a screenshot of the original (houston/testdata/scenario-history/scores.png).
+func TestScores(t *testing.T) {
+	turn, err := legacy.Load(read(t, "scores", "game.xy"), read(t, "scores", "game.m2"), read(t, "scores", "game.h2"))
+	require.NoError(t, err)
+	require.NotEmpty(t, turn.Scores)
+	last := turn.Scores[len(turn.Scores)-1]
+	second := 2
+	assert.Equal(t, game.Score{
+		Player: turn.Player, Year: turn.Year, Rank: &second, Score: 29, Resources: 143, Planets: 1, Starbases: 1,
+		UnarmedShips: 5, EscortShips: 2, TechLevels: 18, Met: last.Met,
+	}, last)
+	for i, s := range turn.Scores {
+		assert.Equal(t, turn.Player, s.Player, "the others are secret")
+		if i > 0 {
+			assert.Equal(t, turn.Scores[i-1].Year+1, s.Year)
+			assert.NotNil(t, turn.Scores[len(turn.Scores)-1].Rank)
+		}
+	}
+	assert.Len(t, turn.Victory.Conditions, 7)
+}
+
 // What the original engine calculates for the command pane.
 func TestCommandPane(t *testing.T) {
 	turn, err := legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"), nil)

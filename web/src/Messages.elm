@@ -125,6 +125,7 @@ type Target
     = OnMap Object
     | Place Point
     | BattlesReport
+    | ScoresReport
 
 
 {-| Nothing when the message is about nothing, or about something that the map does not have.
@@ -146,6 +147,9 @@ target turn message =
 
         Just GotoBattles ->
             Just BattlesReport
+
+        Just GotoScores ->
+            Just ScoresReport
 
         Nothing ->
             Nothing
