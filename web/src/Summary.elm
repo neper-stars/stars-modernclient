@@ -8,7 +8,7 @@ import Html exposing (Html, button, dd, div, dl, dt, h2, h3, li, span, text, ul)
 import Html.Attributes exposing (class, style, title)
 import Html.Events exposing (onClick)
 import Map.Object as Object exposing (Object)
-import Turn exposing (Cargo, Environment, Fleet, Minerals, Planet, PlanetId(..), Point, Race, Range, Terraformed, Turn)
+import Turn exposing (Cargo, Economy, Environment, Fleet, Installations, Minerals, Planet, PlanetId(..), Point, Race, Range, Terraformed, Turn)
 
 
 {-| `scale` is the amount of minerals that fills a bar, in kT.
@@ -92,11 +92,9 @@ planetDetails scale turn planet =
                         , Maybe.map (\value -> ( "Value", worth value planet.terraformed )) planet.value
                         , Maybe.map (\_ -> ( "Population", population turn planet )) (Maybe.andThen (\_ -> planet.owner) planet.value)
                         , flag planet.homeworld ( "Homeworld", "yes" )
-                        , flag planet.starbase ( "Starbase", "yes" )
-                        , Maybe.map (\{ mines } -> ( "Mines", number mines )) planet.installations
-                        , Maybe.map (\{ factories } -> ( "Factories", number factories )) planet.installations
-                        , Maybe.map (\{ defenses } -> ( "Defenses", number defenses )) planet.installations
+                        , flag planet.starbase ( "Starbase", planet.economy |> Maybe.map .starbaseDesign |> Maybe.withDefault "yes" )
                         ]
+                        ++ (Maybe.map2 (economyRows turn planet) planet.installations planet.economy |> Maybe.withDefault [])
                     )
                 , planet.environment |> Maybe.map (environmentBars turn.race planet.terraformed) |> Maybe.withDefault (text "")
                 , if planet.value == Nothing then
@@ -104,7 +102,42 @@ planetDetails scale turn planet =
 
                   else
                     mineralBars scale planet
+                , planet.economy |> Maybe.map viewQueue |> Maybe.withDefault (text "")
                 ]
+
+
+economyRows : Turn -> Planet -> Installations -> Economy -> List ( String, String )
+economyRows turn planet { mines, factories, defenses } economy =
+    let
+        of_ present most =
+            number present ++ " of " ++ number most
+
+        name id =
+            Turn.planetWith id turn |> Maybe.map .name |> Maybe.withDefault "Unknown"
+    in
+    [ ( "Capacity", String.fromInt (Turn.capacity planet economy) ++ "%" )
+    , ( "Resources", number economy.resources )
+    , ( "Mines", of_ mines economy.maxMines )
+    , ( "Factories", of_ factories economy.maxFactories )
+    , ( "Defenses", of_ defenses economy.maxDefenses )
+    , ( "Defense coverage", Format.coverage economy.coverage )
+    ]
+        ++ List.filterMap identity
+            [ economy.packets |> Maybe.map (\packets -> ( "Packets to", name packets.planet ++ ", warp " ++ String.fromInt packets.warp ))
+            , economy.route |> Maybe.map (\route -> ( "New fleets to", name route ))
+            , flag economy.researchGetsLeftovers ( "Research", "only leftovers" )
+            ]
+
+
+viewQueue : Economy -> Html msg
+viewQueue { queue } =
+    section "Production"
+        (if List.isEmpty queue then
+            text "The queue is empty"
+
+         else
+            ul [] (List.map (\item -> li [] [ text (Format.production item) ]) queue)
+        )
 
 
 {-| Red after five years, as in the original.
