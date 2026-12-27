@@ -79,17 +79,18 @@ details scale turn object =
 
 planetDetails : Int -> Turn -> Planet -> Html msg
 planetDetails scale turn planet =
-    case planet.value of
+    case planet.reported of
         Nothing ->
             div [ class "opacity-70" ] [ text "This planet has not been explored." ]
 
-        Just value ->
+        Just year ->
             div [ class "flex flex-col gap-4" ]
-                [ rows
+                [ report (turn.year - year)
+                , rows
                     (List.filterMap identity
                         [ Maybe.map (\owner -> ( "Owner", Turn.playerName turn owner )) planet.owner
-                        , Just ( "Value", worth value planet.terraformed )
-                        , Maybe.map (\_ -> ( "Population", population turn planet )) planet.owner
+                        , Maybe.map (\value -> ( "Value", worth value planet.terraformed )) planet.value
+                        , Maybe.map (\_ -> ( "Population", population turn planet )) (Maybe.andThen (\_ -> planet.owner) planet.value)
                         , flag planet.homeworld ( "Homeworld", "yes" )
                         , flag planet.starbase ( "Starbase", "yes" )
                         , Maybe.map (\{ mines } -> ( "Mines", number mines )) planet.installations
@@ -98,8 +99,28 @@ planetDetails scale turn planet =
                         ]
                     )
                 , planet.environment |> Maybe.map (environmentBars turn.race planet.terraformed) |> Maybe.withDefault (text "")
-                , mineralBars scale planet
+                , if planet.value == Nothing then
+                    text ""
+
+                  else
+                    mineralBars scale planet
                 ]
+
+
+{-| Red after five years, as in the original.
+-}
+report : Int -> Html msg
+report years =
+    div
+        [ class
+            (if years > 5 then
+                "text-red-400"
+
+             else
+                "opacity-70"
+            )
+        ]
+        [ text ("Report is " ++ Format.age years) ]
 
 
 {-| With the value after terraforming between parentheses, when it is better.
@@ -162,7 +183,8 @@ tolerance format range =
             "Your race is immune"
 
 
-{-| The bar is what is on the surface, and the mark is the concentration, both as in the original.
+{-| The bar is what is on the surface, then in a darker color what will be mined until next year. The mark is the
+concentration. All as in the original.
 -}
 mineralBars : Int -> Planet -> Html msg
 mineralBars scale planet =
@@ -174,13 +196,36 @@ mineralBars scale planet =
 
                 surface =
                     Maybe.map get planet.surface
+
+                mined =
+                    planet.mined |> Maybe.map get |> Maybe.withDefault 0
+
+                width amount =
+                    min 100 (toFloat amount * 100 / toFloat scale)
+
+                present =
+                    Maybe.withDefault 0 surface
             in
             graphRow name
-                ("Concentration: " ++ (concentration |> Maybe.map String.fromInt |> Maybe.withDefault "unknown"))
-                [ surface |> Maybe.map (\amount -> part "inset-y-0" color 0 (min 100 (toFloat amount * 100 / toFloat scale))) |> Maybe.withDefault (text "")
+                ("Concentration: "
+                    ++ (concentration |> Maybe.map String.fromInt |> Maybe.withDefault "unknown")
+                    ++ (if planet.mined == Nothing then
+                            ""
+
+                        else
+                            ". Mined until next year: " ++ number mined ++ " kT"
+                       )
+                )
+                [ part "inset-y-0" (color ++ " opacity-50") 0 (width (present + mined))
+                , part "inset-y-0" color 0 (width present)
                 , concentration |> Maybe.map (toFloat >> min 100 >> mark) |> Maybe.withDefault (text "")
                 ]
                 [ surface |> Maybe.map (\amount -> number amount ++ " kT") |> Maybe.withDefault "? kT"
+                , if planet.mined == Nothing then
+                    ""
+
+                  else
+                    "+" ++ number mined
                 , concentration |> Maybe.map String.fromInt |> Maybe.withDefault "?"
                 ]
     in

@@ -36,7 +36,7 @@ The files of the original game were then separated from the rest, before writing
 - [ ] Icons in the toolbar (game-icons.net).
 - [x] Keep the settings between two sessions. For each game and player: the chosen designs, whose numbers mean other
       ships elsewhere, and the place and zoom of the map. The original keeps one choice and one zoom for all games.
-- [ ] Summaries: age of the report, minerals mined next year.
+- [x] Summaries: age of the report, minerals mined until next year.
 - [x] Mineral packets, ours and those of others: speed, destination and content. Where the selected packet, trader or
       fleet of others was and will be, for five years.
 - [x] Keys of the original for what exists: views (1 to 6), switches (7, 8, 9, 0, Shift+0), zoom (+ and -), V, F.
@@ -53,7 +53,8 @@ Exit: on several turns of `houston/testdata`, the map shows the same objects as 
 ## Phase 2: see everything (L)
 
 - [ ] Command pane (read-only), messages, reports, technologies, race, scores.
-- [ ] Memory of old reports, from the earlier turns.
+- [x] Memory of old reports, from the history (`.h`) of the original: optional file, `engine/legacy/history.go`.
+- [ ] The same with neper, that has no `.h`: from the earlier turns, or given by neper with the turn (N5).
 - [ ] `neper.js` adapter, read-only (request N5, turns). Then the same in astrum (request A1).
 
 Exit: a player can follow a complete game without opening the original, except to give orders.

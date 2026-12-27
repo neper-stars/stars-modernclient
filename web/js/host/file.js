@@ -21,6 +21,14 @@ function chooseFiles() {
   });
 }
 
+async function readOptional(files, pattern, description) {
+  const found = files.filter((file) => pattern.test(file.name));
+  if (found.length > 1) {
+    throw new BridgeError("files", `Choose only one file for ${description}`);
+  }
+  return found.length ? new Uint8Array(await found[0].arrayBuffer()) : null;
+}
+
 async function read(files, pattern, description) {
   const found = files.filter((file) => pattern.test(file.name));
   if (found.length !== 1) {
@@ -37,7 +45,8 @@ export function fileHost(engine) {
       const files = await chooseFiles();
       const map = await read(files, /\.xy$/i, "the map (.xy)");
       const turn = await read(files, /\.m([1-9]|1[0-6])$/i, "the turn (.m1 to .m16)");
-      return engine.legacy.load(map, turn);
+      const history = await readOptional(files, /\.h([1-9]|1[0-6])$/i, "the history (.h1 to .h16)");
+      return engine.legacy.load(map, turn, history);
     },
   };
 }

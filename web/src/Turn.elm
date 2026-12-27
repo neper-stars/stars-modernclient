@@ -142,11 +142,15 @@ type PlanetId
     = PlanetId Int
 
 
+{-| `reported` is the year of what the player knows, and `mined` what their mines and fleets will extract until next
+year.
+-}
 type alias Planet =
     { position : Point
     , id : PlanetId
     , name : String
     , owner : Maybe Int
+    , reported : Maybe Int
     , homeworld : Bool
     , starbase : Bool
     , population : Int
@@ -155,6 +159,7 @@ type alias Planet =
     , environment : Maybe Environment
     , concentration : Maybe Minerals
     , surface : Maybe Minerals
+    , mined : Maybe Minerals
     , installations : Maybe Installations
     }
 
@@ -312,7 +317,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    6
+    7
 
 
 decoder : Decoder Turn
@@ -411,6 +416,7 @@ planet =
         |> field "id" (Decode.map PlanetId Decode.int)
         |> field "name" Decode.string
         |> field "owner" (Decode.nullable Decode.int)
+        |> field "reported" (Decode.nullable Decode.int)
         |> field "homeworld" Decode.bool
         |> field "starbase" Decode.bool
         |> field "population" Decode.int
@@ -419,6 +425,7 @@ planet =
         |> field "environment" (Decode.nullable environment)
         |> field "concentration" (Decode.nullable minerals)
         |> field "surface" (Decode.nullable minerals)
+        |> field "mined" (Decode.nullable minerals)
         |> field "installations" (Decode.nullable installations)
 
 

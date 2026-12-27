@@ -30,8 +30,9 @@ export function startEngine(url) {
   return {
     /** The files of the original game. For the hosts that still have some, and nothing else. */
     legacy: {
-      async load(map, turn) {
-        return JSON.parse(unwrap((await engine).legacy.load(map, turn)));
+      /** The history is null when there is none. */
+      async load(map, turn, history) {
+        return JSON.parse(unwrap((await engine).legacy.load(map, turn, history)));
       },
     },
   };

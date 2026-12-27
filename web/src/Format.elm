@@ -1,4 +1,4 @@
-module Format exposing (gravity, number, radiation, temperature)
+module Format exposing (age, gravity, number, radiation, temperature)
 
 {-| Numbers as the original game writes them.
 -}
@@ -16,6 +16,20 @@ number value =
 
     else
         number (value // 1000) ++ "," ++ String.padLeft 3 '0' (String.fromInt (modBy 1000 value))
+
+
+{-| Of a report, in years.
+-}
+age : Int -> String
+age years =
+    if years <= 0 then
+        "current"
+
+    else if years == 1 then
+        "1 year old"
+
+    else
+        String.fromInt years ++ " years old"
 
 
 {-| From 0 to 100, as in PszCalcGravity of the original: slow near 1g, then fast, and inverted below it.

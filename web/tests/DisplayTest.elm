@@ -33,6 +33,8 @@ suite =
             \() ->
                 [ Format.temperature 66, Format.temperature 21, Format.radiation 23 ]
                     |> Expect.equal [ "64°C", "-116°C", "23mR" ]
+        , test "age of a report" <|
+            \() -> List.map Format.age [ 0, 1, 12 ] |> Expect.equal [ "current", "1 year old", "12 years old" ]
         , test "thousands" <|
             \() ->
                 [ 0, 999, 1000, 1234567, -2500 ]

@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 6
+const Schema = 7
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -124,6 +124,8 @@ type Planet struct {
 	ID    int    `json:"id"` // from 0, displayed as ID+1
 	Name  string `json:"name"`
 	Owner *int   `json:"owner"` // nil without colonists, or when they were never seen
+	// Reported is the year of what the player knows of the planet. Nil when they never saw it.
+	Reported *int `json:"reported"`
 
 	Homeworld bool `json:"homeworld"`
 	Starbase  bool `json:"starbase"`
@@ -139,6 +141,8 @@ type Planet struct {
 	Concentration *Minerals    `json:"concentration"`
 	// Surface is nil when the player does not know it.
 	Surface *Minerals `json:"surface"`
+	// Mined is what the mines or the fleets of the player will add to it until next year. Nil without them.
+	Mined *Minerals `json:"mined"`
 	// Installations is nil for the planets of others.
 	Installations *Installations `json:"installations"`
 }

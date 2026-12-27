@@ -14,8 +14,9 @@ import (
 // reader copies what the player may know from the store of houston. The list of
 // what the game shows comes from FAIRPLAY.md of stars-bot.
 type reader struct {
-	store  *store.GameStore
-	player *store.PlayerEntity
+	store   *store.GameStore
+	player  *store.PlayerEntity
+	history history
 }
 
 func (r reader) mine(owner int) bool { return owner == r.player.PlayerNumber }
@@ -25,6 +26,7 @@ func (r reader) players() []game.Player {
 	for _, p := range r.store.AllPlayers() {
 		list = append(list, game.Player{ID: p.PlayerNumber, Name: p.NamePlural, Relation: r.relation(p.PlayerNumber)})
 	}
+	list = append(list, r.formerPlayers(list)...)
 	slices.SortFunc(list, func(a, b game.Player) int { return cmp.Compare(a.ID, b.ID) })
 	return list
 }
@@ -68,9 +70,10 @@ func (r reader) planets() []game.Planet {
 }
 
 func (r reader) planet(p *store.PlanetEntity) game.Planet {
+	p, year := r.report(p)
 	planet := game.Planet{
 		Point: game.Point{X: p.X, Y: p.Y}, ID: p.PlanetNumber, Name: p.Name,
-		Homeworld: p.IsHomeworld, Starbase: p.HasStarbase,
+		Homeworld: p.IsHomeworld, Starbase: p.HasStarbase, Reported: year, Mined: r.mined(p),
 	}
 	block := planetBlock(p)
 	if p.Owner >= 0 {
@@ -87,7 +90,8 @@ func (r reader) planet(p *store.PlanetEntity) game.Planet {
 		planet.Environment = &present
 		planet.Concentration = &game.Minerals{Ironium: p.IroniumConc, Boranium: p.BoraniumConc, Germanium: p.GermaniumConc}
 	}
-	if block != nil && block.HasSurfaceMinerals {
+	// The file leaves out the minerals when there are none
+	if block != nil && block.DetectionLevel >= blocks.DetFull {
 		planet.Surface = &game.Minerals{Ironium: int(p.Ironium), Boranium: int(p.Boranium), Germanium: int(p.Germanium)}
 	}
 	switch {

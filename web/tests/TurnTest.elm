@@ -37,6 +37,8 @@ suite =
                                         , environment = Nothing
                                         , concentration = Nothing
                                         , surface = Nothing
+                                        , reported = Nothing
+                                        , mined = Nothing
                                         , installations = Nothing
                                         }
                                     )

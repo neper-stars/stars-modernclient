@@ -212,7 +212,7 @@ view model =
                             "Reading the turn…"
 
                          else
-                            "Choose the map (.xy) and the turn (.m1 to .m16) of a game."
+                            "Choose the map (.xy) and the turn (.m1 to .m16) of a game. Add your history (.h1 to .h16) for the reports of the earlier years."
                         )
                     ]
         ]

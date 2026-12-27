@@ -19,9 +19,13 @@ import (
 
 func main() {
 	js.Global().Set("starsEngine", js.ValueOf(map[string]any{"legacy": map[string]any{
-		// load(map, turn) gives the turn as JSON
-		"load": function(2, func(args []js.Value) (any, error) {
-			turn, err := legacy.Load(goBytes(args[0]), goBytes(args[1]))
+		// load(map, turn, history or null) gives the turn as JSON
+		"load": function(3, func(args []js.Value) (any, error) {
+			var history []byte
+			if !args[2].IsNull() {
+				history = goBytes(args[2])
+			}
+			turn, err := legacy.Load(goBytes(args[0]), goBytes(args[1]), history)
 			if err != nil {
 				return nil, err
 			}

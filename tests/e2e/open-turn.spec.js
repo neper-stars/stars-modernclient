@@ -85,3 +85,28 @@ test("shows where a mineral packet goes and what it carries", async ({ page }) =
     await expect(page.locator("dt", { hasText: name }).locator("xpath=following-sibling::dd[1]")).toHaveText(value);
   }
 });
+
+test("the history gives the old reports of planets", async ({ page }) => {
+  const map = page.locator("#map[data-scale]");
+  const select = async (x, y) => {
+    const [scale, left, top] = await Promise.all(["scale", "x", "y"].map(async (name) => Number(await map.getAttribute(`data-${name}`))));
+    await map.click({ position: { x: left + x * scale, y: top - y * scale } });
+  };
+  await page.goto("/");
+  await open(page, ["map/game.xy", "map/game.m1"]);
+  await select(1114, 1365);
+  await expect(page.getByRole("heading", { name: "Doris" })).toBeVisible();
+  await expect(page.getByText("This planet has not been explored.")).toBeVisible();
+
+  await open(page, ["map/game.xy", "map/game.m1", "map/game.h1"]);
+  await map.waitFor();
+  await select(1114, 1365);
+  await expect(page.getByText("Report is 45 years old")).toBeVisible();
+  await expect(page.getByText("Environment")).toBeVisible();
+  await select(1201, 1307);
+  await expect(page.getByRole("heading", { name: "Sparta" })).toBeVisible();
+  await expect(page.getByText("Report is current")).toBeVisible();
+
+  await open(page, ["objects/game.xy", "objects/game.m1", "map/game.h1"]);
+  await expect(page.getByRole("alert")).toContainText("different games");
+});

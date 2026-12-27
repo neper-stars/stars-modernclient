@@ -32,8 +32,8 @@ var (
 	ErrOtherGame = errors.New("the files are from different games")
 )
 
-// Load reads the map (.xy) and the turn (.m) of a player.
-func Load(universe, turn []byte) (result *game.Turn, err error) {
+// Load reads the map (.xy) and the turn (.m) of a player, and their history (.h) unless it is nil.
+func Load(universe, turn, past []byte) (result *game.Turn, err error) {
 	defer recoverInvalid(&err)
 	mapHeader, err := header(universe, blocks.FileTypeXY, "map (.xy)")
 	if err != nil {
@@ -62,6 +62,11 @@ func Load(universe, turn []byte) (result *game.Turn, err error) {
 		return nil, fmt.Errorf("%w: the turn has no player", ErrInvalidFile)
 	}
 	r := reader{store: gs, player: owner}
+	if past != nil {
+		if r.history, err = readHistory(universe, past, turnHeader); err != nil {
+			return nil, err
+		}
+	}
 	result = &game.Turn{
 		Schema:     game.Schema,
 		Game:       strings.TrimRight(gs.GameName, "\x00"), // the file has a field of fixed size

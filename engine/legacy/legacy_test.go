@@ -27,7 +27,7 @@ func read(t *testing.T, elem ...string) []byte {
 }
 
 func TestLoad(t *testing.T) {
-	turn, err := legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"))
+	turn, err := legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"), nil)
 	require.NoError(t, err)
 	assert.Equal(t, "Minefield01", turn.Game)
 	assert.Equal(t, 2480, turn.Year)
@@ -60,19 +60,52 @@ func TestLoad(t *testing.T) {
 	assert.Equal(t, game.Self, turn.Players[0].Relation)
 }
 
+func TestHistory(t *testing.T) {
+	universe, m, h := read(t, "map", "game.xy"), read(t, "map", "game.m1"), read(t, "map", "game.h1")
+	now, err := legacy.Load(universe, m, nil)
+	require.NoError(t, err)
+	turn, err := legacy.Load(universe, m, h)
+	require.NoError(t, err)
+	old := 0
+	for i, p := range turn.Planets {
+		present := now.Planets[i]
+		if present.Reported != nil {
+			assert.Equal(t, turn.Year, *present.Reported, p.Name)
+			assert.Equal(t, turn.Year, *p.Reported, p.Name)
+			assert.Equal(t, present.Owner, p.Owner, p.Name)
+			assert.Equal(t, present.Installations, p.Installations, p.Name)
+			continue
+		}
+		assert.Nil(t, present.Value, p.Name)
+		if p.Reported != nil {
+			old++
+			assert.Less(t, *p.Reported, turn.Year, p.Name)
+			assert.NotEqual(t, &turn.Player, p.Owner, p.Name)
+			assert.Nil(t, p.Installations, p.Name)
+			assert.Nil(t, p.Mined, p.Name)
+		}
+	}
+	assert.Positive(t, old)
+
+	_, err = legacy.Load(read(t, "engine", "game.xy"), read(t, "engine", "game.m1"), h)
+	require.ErrorIs(t, err, legacy.ErrOtherGame)
+	_, err = legacy.Load(universe, m, m)
+	require.ErrorIs(t, err, legacy.ErrInvalidFile)
+}
+
 func TestIdentifier(t *testing.T) {
 	id := func(folder, turn string) string {
-		loaded, err := legacy.Load(read(t, folder, "game.xy"), read(t, folder, turn))
+		loaded, err := legacy.Load(read(t, folder, "game.xy"), read(t, folder, turn), nil)
 		require.NoError(t, err)
 		return loaded.ID
 	}
 	assert.Len(t, id("map", "game.m1"), 16)
 	assert.Equal(t, id("engine", "game.m1"), id("engine", "game.m2"), "two players of a game")
-	assert.NotEqual(t, id("map", "game.m1"), id("objects", "game.m1"))
+	assert.NotEqual(t, id("map", "game.m1"), id("objects", "game.m1"), nil)
 }
 
 func TestShips(t *testing.T) {
-	turn, err := legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"))
+	turn, err := legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"), nil)
 	require.NoError(t, err)
 	names := map[int]string{}
 	for _, d := range turn.Designs {
@@ -94,7 +127,7 @@ func TestShips(t *testing.T) {
 
 // As in expected.json of testdata/scenario-mineral-packet/batch2 in houston, that comes from the screens of the original.
 func TestPackets(t *testing.T) {
-	turn, err := legacy.Load(read(t, "packets", "game.xy"), read(t, "packets", "game.m1"))
+	turn, err := legacy.Load(read(t, "packets", "game.xy"), read(t, "packets", "game.m1"), nil)
 	require.NoError(t, err)
 	names := map[int]string{}
 	for _, p := range turn.Planets {
@@ -126,7 +159,7 @@ func TestPackets(t *testing.T) {
 
 // What the file has, but the game does not show.
 func TestFairPlay(t *testing.T) {
-	turn, err := legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"))
+	turn, err := legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"), nil)
 	require.NoError(t, err)
 	for _, p := range turn.Planets {
 		if p.Owner == nil || *p.Owner != turn.Player {
@@ -140,7 +173,7 @@ func TestFairPlay(t *testing.T) {
 		}
 	}
 	hidden := 0
-	objects, err := legacy.Load(read(t, "objects", "game.xy"), read(t, "objects", "game.m1"))
+	objects, err := legacy.Load(read(t, "objects", "game.xy"), read(t, "objects", "game.m1"), nil)
 	require.NoError(t, err)
 	assert.Len(t, objects.Traders, 2)
 	assert.Len(t, objects.Packets, 1)
@@ -155,7 +188,7 @@ func TestFairPlay(t *testing.T) {
 
 // The decoders in Elm are tested with this example: both sides must agree on it.
 func TestExample(t *testing.T) {
-	turn, err := legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"))
+	turn, err := legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"), nil)
 	require.NoError(t, err)
 	got, err := json.Marshal(turn)
 	require.NoError(t, err)
@@ -174,25 +207,25 @@ func TestExample(t *testing.T) {
 func TestLoadErrors(t *testing.T) {
 	universe, turn := read(t, "map", "game.xy"), read(t, "map", "game.m1")
 	t.Run("swapped files", func(t *testing.T) {
-		_, err := legacy.Load(turn, universe)
+		_, err := legacy.Load(turn, universe, nil)
 		assert.ErrorIs(t, err, legacy.ErrInvalidFile)
 	})
 	t.Run("empty", func(t *testing.T) {
-		_, err := legacy.Load(nil, nil)
+		_, err := legacy.Load(nil, nil, nil)
 		assert.ErrorIs(t, err, legacy.ErrInvalidFile)
 	})
 	t.Run("another game", func(t *testing.T) {
-		_, err := legacy.Load(universe, read(t, "engine", "game.m1"))
+		_, err := legacy.Load(universe, read(t, "engine", "game.m1"), nil)
 		assert.ErrorIs(t, err, legacy.ErrOtherGame)
 	})
 	t.Run("damaged files never panic", func(*testing.T) {
 		for size := range turn {
-			_, _ = legacy.Load(universe, turn[:size])
+			_, _ = legacy.Load(universe, turn[:size], nil)
 		}
 		for i := range turn {
 			damaged := bytes.Clone(turn)
 			damaged[i] ^= 0xFF
-			_, _ = legacy.Load(universe, damaged)
+			_, _ = legacy.Load(universe, damaged, nil)
 		}
 	})
 }
