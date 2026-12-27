@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 15
+const Schema = 16
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -39,6 +39,46 @@ type Turn struct {
 	// Scores are by player, then by year. Those of the other players are only known when they are public.
 	Scores  []Score `json:"scores"`
 	Victory Victory `json:"victory"`
+
+	Research ResearchStatus `json:"research"`
+	// Technologies are those that the race can use one day, in the order in which the game shows them.
+	Technologies []Technology `json:"technologies"`
+}
+
+// ResearchStatus is what the player learns.
+type ResearchStatus struct {
+	Fields []Field `json:"fields"`
+	// Current is the field that the player researches now.
+	Current TechField `json:"current"`
+	// Next is the field that comes after it. It can also be SameField or LowestField.
+	Next TechField `json:"next"`
+	// Percent of the resources goes to research, before what the queues leave.
+	Percent int `json:"percent"`
+	// Resources are those of all the planets in a year. Budget is what research should get next year.
+	Resources int `json:"resources"`
+	Budget    int `json:"budget"`
+	LastYear  int `json:"lastYear"`
+	// Generalized is true when all the fields get a part of the budget.
+	Generalized bool `json:"generalized"`
+	// BleedingEdge is true when new technologies cost more.
+	BleedingEdge bool `json:"bleedingEdge"`
+}
+
+// Field of research.
+type Field struct {
+	Name  TechField `json:"name"`
+	Level int       `json:"level"`
+	// Needed is what the next level still costs, nil at the last one.
+	Needed *int `json:"needed"`
+	// Years is how long it takes if it is the current field, nil for ever, or at the last level.
+	Years *int `json:"years"`
+}
+
+// Technology is a part, a hull, or something for planets.
+type Technology struct {
+	Name string `json:"name"`
+	// Levels are those that it needs, by field. Those that are not there do not matter.
+	Levels map[TechField]int `json:"levels"`
 }
 
 // Score is the one of a player in a year.
@@ -122,6 +162,8 @@ const (
 	GotoBattles GotoKind = "battles"
 	// GotoScores is the report of scores.
 	GotoScores GotoKind = "scores"
+	// GotoResearch is the page of research.
+	GotoResearch GotoKind = "research"
 )
 
 // Goto is what a message is about.

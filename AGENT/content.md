@@ -33,7 +33,7 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   the original and summaries.
 - 2026-12-27: phase 1 done, except the try on a real phone. Phase 2 started: reports of planets, fleets and
   battles, messages, forecast of the production, command pane (read-only),
-  scores.
+  scores, research.
 
 ## Decisions
 

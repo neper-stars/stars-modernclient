@@ -210,6 +210,32 @@ func TestScores(t *testing.T) {
 	assert.Len(t, turn.Victory.Conditions, 7)
 }
 
+// What the original engine calculates.
+func TestResearch(t *testing.T) {
+	turn, err := legacy.Load(read(t, "scores", "game.xy"), read(t, "scores", "game.m2"), read(t, "scores", "game.h2"))
+	require.NoError(t, err)
+	number := func(n int) *int { return &n }
+	assert.Equal(t, game.ResearchStatus{
+		Fields: []game.Field{
+			{Name: game.Energy, Level: 3, Needed: number(188), Years: number(3)},
+			{Name: game.Weapons, Level: 3, Needed: number(390), Years: number(5)},
+			{Name: game.Propulsion, Level: 3, Needed: number(390), Years: number(5)},
+			{Name: game.Construction, Level: 3, Needed: number(390), Years: number(5)},
+			{Name: game.Electronics, Level: 3, Needed: number(390), Years: number(5)},
+			{Name: game.Biotechnology, Level: 3, Needed: number(683), Years: number(9)},
+		},
+		Current: game.Energy, Next: game.SameField, Percent: 15, Resources: 143, Budget: 78, LastYear: 54,
+		BleedingEdge: true,
+	}, turn.Research)
+	levels := map[string]map[game.TechField]int{}
+	for _, technology := range turn.Technologies {
+		levels[technology.Name] = technology.Levels
+	}
+	assert.Equal(t, map[game.TechField]int{game.Energy: 5, game.Biotechnology: 2}, levels["Temp Terraform ±7"])
+	assert.Contains(t, levels, "Viewer 50")
+	assert.NotContains(t, levels, "Total Terraform ±3", "the race cannot have it")
+}
+
 // What the original engine calculates for the command pane.
 func TestCommandPane(t *testing.T) {
 	turn, err := legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"), nil)

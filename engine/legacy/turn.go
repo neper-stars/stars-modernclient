@@ -101,6 +101,9 @@ func Load(universe, turn, past []byte) (result *game.Turn, err error) {
 		Battles:    r.battlesReport(),
 		Scores:     r.scoresReport(),
 		Victory:    victory(places),
+
+		Research:     r.research(),
+		Technologies: r.technologies(),
 	}
 	r.objects(result)
 	result.ID = identifier(mapHeader.GameID, result.Planets)

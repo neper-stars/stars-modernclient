@@ -27,6 +27,8 @@ module Turn exposing
     , Race
     , Range
     , Relation(..)
+    , ResearchField
+    , ResearchStatus
     , Salvage
     , Scanner
     , Score
@@ -35,6 +37,7 @@ module Turn exposing
     , Squadron
     , Starbase
     , Task(..)
+    , Technology
     , Terraformed
     , Trader
     , TransportAction(..)
@@ -55,6 +58,7 @@ module Turn exposing
 {-| What the player knows this year, as described in engine/game/turn.go.
 -}
 
+import Dict exposing (Dict)
 import Json.Decode as Decode exposing (Decoder)
 
 
@@ -78,6 +82,42 @@ type alias Turn =
     , battles : List Battle
     , scores : List Score
     , victory : Victory
+    , research : ResearchStatus
+    , technologies : List Technology
+    }
+
+
+{-| `current` is the name of a field. `next` too, or "same" or "lowest". `percent` of the resources go to research,
+before what the queues leave, and `budget` is what it should get next year.
+-}
+type alias ResearchStatus =
+    { fields : List ResearchField
+    , current : String
+    , next : String
+    , percent : Int
+    , resources : Int
+    , budget : Int
+    , lastYear : Int
+    , generalized : Bool
+    , bleedingEdge : Bool
+    }
+
+
+{-| `needed` is what the next level still costs, Nothing at the last one. `years` is Nothing for ever.
+-}
+type alias ResearchField =
+    { name : String
+    , level : Int
+    , needed : Maybe Int
+    , years : Maybe Int
+    }
+
+
+{-| A part, a hull, or something for planets, with the levels that it needs in some fields.
+-}
+type alias Technology =
+    { name : String
+    , levels : Dict String Int
     }
 
 
@@ -249,6 +289,7 @@ type Goto
     | GotoBattle Int Point
     | GotoBattles
     | GotoScores
+    | GotoResearch
 
 
 type alias Course =
@@ -586,7 +627,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    15
+    16
 
 
 decoder : Decoder Turn
@@ -629,6 +670,38 @@ turnDecoder =
         |> field "battles" (Decode.list battle)
         |> field "scores" (Decode.list score)
         |> field "victory" victory
+        |> field "research" research
+        |> field "technologies" (Decode.list technology)
+
+
+research : Decoder ResearchStatus
+research =
+    Decode.succeed ResearchStatus
+        |> field "fields" (Decode.list researchField)
+        |> field "current" Decode.string
+        |> field "next" Decode.string
+        |> field "percent" Decode.int
+        |> field "resources" Decode.int
+        |> field "budget" Decode.int
+        |> field "lastYear" Decode.int
+        |> field "generalized" Decode.bool
+        |> field "bleedingEdge" Decode.bool
+
+
+researchField : Decoder ResearchField
+researchField =
+    Decode.map4 ResearchField
+        (Decode.field "name" Decode.string)
+        (Decode.field "level" Decode.int)
+        (Decode.field "needed" (Decode.nullable Decode.int))
+        (Decode.field "years" (Decode.nullable Decode.int))
+
+
+technology : Decoder Technology
+technology =
+    Decode.map2 Technology
+        (Decode.field "name" Decode.string)
+        (Decode.field "levels" (Decode.dict Decode.int))
 
 
 score : Decoder Score
@@ -970,6 +1043,9 @@ goto =
 
                     "scores" ->
                         Decode.succeed GotoScores
+
+                    "research" ->
+                        Decode.succeed GotoResearch
 
                     _ ->
                         Decode.fail ("Unknown goto: " ++ kind)

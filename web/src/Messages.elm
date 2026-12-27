@@ -126,6 +126,7 @@ type Target
     | Place Point
     | BattlesReport
     | ScoresReport
+    | ResearchDialog
 
 
 {-| Nothing when the message is about nothing, or about something that the map does not have.
@@ -150,6 +151,9 @@ target turn message =
 
         Just GotoScores ->
             Just ScoresReport
+
+        Just GotoResearch ->
+            Just ResearchDialog
 
         Nothing ->
             Nothing

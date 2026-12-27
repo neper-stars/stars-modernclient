@@ -31,11 +31,18 @@ const (
 
 // forecast tells when each item of the queue of a planet of the player will be built.
 func (r reader) forecast(p *store.PlanetEntity) []rules.Schedule {
-	queue, ok := r.store.ProductionQueue(p.PlanetNumber)
-	if !ok {
+	if _, ok := r.store.ProductionQueue(p.PlanetNumber); !ok {
 		return nil
 	}
+	return r.withQueue(p).Forecast(r.rulesRace())
+}
+
+func (r reader) withQueue(p *store.PlanetEntity) rules.Planet {
 	planet := r.rulesPlanet(p)
+	queue, ok := r.store.ProductionQueue(p.PlanetNumber)
+	if !ok {
+		return planet
+	}
 	for _, item := range queue.Items {
 		line := rules.Item{Auto: item.IsAutoItem(), Count: item.Count, Percent: item.CompletePercent, Cost: r.cost(p, item)}
 		if !item.IsShipDesign() {
@@ -43,7 +50,7 @@ func (r reader) forecast(p *store.PlanetEntity) []rules.Schedule {
 		}
 		planet.Queue = append(planet.Queue, line)
 	}
-	return planet.Forecast(r.rulesRace())
+	return planet
 }
 
 func (r reader) rulesRace() rules.Race {

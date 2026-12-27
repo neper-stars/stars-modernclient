@@ -102,7 +102,23 @@ type Schedule struct{ First, Last int }
 
 // Forecast returns when each item of the queue will be built, as EstimateItemProdSched of the original.
 func (p Planet) Forecast(race Race) []Schedule {
-	schedules := make([]Schedule, len(p.Queue))
+	schedules, _ := p.forecast(race, false)
+	return schedules
+}
+
+// ResearchSpending is what the planet gives to research next year: its part, and what its queue leaves.
+// (ProjectedResearchSpending of the original, for one planet.)
+func (p Planet) ResearchSpending(race Race) int {
+	if len(p.Queue) == 0 {
+		return p.resources(race)
+	}
+	_, spending := p.forecast(race, true)
+	return spending
+}
+
+// forecast stops after a year when only the spending on research is wanted.
+func (p Planet) forecast(race Race, oneYear bool) (schedules []Schedule, spending int) {
+	schedules = make([]Schedule, len(p.Queue))
 	done := make([]bool, len(p.Queue))
 	p.Queue = append([]Item{}, p.Queue...)
 	partial := Item{}
@@ -121,11 +137,13 @@ func (p Planet) Forecast(race Race) []Schedule {
 		}
 	}
 
-	for year := 1; year < Unscheduled && left > 0; year++ {
+	for year := 1; year < Unscheduled && (left > 0 || oneYear); year++ {
 		p.mine(race)
 		stock := Cost{Minerals: p.Minerals, Resources: p.resources(race)}.list()
+		research := 0
 		if !p.ResearchGetsLeftovers {
-			stock[3] -= stock[3] * race.ResearchPercent / 100
+			research = stock[3] * race.ResearchPercent / 100
+			stock[3] -= research
 		}
 		alchemy := false
 		for i := -1; i < len(p.Queue); i++ {
@@ -177,6 +195,9 @@ func (p Planet) Forecast(race Race) []Schedule {
 				break
 			}
 		}
+		if oneYear {
+			return nil, research + stock[3]
+		}
 		copy(p.Minerals[:], stock[:3])
 		change, rest := p.growth(race)
 		p.Population, p.PopulationRest = p.Population+change, rest
@@ -189,7 +210,7 @@ func (p Planet) Forecast(race Race) []Schedule {
 			schedules[i].Last = Unscheduled
 		}
 	}
-	return schedules
+	return schedules, 0
 }
 
 const (
