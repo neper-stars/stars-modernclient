@@ -1,11 +1,11 @@
-module Dialog exposing (view)
+module Dialog exposing (buttons, view)
 
 {-| A window over the whole page. The page behind it gets no key and no click.
 -}
 
-import Html exposing (Html, div, h2, text)
-import Html.Attributes exposing (attribute, class, id, tabindex)
-import Html.Events exposing (preventDefaultOn)
+import Html exposing (Html, button, div, h2, text)
+import Html.Attributes exposing (attribute, class, disabled, id, tabindex, type_)
+import Html.Events exposing (onClick, preventDefaultOn)
 import Json.Decode as Decode
 
 
@@ -34,4 +34,14 @@ view { title, cancel } content =
                 )
             ]
             (h2 [ class "text-lg font-bold" ] [ text title ] :: content)
+        ]
+
+
+{-| `ok` is Nothing when what the player chose is not possible.
+-}
+buttons : { ok : Maybe msg, cancel : msg } -> Html msg
+buttons { ok, cancel } =
+    div [ class "flex justify-end gap-2" ]
+        [ button [ type_ "button", class "btn btn-sm btn-primary", ok |> Maybe.map onClick |> Maybe.withDefault (disabled True) ] [ text "OK" ]
+        , button [ type_ "button", class "btn btn-sm", onClick cancel ] [ text "Cancel" ]
         ]

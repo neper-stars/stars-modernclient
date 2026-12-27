@@ -8,7 +8,7 @@ import Format
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
 import Orders
-import Turn exposing (PacketTarget, PlanetId(..), QueueItem, Target, Task, Turn)
+import Turn exposing (Cargo, PacketTarget, PlanetId(..), QueueItem, Target, Task, Turn)
 
 
 type Order
@@ -16,6 +16,16 @@ type Order
     | ChangeSettings PlanetSettings
     | ChangeQueue PlanetId (List QueueItem)
     | ChangeRoute RouteOrder
+    | TransferCargo CargoTransfer
+
+
+{-| `load` is what the fleet takes, negative for what it gives.
+-}
+type alias CargoTransfer =
+    { fleet : Int
+    , with : Target
+    , load : Cargo
+    }
 
 
 {-| The whole route of a fleet of the player, and its task where it is.
@@ -81,6 +91,10 @@ describe turn order =
     let
         name id =
             Turn.planetWith id turn |> Maybe.map .name |> Maybe.withDefault "Unknown"
+
+        -- A later order can have merged it with another one
+        fleetName number =
+            Turn.fleetWith { owner = turn.player, number = number } turn |> Maybe.map .name |> Maybe.withDefault ("Fleet #" ++ String.fromInt (number + 1))
     in
     case order of
         ChangeResearch { percent, current, next } ->
@@ -129,7 +143,7 @@ describe turn order =
                 line where_ speed task =
                     where_ ++ speed ++ (task |> Maybe.map (Orders.describe >> (++) " - ") |> Maybe.withDefault "")
             in
-            ( present |> Maybe.map .name |> Maybe.withDefault ("Fleet #" ++ String.fromInt (fleet + 1))
+            ( fleetName fleet
             , List.concat
                 [ here |> Maybe.map (Orders.describe >> List.singleton) |> Maybe.withDefault []
                 , List.map (\leg -> line (named leg.to) (", " ++ Orders.warpFactor leg) leg.task) legs
@@ -139,6 +153,44 @@ describe turn order =
                   else
                     []
                 ]
+            )
+
+        TransferCargo { fleet, with, load } ->
+            let
+                other =
+                    if with.kind == Turn.ToPlanet then
+                        name (PlanetId with.number)
+
+                    else
+                        fleetName with.number
+
+                line ( cargo, amount, unit ) =
+                    if amount == 0 then
+                        Nothing
+
+                    else
+                        Just
+                            (Orders.cargoName cargo
+                                ++ ": "
+                                ++ Format.number (abs amount)
+                                ++ unit
+                                ++ (if amount > 0 then
+                                        " <- " ++ other
+
+                                    else
+                                        " -> " ++ other
+                                   )
+                            )
+            in
+            ( fleetName fleet
+            , "Cargo Transfer"
+                :: List.filterMap line
+                    [ ( Turn.Fuel, load.fuel, "mg" )
+                    , ( Turn.Ironium, load.minerals.ironium, "kT" )
+                    , ( Turn.Boranium, load.minerals.boranium, "kT" )
+                    , ( Turn.Germanium, load.minerals.germanium, "kT" )
+                    , ( Turn.Colonists, load.colonists // 100, "kT" )
+                    ]
             )
 
 
@@ -183,6 +235,10 @@ encode order =
 
         ChangeRoute new ->
             Encode.object [ ( "route", encodeRoute new ) ]
+
+        TransferCargo { fleet, with, load } ->
+            Encode.object
+                [ ( "transfer", Encode.object [ ( "fleet", Encode.int fleet ), ( "with", Turn.encodeTarget with ), ( "load", Turn.encodeCargo load ) ] ) ]
 
 
 encodeRoute : RouteOrder -> Encode.Value
@@ -236,6 +292,9 @@ decoder =
             |> Decode.map ChangeSettings
         , Decode.field "production" (Decode.map2 ChangeQueue planet (Decode.field "items" (Decode.list Turn.queueItem)))
         , Decode.field "route" routeOrder |> Decode.map ChangeRoute
+        , Decode.field "transfer"
+            (Decode.map3 CargoTransfer (Decode.field "fleet" Decode.int) (Decode.field "with" Turn.target) (Decode.field "load" Turn.cargo))
+            |> Decode.map TransferCargo
         ]
 
 

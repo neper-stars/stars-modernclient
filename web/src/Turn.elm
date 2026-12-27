@@ -59,9 +59,11 @@ module Turn exposing
     , Wormhole
     , apply
     , capacity
+    , cargo
     , changes
     , courseTo
     , decoder
+    , encodeCargo
     , encodeQueueItem
     , encodeTarget
     , encodeTask
@@ -1370,6 +1372,17 @@ cargo =
         minerals
         (Decode.field "colonists" Decode.int)
         (Decode.field "fuel" Decode.int)
+
+
+encodeCargo : Cargo -> Encode.Value
+encodeCargo amounts =
+    Encode.object
+        [ ( "ironium", Encode.int amounts.minerals.ironium )
+        , ( "boranium", Encode.int amounts.minerals.boranium )
+        , ( "germanium", Encode.int amounts.minerals.germanium )
+        , ( "colonists", Encode.int amounts.colonists )
+        , ( "fuel", Encode.int amounts.fuel )
+        ]
 
 
 message : Decoder Message

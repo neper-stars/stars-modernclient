@@ -35,6 +35,6 @@ export async function openTurn(page, universe, turn) {
     },
     value: (name) => pane.locator("dt", { hasText: name }).locator("xpath=following-sibling::dd[1]"),
     orders: (count) => expect(page.getByRole("button", { name: count ? `Orders (${count})` : "Orders", exact: true })).toBeVisible(),
-    undo: () => page.getByRole("button", { name: "Undo", exact: true }).click(),
+    undo: () => page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click(),
   };
 }

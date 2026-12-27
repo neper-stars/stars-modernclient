@@ -3,6 +3,7 @@ module Main exposing (main)
 import Bridge exposing (RequestId)
 import Browser
 import Browser.Dom
+import Cargo
 import Command
 import Draft exposing (Draft)
 import Html exposing (Html, aside, button, div, h1, header, main_, nav, p, text)
@@ -102,6 +103,7 @@ type Dialog
     = NoDialog
     | ReviewDialog
     | ProductionDialog Producing
+    | CargoDialog Cargo.State
 
 
 {-| The planet as it was when the dialog opened, and what the player did since.
@@ -173,7 +175,9 @@ type Msg
     | Submit
     | OpenProduction Planet
     | ChangeProduction Production.Msg
-    | AcceptProduction
+    | OpenCargo Turn.Fleet Object
+    | ChangeCargo Cargo.Msg
+    | AcceptDialog
     | AcceptProductionAndOpen Planet
     | NoOp
 
@@ -417,13 +421,24 @@ update msg model =
                 _ ->
                     ( model, Cmd.none )
 
-        AcceptProduction ->
-            give (tentative model) { model | dialog = NoDialog }
+        OpenCargo fleet object ->
+            openFleetDialog msg (\{ turn } -> Cargo.init turn fleet object |> Maybe.map CargoDialog) model
+
+        ChangeCargo change ->
+            case model.dialog of
+                CargoDialog state ->
+                    ( { model | dialog = CargoDialog (Cargo.update change state) }, Cmd.none )
+
+                _ ->
+                    ( model, Cmd.none )
+
+        AcceptDialog ->
+            give (ordersOfDialog model.dialog) { model | dialog = NoDialog }
 
         AcceptProductionAndOpen planet ->
             let
                 ( accepted, cmd ) =
-                    update AcceptProduction model
+                    update AcceptDialog model
 
                 ( opened, focus ) =
                     update (Select (Object.Planet planet)) accepted |> Tuple.first |> update (OpenProduction planet)
@@ -796,11 +811,42 @@ keepDraft model =
 tentative : Model -> List Order
 tentative model =
     case model.dialog of
-        ProductionDialog { planet, economy, state } ->
-            Production.orders planet economy state
+        ProductionDialog _ ->
+            ordersOfDialog model.dialog
 
         _ ->
             []
+
+
+{-| What the player asks with OK.
+-}
+ordersOfDialog : Dialog -> List Order
+ordersOfDialog dialog =
+    case dialog of
+        ProductionDialog { planet, economy, state } ->
+            Production.orders planet economy state
+
+        CargoDialog state ->
+            Cargo.orders state
+
+        _ ->
+            []
+
+
+{-| Its dialog needs the turn with the last orders.
+-}
+openFleetDialog : Msg -> (Game -> Maybe Dialog) -> Model -> ( Model, Cmd Msg )
+openFleetDialog msg toDialog model =
+    if model.waiting || model.plotting /= Nothing then
+        ( { model | queued = model.queued ++ [ msg ] }, Cmd.none )
+
+    else
+        case model.game |> Maybe.andThen toDialog of
+            Just dialog ->
+                ( { model | dialog = dialog }, focusDialog )
+
+            Nothing ->
+                settle model
 
 
 {-| Asks the engine for the turn with the orders. Without any, it is the one of the server.
@@ -1058,6 +1104,9 @@ viewDialog model game =
                 game.turn
                 (Draft.orders game.draft)
 
+        CargoDialog state ->
+            Cargo.view { change = ChangeCargo, ok = AcceptDialog, cancel = CloseDialog } state
+
         ProductionDialog { planet, economy, state } ->
             let
                 now =
@@ -1077,7 +1126,7 @@ viewDialog model game =
                 present =
                     Maybe.withDefault economy now.economy
             in
-            Production.view { change = ChangeProduction, ok = AcceptProduction, cancel = CloseDialog, previous = goTo previous, next = goTo next } planet present state
+            Production.view { change = ChangeProduction, ok = AcceptDialog, cancel = CloseDialog, previous = goTo previous, next = goTo next } planet present state
 
 
 viewOpen : Model -> String -> Html Msg
@@ -1143,6 +1192,7 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                             , waypoint = waypoint
                             , production = ifOrders model game { change = OpenProduction, clear = \planet -> Give (Order.ChangeQueue planet.id []), packets = \planet target -> EditPlanet planet.id (SetPacketTarget target) }
                             , route = commandedFleet game |> Maybe.andThen (\{ number } -> ifOrders model game { edit = EditRoute number })
+                            , fleets = ifOrders model game { cargo = OpenCargo }
                             }
                             turn
                             object

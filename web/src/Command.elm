@@ -18,7 +18,7 @@ import WaypointTask
 
 
 {-| `previous` and `next` are the neighbours of the object in the report. `waypoint` is the selected one: 0 is where the
-fleet is. `production` and `route` are Nothing when the player cannot change anything. `mode` is what a click on
+fleet is. `production`, `route` and `fleets` are Nothing when the player cannot change anything. `mode` is what a click on
 the map does.
 -}
 type alias Config msg =
@@ -31,6 +31,7 @@ type alias Config msg =
     , setMode : MapMode -> msg
     , production : Maybe { change : Planet -> msg, clear : Planet -> msg, packets : Planet -> PacketTarget -> msg }
     , route : Maybe { edit : Route.Edit -> msg }
+    , fleets : Maybe { cargo : Fleet -> Object -> msg }
     }
 
 
@@ -255,12 +256,17 @@ fleetTiles config turn fleet orders cargo =
         Just planet ->
             div [ class "flex justify-between items-center" ]
                 [ span [ class "font-bold opacity-70" ] [ text ("Orbiting " ++ planet.name) ]
-                , button
-                    [ class "btn btn-sm"
-                    , disabled (planet.owner /= Just turn.player)
-                    , onClick (config.select (Object.Planet planet))
+                , div [ class "join" ]
+                    [ button
+                        [ class "join-item btn btn-sm"
+                        , disabled (planet.owner /= Just turn.player)
+                        , onClick (config.select (Object.Planet planet))
+                        ]
+                        [ text "Goto" ]
+                    , config.fleets
+                        |> Maybe.map (\actions -> button [ class "join-item btn btn-sm", disabled (orders.cargoCapacity == 0), onClick (actions.cargo fleet (Object.Planet planet)) ] [ text "Transfer" ])
+                        |> Maybe.withDefault (text "")
                     ]
-                    [ text "Goto" ]
                 ]
 
         Nothing ->
@@ -481,8 +487,31 @@ gauge { title, least, most, now } toMsg =
 
 
 fleetsHere : Config msg -> String -> Turn -> Object -> Html msg
-fleetsHere { select } title turn object =
+fleetsHere config title turn object =
     let
+        -- The fleet and the planet, or the fleet that receives the orders and the other one
+        cargo other =
+            case ( config.fleets, other, object ) of
+                ( Just actions, Object.Fleet fleet, Object.Planet _ ) ->
+                    if fleet.owner == turn.player && (fleet.orders |> Maybe.map (.cargoCapacity >> (<) 0) |> Maybe.withDefault False) then
+                        [ action "Cargo" other (actions.cargo fleet object) ]
+
+                    else
+                        []
+
+                ( Just actions, Object.Fleet { owner }, Object.Fleet fleet ) ->
+                    if owner == turn.player then
+                        [ action "Cargo" other (actions.cargo fleet other) ]
+
+                    else
+                        []
+
+                _ ->
+                    []
+
+        action name other msg =
+            button [ class "btn btn-xs", attribute "aria-label" (name ++ " " ++ Object.name turn other), onClick msg ] [ text name ]
+
         fleets =
             Object.at (Object.position object) turn |> List.filter (\other -> other /= object && Object.isFleet other)
     in
@@ -491,6 +520,12 @@ fleetsHere { select } title turn object =
 
     else
         Pane.section title
-            (ul [ class "flex flex-col items-start" ]
-                (List.map (\other -> li [] [ button [ class "link link-hover text-left", onClick (select other) ] [ text (Object.name turn other) ] ]) fleets)
+            (ul [ class "flex flex-col gap-1" ]
+                (List.map
+                    (\other ->
+                        li [ class "flex justify-between items-center gap-1" ]
+                            (button [ class "link link-hover text-left", onClick (config.select other) ] [ text (Object.name turn other) ] :: cargo other)
+                    )
+                    fleets
+                )
             )

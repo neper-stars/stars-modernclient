@@ -1,0 +1,50 @@
+import { expect, test } from "@playwright/test";
+import { openTurn } from "./turn.js";
+
+const open = async (page) => {
+  const turn = await openTurn(page, "driver/game.xy", "driver/game.m1");
+  await turn.command("Fleets", "Santa Maria #14");
+  return { ...turn, dialog: page.getByRole("dialog") };
+};
+
+test("cargo goes from a planet to a fleet, then to another one", async ({ page }) => {
+  const { dialog, orders, pane, undo } = await open(page);
+  const colonists = pane.locator("dt", { hasText: "Colonists" }).locator("xpath=following-sibling::dd[1]");
+  await expect(colonists).toHaveText("0kT");
+  await pane.getByRole("button", { name: "Transfer" }).click();
+  await expect(dialog).toHaveAttribute("aria-label", "Cargo Transfer");
+  await expect(dialog.getByText("Fuel")).toHaveCount(0);
+  const ours = dialog.getByLabel("Colonists of Santa Maria #14");
+  await dialog.getByRole("button", { name: "<- Colonists" }).click();
+  await expect(ours).toHaveText("1kT");
+  await dialog.getByRole("button", { name: "<- Colonists" }).click({ modifiers: ["Shift"] });
+  await expect(ours).toHaveText("11kT");
+  await dialog.getByRole("button", { name: "<- Colonists" }).click({ modifiers: ["Control"] });
+  await expect(dialog.getByText("Cargo Hold: 25 of 25kT")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "<- Ironium" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(colonists).toHaveText("25kT");
+  await orders(1);
+
+  // The slider gives, and the forecasts have the first transfer
+  await pane.getByRole("button", { name: "Cargo Santa Maria #18" }).click();
+  await dialog.getByRole("slider", { name: "Colonists" }).fill("10");
+  await expect(dialog.getByRole("button", { name: "-> Fuel" })).toBeDisabled(); // both tanks are full
+  await expect(dialog.getByLabel("Colonists of Santa Maria #18")).toHaveText("10kT");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(colonists).toHaveText("15kT");
+  await orders(2);
+  await page.getByRole("button", { name: "Orders (2)" }).click();
+  await expect(dialog).toContainText("Colonists: 25kT <- Hurl");
+  await expect(dialog).toContainText("Colonists: 10kT -> Santa Maria #18");
+  await page.keyboard.press("Escape");
+  await undo();
+  await expect(colonists).toHaveText("25kT");
+
+  // Cancel changes nothing
+  await pane.getByRole("button", { name: "Transfer" }).click();
+  await dialog.getByRole("button", { name: "-> Colonists" }).click();
+  await page.keyboard.press("Escape");
+  await expect(colonists).toHaveText("25kT");
+  await orders(1);
+});

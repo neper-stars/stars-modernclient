@@ -7,7 +7,7 @@ export default defineConfig({
   outputDir: "build/playwright",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
-  use: { baseURL: `http://127.0.0.1:${port}` },
+  use: { actionTimeout: 8000, baseURL: `http://127.0.0.1:${port}` },
   projects: [
     { name: "chromium", use: devices["Desktop Chrome"] },
     { name: "firefox", use: devices["Desktop Firefox"] },
