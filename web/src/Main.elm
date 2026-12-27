@@ -179,6 +179,7 @@ type Msg
     | SortReport Report.State
     | ChangeScores Scores.State
     | ChangeResearch Research.State
+    | DecideResearch Research.Decision
     | ChangeTechnologies Technologies.State
     | ShowTechnology String
     | ChangeDesigner Designer.Msg
@@ -421,6 +422,18 @@ update msg model =
 
         ChangeResearch research ->
             ( { model | research = research }, Cmd.none )
+
+        DecideResearch decision ->
+            if model.waiting || model.plotting /= Nothing then
+                ( { model | queued = model.queued ++ [ msg ] }, Cmd.none )
+
+            else
+                case model.game of
+                    Just { turn } ->
+                        give [ Order.ChangeResearch (Research.decide decision turn.research) ] model
+
+                    Nothing ->
+                        settle model
 
         ChangeTechnologies technologies ->
             ( { model | technologies = technologies }, Cmd.none )
@@ -1336,7 +1349,7 @@ view model =
                             div [ class "absolute inset-0 z-10" ] [ Scores.view ChangeScores game.turn model.scores ]
 
                         ResearchPage ->
-                            div [ class "absolute inset-0 z-10" ] [ Research.view { change = ChangeResearch, show = ShowTechnology, order = ifOrders model game (Order.ChangeResearch >> Give) } game.turn model.research ]
+                            div [ class "absolute inset-0 z-10" ] [ Research.view { change = ChangeResearch, show = ShowTechnology, order = ifOrders model game DecideResearch } game.turn model.research ]
 
                         TechnologiesPage ->
                             div [ class "absolute inset-0 z-10" ] [ Technologies.view ChangeTechnologies game.turn model.technologies ]

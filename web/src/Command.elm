@@ -293,7 +293,7 @@ fleetTiles config turn fleet orders cargo =
             div [ class "font-bold opacity-70" ] [ text "In Deep Space" ]
     , Pane.section "Fleet Waypoints" (waypoints config turn fleet orders cargo)
     , Pane.section "Waypoint Task"
-        (WaypointTask.view (config.route |> Maybe.map (\{ edit, zipOrders, customize } -> { set = Route.SetTask >> edit, zipOrders = zipOrders, customize = customize }))
+        (WaypointTask.view (config.route |> Maybe.map (\{ edit, zipOrders, customize } -> { set = Route.SetTask >> edit, change = Route.ChangeTask >> edit, zipOrders = zipOrders, customize = customize }))
             turn
             fleet
             (case selectedWaypoint config fleet of

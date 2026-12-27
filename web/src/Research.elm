@@ -1,4 +1,4 @@
-module Research exposing (State, benefits, init, timeText, view)
+module Research exposing (Decision(..), State, benefits, decide, init, timeText, view)
 
 {-| The research dialog of the original.
 -}
@@ -29,8 +29,33 @@ init =
 type alias Config msg =
     { change : State -> msg
     , show : String -> msg
-    , order : Maybe (Order.Research -> msg)
+    , order : Maybe (Decision -> msg)
     }
+
+
+{-| One choice, and not all of them: the player can make another one before the screen shows this one.
+-}
+type Decision
+    = Percent Int
+    | Current String
+    | Next String
+
+
+decide : Decision -> ResearchStatus -> Order.Research
+decide decision { percent, current, next } =
+    let
+        present =
+            { percent = percent, current = current, next = next }
+    in
+    case decision of
+        Percent new ->
+            { present | percent = new }
+
+        Current field ->
+            { present | current = field }
+
+        Next field ->
+            { present | next = field }
 
 
 view : Config msg -> Turn -> State -> Html msg
@@ -52,17 +77,9 @@ section title content =
     div [ class "flex flex-col gap-2 min-w-0" ] (h2 [ class "font-bold" ] [ text title ] :: content)
 
 
-decided : ResearchStatus -> Order.Research
-decided { percent, current, next } =
-    { percent = percent, current = current, next = next }
-
-
 viewStatus : Config msg -> ResearchStatus -> List (Html msg)
 viewStatus { order } research =
     let
-        present =
-            decided research
-
         choice field =
             label [ class "flex gap-2 items-center cursor-pointer" ]
                 [ input
@@ -72,7 +89,7 @@ viewStatus { order } research =
                     , checked (field.name == research.current)
                     , case order of
                         Just toMsg ->
-                            onCheck (\_ -> toMsg { present | current = field.name })
+                            onCheck (\_ -> toMsg (Current field.name))
 
                         Nothing ->
                             disabled True
@@ -118,9 +135,6 @@ viewStatus { order } research =
 viewCurrent : Config msg -> ResearchStatus -> List (Html msg)
 viewCurrent { order } research =
     let
-        present =
-            decided research
-
         choice next =
             option [ value next, selected (next == research.next) ] [ text (Format.field next) ]
     in
@@ -137,7 +151,7 @@ viewCurrent { order } research =
                     [ class "select select-sm w-auto"
                     , case order of
                         Just toMsg ->
-                            onInput (\next -> toMsg { present | next = next })
+                            onInput (Next >> toMsg)
 
                         Nothing ->
                             disabled True
@@ -153,9 +167,6 @@ viewCurrent { order } research =
 viewAllocation : Config msg -> ResearchStatus -> List (Html msg)
 viewAllocation { order } research =
     let
-        present =
-            decided research
-
         note has trait =
             if has then
                 p [ class "opacity-70" ] [ text ("Your race has " ++ trait) ]
@@ -180,7 +191,7 @@ viewAllocation { order } research =
                 , case order of
                     Just toMsg ->
                         -- When the player is done typing, not at each digit
-                        on "change" (targetValue |> Decode.map (\typed -> toMsg { present | percent = String.toInt typed |> Maybe.map (clamp 0 100) |> Maybe.withDefault research.percent }))
+                        on "change" (targetValue |> Decode.map (\typed -> String.toInt typed |> Maybe.map (clamp 0 100) |> Maybe.withDefault research.percent |> Percent |> toMsg))
 
                     Nothing ->
                         disabled True

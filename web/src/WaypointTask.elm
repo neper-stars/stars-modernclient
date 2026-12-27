@@ -28,6 +28,7 @@ type alias Place =
 -}
 type alias Config msg =
     { set : Maybe Task -> msg
+    , change : (Task -> Task) -> msg
     , zipOrders : List ZipOrder
     , customize : List TransportOrder -> msg
     }
@@ -151,13 +152,24 @@ parameters config turn fleet task =
                 within range =
                     range |> Maybe.map (\distance -> "within " ++ String.fromInt distance ++ " l.y.") |> Maybe.withDefault "any enemy"
 
+                changePatrol new =
+                    config.change
+                        (\present ->
+                            case present of
+                                Patrol now ->
+                                    Patrol (new now)
+
+                                _ ->
+                                    present
+                        )
+
                 warp speed =
                     speed |> Maybe.map (\factor -> "Warp " ++ String.fromInt factor) |> Maybe.withDefault "Automatic"
             in
             [ row "Intercept"
-                (choose "Intercept" (List.map (\range -> ( within range, range )) (List.map ((*) 50 >> Just) (List.range 1 11) ++ [ Nothing ])) (within patrol.range) (\range -> set (Patrol { patrol | range = range })))
+                (choose "Intercept" (List.map (\range -> ( within range, range )) (List.map ((*) 50 >> Just) (List.range 1 11) ++ [ Nothing ])) (within patrol.range) (\range -> changePatrol (\now -> { now | range = range })))
             , row "Warp Factor"
-                (choose "Warp Factor of the patrol" (List.map (\speed -> ( warp speed, speed )) (Nothing :: List.map Just (List.range 1 10))) (warp patrol.warp) (\speed -> set (Patrol { patrol | warp = speed })))
+                (choose "Warp Factor of the patrol" (List.map (\speed -> ( warp speed, speed )) (Nothing :: List.map Just (List.range 1 10))) (warp patrol.warp) (\speed -> changePatrol (\now -> { now | warp = speed })))
             ]
 
         Transfer to ->
@@ -192,16 +204,24 @@ transport config fleet list =
                 [ Fuel, Ironium, Boranium, Germanium, Colonists ]
 
         change cargo new =
-            [ Ironium, Boranium, Germanium, Colonists, Fuel ]
-                |> List.filterMap
-                    (\one ->
-                        if one == cargo then
-                            new
+            config.change
+                (\present ->
+                    case present of
+                        Transport now ->
+                            [ Ironium, Boranium, Germanium, Colonists, Fuel ]
+                                |> List.filterMap
+                                    (\one ->
+                                        if one == cargo then
+                                            new (orderFor one now)
 
-                        else
-                            orderFor one list
-                    )
-                |> set
+                                        else
+                                            orderFor one now
+                                    )
+                                |> Transport
+
+                        _ ->
+                            present
+                )
 
         zip title orders =
             button [ type_ "button", class "join-item grow btn btn-xs px-1", classList [ ( "btn-primary", orders == list && not (List.isEmpty orders) ) ], onClick (set orders) ] [ text title ]
@@ -220,7 +240,7 @@ orderFor cargo =
     List.filter (.cargo >> (==) cargo) >> List.head
 
 
-cargoRow : CargoKind -> Maybe TransportOrder -> (Maybe TransportOrder -> msg) -> Html msg
+cargoRow : CargoKind -> Maybe TransportOrder -> ((Maybe TransportOrder -> Maybe TransportOrder) -> msg) -> Html msg
 cargoRow cargo order set =
     let
         title =
@@ -231,15 +251,12 @@ cargoRow cargo order set =
                 :: List.map (\action -> ( Orders.actionName cargo action, Just action ))
                     [ LoadAll, UnloadAll, LoadExactly, UnloadExactly, FillTo, WaitFor, LoadDunnage, SetAmountTo, SetWaypointTo ]
 
-        amount =
-            order |> Maybe.map .amount |> Maybe.withDefault 0
-
-        with action =
+        with now action =
             { cargo = cargo
             , action = action
             , amount =
                 if hasAmount action then
-                    clamp 0 (most action) amount
+                    now |> Maybe.map .amount |> Maybe.withDefault 0 |> clamp 0 (most action)
 
                 else
                     0
@@ -247,7 +264,7 @@ cargoRow cargo order set =
     in
     div [ class "flex gap-1 items-center" ]
         [ span [ class "w-24 shrink-0", class (Pane.mineralText cargo) ] [ text title ]
-        , div [ class "grow min-w-0" ] [ choose title actions (order |> Maybe.map (.action >> Orders.actionName cargo) |> Maybe.withDefault "(no action)") (Maybe.map with >> set) ]
+        , div [ class "grow min-w-0" ] [ choose title actions (order |> Maybe.map (.action >> Orders.actionName cargo) |> Maybe.withDefault "(no action)") (\action -> set (\now -> Maybe.map (with now) action)) ]
         , case order of
             Just present ->
                 if hasAmount present.action then
@@ -257,7 +274,7 @@ cargoRow cargo order set =
                             , attribute "inputmode" "numeric"
                             , attribute "aria-label" ("Amount of " ++ title)
                             , value (String.fromInt present.amount)
-                            , on "change" (targetValue |> Decode.map (\typed -> set (Just { present | amount = String.toInt (String.trim typed) |> Maybe.withDefault present.amount |> clamp 0 (most present.action) })))
+                            , on "change" (targetValue |> Decode.map (\typed -> set (Maybe.map (\now -> { now | amount = String.toInt (String.trim typed) |> Maybe.withDefault now.amount |> clamp 0 (most now.action) }))))
                             ]
                             []
                         , text (unit present)

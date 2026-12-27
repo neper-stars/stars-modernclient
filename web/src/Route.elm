@@ -10,7 +10,8 @@ import Turn exposing (Fleet, Point, Target, TargetKind(..), Task(..), Turn)
 
 
 {-| A new waypoint comes after the selected one. In a hurry, the fleet goes as fast as its fuel allows. After a waypoint is
-deleted, the previous one can be selected instead of the next one.
+deleted, the previous one can be selected instead of the next one. `ChangeTask` is for a part of the task: the player can
+change another part before the screen shows this one.
 -}
 type Edit
     = Add { to : Target, hurry : Bool }
@@ -18,6 +19,7 @@ type Edit
     | Delete { previous : Bool }
     | SetWarp { warp : Int, stargate : Bool }
     | SetTask (Maybe Task)
+    | ChangeTask (Task -> Task)
     | SetRepeat Bool
 
 
@@ -143,6 +145,13 @@ edit turn waypoint change fleet =
 
             else
                 withLeg (\leg -> { leg | task = task, to = mergeTarget turn fleet task leg.to })
+
+        ChangeTask new ->
+            if waypoint == 0 then
+                route.here |> Maybe.andThen (\task -> done { route | here = Just (new task) })
+
+            else
+                withLeg (\leg -> { leg | task = Maybe.map new leg.task })
 
         SetRepeat repeat ->
             done { route | repeat = repeat }
