@@ -40,6 +40,8 @@ type alias Config msg =
             , splitAll : Fleet -> msg
             , merge : Fleet -> msg
             , rename : Fleet -> msg
+            , battlePlan : Fleet -> Int -> msg
+            , battlePlans : Fleet -> msg
             }
     }
 
@@ -325,8 +327,14 @@ composition config turn fleet orders =
     div [ class "flex flex-col gap-1" ]
         [ Pane.rows
             (List.map (\{ name, ships } -> ( name, number ships )) fleet.composition
-                ++ [ ( "Battle Plan", Turn.battlePlanName turn orders.battlePlan )
-                   , ( "Est. Range", orders.range |> Maybe.map (\distance -> number distance ++ " l.y.") |> Maybe.withDefault "Infinite" )
+                ++ (case config.fleets of
+                        Just _ ->
+                            []
+
+                        Nothing ->
+                            [ ( "Battle Plan", Turn.battlePlanName turn orders.battlePlan ) ]
+                   )
+                ++ [ ( "Est. Range", orders.range |> Maybe.map (\distance -> number distance ++ " l.y.") |> Maybe.withDefault "Infinite" )
                    , ( "Percent Cloaked"
                      , if orders.cloak == 0 then
                         "None"
@@ -336,6 +344,23 @@ composition config turn fleet orders =
                      )
                    ]
             )
+        , case config.fleets of
+            Just { battlePlan, battlePlans } ->
+                div [ class "flex flex-col gap-1" ]
+                    [ span [ class "opacity-70" ] [ text "Battle Plan:" ]
+                    , div [ class "flex gap-1" ]
+                        [ select
+                            [ class "select select-sm grow min-w-0 pointer-coarse:select-md"
+                            , attribute "aria-label" "Battle Plan"
+                            , on "change" (Decode.andThen (String.toInt >> Maybe.map (battlePlan fleet >> Decode.succeed) >> Maybe.withDefault (Decode.fail "not a plan")) targetValue)
+                            ]
+                            (List.map (\{ id, strategy } -> option [ value (String.fromInt id), selected (id == orders.battlePlan) ] [ text strategy.name ]) turn.battlePlans)
+                        , button [ class "btn btn-sm", onClick (battlePlans fleet) ] [ text "Battle Plans..." ]
+                        ]
+                    ]
+
+            Nothing ->
+                text ""
         , case config.fleets of
             Just { ships, splitAll, merge } ->
                 let

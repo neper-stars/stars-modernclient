@@ -25,7 +25,12 @@ repeated key =
 suite : Test
 suite =
     describe "Keyboard.action"
-        [ test "views and switches of the original" <|
+        [ test "F4 and F6 open the designs and the battle plans, as in the original" <|
+            \() ->
+                [ press "F4" "F4", press "F6" "F6" ]
+                    |> List.map Keyboard.action
+                    |> Expect.equal [ Just OpenDesigner, Just OpenBattlePlans ]
+        , test "views and switches of the original" <|
             \() ->
                 [ press "Digit1" "1", press "Digit6" "6", press "Digit7" "7", press "Digit0" "0", press "Digit0" ")" |> shifted ]
                     |> List.map Keyboard.action

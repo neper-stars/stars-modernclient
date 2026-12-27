@@ -1,5 +1,6 @@
 module Main exposing (main)
 
+import BattlePlans
 import Bridge exposing (RequestId)
 import Browser
 import Browser.Dom
@@ -118,6 +119,7 @@ type Dialog
     | MergeDialog MergeFleets.State
     | RenameDialog { fleet : Int, before : String, name : String }
     | ZipOrdersDialog ZipOrders.Editor
+    | BattlePlansDialog BattlePlans.State
     | QuestionDialog (Dialog.Question Msg)
 
 
@@ -215,6 +217,8 @@ type Msg
     | ChangeMerge MergeFleets.Msg
     | OpenRename Turn.Fleet
     | ChangeName String
+    | OpenBattlePlans
+    | ChangeBattlePlans BattlePlans.Msg
     | AcceptDialog
     | AcceptProductionAndOpen Planet
     | NoOp
@@ -265,6 +269,13 @@ escape dialog =
 
             else
                 Just CloseDialog
+
+        BattlePlansDialog { step } ->
+            if step == BattlePlans.Looking then
+                Just CloseDialog
+
+            else
+                Just (ChangeBattlePlans BattlePlans.Back)
 
         _ ->
             Just CloseDialog
@@ -649,6 +660,54 @@ update msg model =
 
                 _ ->
                     ( model, Cmd.none )
+
+        -- With the plan of the fleet that receives the orders, like the original
+        OpenBattlePlans ->
+            let
+                plan =
+                    model.game |> Maybe.andThen commandedFleet |> Maybe.andThen .orders |> Maybe.map .battlePlan |> Maybe.withDefault 0
+            in
+            ( { model | dialog = BattlePlansDialog (BattlePlans.init plan) }, focusDialog )
+
+        ChangeBattlePlans change ->
+            case ( model.dialog, model.game ) of
+                ( BattlePlansDialog state, Just { turn } ) ->
+                    if model.waiting || model.plotting /= Nothing then
+                        ( { model | queued = model.queued ++ [ msg ] }, Cmd.none )
+
+                    else
+                        let
+                            ( changed, orders ) =
+                                BattlePlans.update turn change state
+
+                            shown =
+                                { model | dialog = BattlePlansDialog changed }
+
+                            focus =
+                                if changed.step == BattlePlans.Looking && state.step == BattlePlans.Looking || isTyping change then
+                                    Cmd.none
+
+                                else
+                                    focusDialog
+
+                            isTyping one =
+                                case one of
+                                    BattlePlans.ChangeName _ ->
+                                        True
+
+                                    _ ->
+                                        False
+                        in
+                        (if List.isEmpty orders then
+                            settle shown
+
+                         else
+                            give orders shown
+                        )
+                            |> Tuple.mapSecond (\cmd -> Cmd.batch [ cmd, focus ])
+
+                _ ->
+                    settle model
 
         AcceptDialog ->
             give (ordersOfDialog model.dialog) { model | dialog = NoDialog }
@@ -1220,6 +1279,9 @@ press action model =
         Keyboard.OpenDesigner ->
             update (Show DesignerPage) model
 
+        Keyboard.OpenBattlePlans ->
+            update OpenBattlePlans model
+
         Keyboard.SelectFirst ->
             case model.game |> Maybe.andThen (\{ turn, map } -> Object.first (Map.selected map) turn) of
                 Just object ->
@@ -1244,7 +1306,7 @@ view model =
                 text ""
 
               else
-                nav [ class "join max-md:order-last max-w-full overflow-x-auto" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets", viewTab model.page (ReportPage Report.Battles) "Battles", viewTab model.page ScoresPage "Score", viewTab model.page ResearchPage "Research", viewTab model.page DesignerPage "Ship Design", viewTab model.page TechnologiesPage "Technology Browser", viewTab model.page RacePage "Race" ]
+                nav [ class "join max-md:order-last max-w-full overflow-x-auto" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets", viewTab model.page (ReportPage Report.Battles) "Battles", viewTab model.page ScoresPage "Score", viewTab model.page ResearchPage "Research", viewTab model.page DesignerPage "Ship Design", button [ class "join-item btn btn-sm", onClick OpenBattlePlans ] [ text "Battle Plans" ], viewTab model.page TechnologiesPage "Technology Browser", viewTab model.page RacePage "Race" ]
             , model.game |> Maybe.map (viewOrders model) |> Maybe.withDefault (text "")
             , if model.choosesTurn then
                 viewOpen model "Open..."
@@ -1368,6 +1430,12 @@ viewDialog model game =
                 { received = game.received, turn = game.turn }
                 (Draft.orders game.draft)
 
+        BattlePlansDialog state ->
+            BattlePlans.view
+                { change = ifOrders model game ChangeBattlePlans, choose = BattlePlans.Choose >> ChangeBattlePlans, close = CloseDialog }
+                game.turn
+                state
+
         QuestionDialog question ->
             Dialog.ask { answer = Answer, no = CloseDialog } question
 
@@ -1487,7 +1555,7 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                             , waypoint = waypoint
                             , production = ifOrders model game { change = OpenProduction, clear = \planet -> Give (Order.ChangeQueue planet.id []), packets = \planet target -> EditPlanet planet.id (SetPacketTarget target) }
                             , route = commandedFleet game |> Maybe.andThen (\{ number } -> ifOrders model game { edit = EditRoute number, zipOrders = ZipOrders.all model.settings.zipOrders, customize = OpenZipOrders })
-                            , fleets = ifOrders model game { cargo = OpenCargo, gift = OpenGift, ships = OpenShips, splitAll = SplitAll, merge = OpenMerge, rename = OpenRename }
+                            , fleets = ifOrders model game { cargo = OpenCargo, gift = OpenGift, ships = OpenShips, splitAll = SplitAll, merge = OpenMerge, rename = OpenRename, battlePlan = \{ number } plan -> Give (Order.UseBattlePlan { fleet = number, plan = plan }), battlePlans = always OpenBattlePlans }
                             }
                             turn
                             object

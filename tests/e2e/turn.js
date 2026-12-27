@@ -29,7 +29,7 @@ export async function openTurn(page, universe, turn) {
     // From the report, that covers the map until Escape
     command: async (report, name) => {
       await page.getByRole("button", { name: report, exact: true }).click();
-      await page.getByRole("button", { name, exact: true }).click();
+      await page.getByRole("table").getByRole("button", { name, exact: true }).click();
       await page.keyboard.press("Escape");
       await expect(pane.getByRole("heading", { level: 2 })).toHaveText(name);
     },

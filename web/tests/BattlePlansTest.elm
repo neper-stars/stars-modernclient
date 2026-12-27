@@ -1,0 +1,72 @@
+module BattlePlansTest exposing (suite)
+
+import BattlePlans exposing (Msg(..), Step(..))
+import Example
+import Expect
+import Json.Decode as Decode
+import Order exposing (Order(..))
+import Test exposing (Test, describe, test)
+import Turn exposing (Turn)
+
+
+{-| Nothing if the turn cannot be read.
+-}
+withTurn : (Turn -> Expect.Expectation) -> () -> Expect.Expectation
+withTurn check () =
+    case Decode.decodeString Turn.decoder Example.turn of
+        Ok turn ->
+            check turn
+
+        Err error ->
+            Expect.fail (Decode.errorToString error)
+
+
+names : List Order -> List ( Int, String )
+names =
+    List.filterMap
+        (\order ->
+            case order of
+                ChangeBattlePlan { id, strategy } ->
+                    Just ( id, strategy.name )
+
+                _ ->
+                    Nothing
+        )
+
+
+suite : Test
+suite =
+    describe "Battle plans"
+        [ test "a copy has the first free ID and another name, that the player can change" <|
+            withTurn
+                (\turn ->
+                    let
+                        without =
+                            { turn | battlePlans = List.filter (.id >> (/=) 2) turn.battlePlans }
+                    in
+                    BattlePlans.update without Copy (BattlePlans.init 1)
+                        |> Tuple.mapSecond names
+                        |> Expect.equal ( { plan = 2, step = Naming "Kill Starbase (2)" }, [ ( 2, "Kill Starbase (2)" ) ] )
+                )
+        , test "a name without change orders nothing" <|
+            withTurn
+                (\turn ->
+                    [ "Sniper ", "Hunter" ]
+                        |> List.map (\name -> BattlePlans.update turn AcceptName { plan = 3, step = Naming name } |> Tuple.second |> names)
+                        |> Expect.equal [ [], [ ( 3, "Hunter" ) ] ]
+                )
+        , test "only the deletion of a plan that fleets use needs an answer" <|
+            withTurn
+                (\turn ->
+                    let
+                        using =
+                            { turn | fleets = List.map (\fleet -> { fleet | orders = Maybe.map (\orders -> { orders | battlePlan = 4 }) fleet.orders }) turn.fleets }
+                    in
+                    Expect.all
+                        [ \_ -> BattlePlans.update turn Delete (BattlePlans.init 4) |> Expect.equal ( BattlePlans.init 3, [ DeleteBattlePlan 4 ] )
+                        , \_ -> BattlePlans.update using Delete (BattlePlans.init 4) |> Expect.equal ( { plan = 4, step = Deleting }, [] )
+                        , \_ -> BattlePlans.update using ConfirmDelete { plan = 4, step = Deleting } |> Expect.equal ( BattlePlans.init 3, [ DeleteBattlePlan 4 ] )
+                        ]
+                        ()
+                )
+        ]
