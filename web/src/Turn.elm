@@ -1,6 +1,7 @@
 module Turn exposing
     ( Cargo
     , Course
+    , Environment
     , Fleet
     , Installations
     , Minefield
@@ -10,15 +11,20 @@ module Turn exposing
     , PlanetId(..)
     , Player
     , Point
+    , Race
+    , Range
+    , Relation(..)
     , Salvage
     , Scanner
     , SeenFleet
+    , Terraformed
     , Trader
     , Turn
     , Waypoint
     , Wormhole
     , decoder
     , playerName
+    , relation
     )
 
 {-| What the player knows this year, as described in engine/game/turn.go.
@@ -31,6 +37,7 @@ type alias Turn =
     { game : String
     , year : Int
     , player : Int
+    , race : Race
     , players : List Player
     , planets : List Planet
     , fleets : List Fleet
@@ -46,6 +53,39 @@ type alias Turn =
 type alias Player =
     { id : Int
     , name : String
+    , relation : Relation
+    }
+
+
+{-| What the player decided about somebody.
+-}
+type Relation
+    = Self
+    | Friend
+    | Neutral
+    | Enemy
+
+
+{-| Where the race of the player can live. Nothing when it is immune.
+-}
+type alias Race =
+    { gravity : Maybe Range
+    , temperature : Maybe Range
+    , radiation : Maybe Range
+    , terraformsAtOnce : Bool
+    }
+
+
+type alias Range =
+    { low : Int, high : Int }
+
+
+{-| From 0 to 100. The module Environment converts them to the units of the game.
+-}
+type alias Environment =
+    { gravity : Int
+    , temperature : Int
+    , radiation : Int
     }
 
 
@@ -74,6 +114,8 @@ type alias Planet =
     , starbase : Bool
     , population : Int
     , value : Maybe Int
+    , terraformed : Maybe Terraformed
+    , environment : Maybe Environment
     , concentration : Maybe Minerals
     , surface : Maybe Minerals
     , installations : Maybe Installations
@@ -84,6 +126,14 @@ type alias Minerals =
     { ironium : Int
     , boranium : Int
     , germanium : Int
+    }
+
+
+{-| What a planet can become with the present technology of the player.
+-}
+type alias Terraformed =
+    { value : Int
+    , environment : Environment
     }
 
 
@@ -175,6 +225,17 @@ playerName turn id =
         |> Maybe.withDefault ("Player " ++ String.fromInt (id + 1))
 
 
+{-| Somebody the player never met is neutral, as in the game.
+-}
+relation : Turn -> Int -> Relation
+relation turn id =
+    turn.players
+        |> List.filter (\other -> other.id == id)
+        |> List.head
+        |> Maybe.map .relation
+        |> Maybe.withDefault Neutral
+
+
 
 -- JSON
 
@@ -183,7 +244,7 @@ playerName turn id =
 -}
 schema : Int
 schema =
-    2
+    3
 
 
 decoder : Decoder Turn
@@ -210,6 +271,7 @@ turnDecoder =
         |> field "game" Decode.string
         |> field "year" Decode.int
         |> field "player" Decode.int
+        |> field "race" race
         |> field "players" (Decode.list player)
         |> field "planets" (Decode.list planet)
         |> field "fleets" (Decode.list fleet)
@@ -223,9 +285,53 @@ turnDecoder =
 
 player : Decoder Player
 player =
-    Decode.map2 Player
+    Decode.map3 Player
         (Decode.field "id" Decode.int)
         (Decode.field "name" Decode.string)
+        (Decode.field "relation" (Decode.andThen relationNamed Decode.string))
+
+
+relationNamed : String -> Decoder Relation
+relationNamed name =
+    case name of
+        "self" ->
+            Decode.succeed Self
+
+        "friend" ->
+            Decode.succeed Friend
+
+        "neutral" ->
+            Decode.succeed Neutral
+
+        "enemy" ->
+            Decode.succeed Enemy
+
+        _ ->
+            Decode.fail ("Unknown relation: " ++ name)
+
+
+race : Decoder Race
+race =
+    Decode.map4 Race
+        (Decode.field "gravity" (Decode.nullable range))
+        (Decode.field "temperature" (Decode.nullable range))
+        (Decode.field "radiation" (Decode.nullable range))
+        (Decode.field "terraformsAtOnce" Decode.bool)
+
+
+range : Decoder Range
+range =
+    Decode.map2 Range
+        (Decode.field "low" Decode.int)
+        (Decode.field "high" Decode.int)
+
+
+environment : Decoder Environment
+environment =
+    Decode.map3 Environment
+        (Decode.field "gravity" Decode.int)
+        (Decode.field "temperature" Decode.int)
+        (Decode.field "radiation" Decode.int)
 
 
 planet : Decoder Planet
@@ -239,9 +345,18 @@ planet =
         |> field "starbase" Decode.bool
         |> field "population" Decode.int
         |> field "value" (Decode.nullable Decode.int)
+        |> field "terraformed" (Decode.nullable terraformed)
+        |> field "environment" (Decode.nullable environment)
         |> field "concentration" (Decode.nullable minerals)
         |> field "surface" (Decode.nullable minerals)
         |> field "installations" (Decode.nullable installations)
+
+
+terraformed : Decoder Terraformed
+terraformed =
+    Decode.map2 Terraformed
+        (Decode.field "value" Decode.int)
+        (Decode.field "environment" environment)
 
 
 installations : Decoder Installations

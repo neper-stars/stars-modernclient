@@ -65,6 +65,7 @@ func Load(universe, turn []byte) (result *game.Turn, err error) {
 		Game:       strings.TrimRight(gs.GameName, "\x00"), // the file has a field of fixed size
 		Year:       firstYear + int(gs.Turn),
 		Player:     player,
+		Race:       r.race(),
 		Players:    r.players(),
 		Planets:    r.planets(),
 		Fleets:     r.fleets(),

@@ -23,10 +23,39 @@ func (r reader) mine(owner int) bool { return owner == r.player.PlayerNumber }
 func (r reader) players() []game.Player {
 	list := []game.Player{}
 	for _, p := range r.store.AllPlayers() {
-		list = append(list, game.Player{ID: p.PlayerNumber, Name: p.NamePlural})
+		list = append(list, game.Player{ID: p.PlayerNumber, Name: p.NamePlural, Relation: r.relation(p.PlayerNumber)})
 	}
 	slices.SortFunc(list, func(a, b game.Player) int { return cmp.Compare(a.ID, b.ID) })
 	return list
+}
+
+func (r reader) relation(player int) game.Relation {
+	if r.mine(player) {
+		return game.Self
+	}
+	switch r.player.GetRelationTo(player) {
+	case blocks.StoredRelationFriend:
+		return game.Friend
+	case blocks.StoredRelationEnemy:
+		return game.Enemy
+	default:
+		return game.Neutral
+	}
+}
+
+func (r reader) race() game.Race {
+	hab := r.player.Hab
+	race := game.Race{TerraformsAtOnce: r.player.PRT == blocks.PRTClaimAdjuster}
+	if !hab.IsGravityImmune() {
+		race.Gravity = &game.Range{Low: hab.GravityLow, High: hab.GravityHigh}
+	}
+	if !hab.IsTemperatureImmune() {
+		race.Temperature = &game.Range{Low: hab.TemperatureLow, High: hab.TemperatureHigh}
+	}
+	if !hab.IsRadiationImmune() {
+		race.Radiation = &game.Range{Low: hab.RadiationLow, High: hab.RadiationHigh}
+	}
+	return race
 }
 
 func (r reader) planets() []game.Planet {
@@ -51,6 +80,11 @@ func (r reader) planet(p *store.PlanetEntity) game.Planet {
 	if p.CanSeeEnvironment() {
 		value := p.HabitabilityValue(r.store, r.player)
 		planet.Value = &value
+		planet.Terraformed = &game.Terraformed{
+			Value: p.TerraformedHabitabilityValue(r.store, r.player), Environment: environment(p.TerraformedEnvironment(r.player)),
+		}
+		present := environment(p.Environment())
+		planet.Environment = &present
 		planet.Concentration = &game.Minerals{Ironium: p.IroniumConc, Boranium: p.BoraniumConc, Germanium: p.GermaniumConc}
 	}
 	if block != nil && block.HasSurfaceMinerals {
@@ -64,6 +98,10 @@ func (r reader) planet(p *store.PlanetEntity) game.Planet {
 		planet.Population = block.PopEstimate
 	}
 	return planet
+}
+
+func environment(e store.Environment) game.Environment {
+	return game.Environment{Gravity: e.Gravity, Temperature: e.Temperature, Radiation: e.Radiation}
 }
 
 // planetBlock returns nil when the planet is only known from the map.

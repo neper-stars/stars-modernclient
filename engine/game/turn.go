@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 2
+const Schema = 3
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -15,6 +15,9 @@ type Turn struct {
 	Game   string `json:"game"`
 	Year   int    `json:"year"`
 	Player int    `json:"player"` // an ID of Players
+
+	// Race is what the race of the player tolerates.
+	Race Race `json:"race"`
 
 	Players    []Player    `json:"players"`
 	Planets    []Planet    `json:"planets"`
@@ -31,6 +34,43 @@ type Turn struct {
 type Player struct {
 	ID   int    `json:"id"` // from 0, displayed as ID+1
 	Name string `json:"name"`
+	// Relation is what the player decided about them. It is Self for the player.
+	Relation Relation `json:"relation"`
+}
+
+// Relation is how the player treats somebody.
+type Relation string
+
+// The relations.
+const (
+	Self    Relation = "self"
+	Friend  Relation = "friend"
+	Neutral Relation = "neutral"
+	Enemy   Relation = "enemy"
+)
+
+// Race is where the race of the player can live. A factor is nil when the race is immune to it.
+type Race struct {
+	Gravity     *Range `json:"gravity"`
+	Temperature *Range `json:"temperature"`
+	Radiation   *Range `json:"radiation"`
+	// TerraformsAtOnce is true for the race that needs no time to terraform: only
+	// the terraformed value of planets matters to it.
+	TerraformsAtOnce bool `json:"terraformsAtOnce"`
+}
+
+// Range is in the unit of Environment.
+type Range struct {
+	Low  int `json:"low"`
+	High int `json:"high"`
+}
+
+// Environment is the conditions on a planet, each from 0 to 100. The interface
+// displays them in g, degrees and mR.
+type Environment struct {
+	Gravity     int `json:"gravity"`
+	Temperature int `json:"temperature"`
+	Radiation   int `json:"radiation"`
 }
 
 // Point is a place on the map.
@@ -64,13 +104,23 @@ type Planet struct {
 	// Population is exact for the planets of the player, and approximate for others.
 	Population int `json:"population"`
 	// Value is what the planet is worth for the race of the player, in percent. Nil
-	// for the planets that were never scanned, like Concentration.
-	Value         *int      `json:"value"`
-	Concentration *Minerals `json:"concentration"`
+	// for the planets that were never scanned, like Environment and Concentration.
+	Value *int `json:"value"`
+	// Terraformed is the planet after all the terraforming that the player can do
+	// with their present technology.
+	Terraformed   *Terraformed `json:"terraformed"`
+	Environment   *Environment `json:"environment"`
+	Concentration *Minerals    `json:"concentration"`
 	// Surface is nil when the player does not know it.
 	Surface *Minerals `json:"surface"`
 	// Installations is nil for the planets of others.
 	Installations *Installations `json:"installations"`
+}
+
+// Terraformed is what a planet can become.
+type Terraformed struct {
+	Value       int         `json:"value"`
+	Environment Environment `json:"environment"`
 }
 
 // Installations are what the player built on a planet.

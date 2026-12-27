@@ -32,6 +32,8 @@ suite =
                                         , starbase = False
                                         , population = 0
                                         , value = Nothing
+                                        , terraformed = Nothing
+                                        , environment = Nothing
                                         , concentration = Nothing
                                         , surface = Nothing
                                         , installations = Nothing
@@ -40,6 +42,7 @@ suite =
                             , .fleets >> List.length >> Expect.equal 14
                             , .minefields >> List.map .radius >> Expect.equal [ 79, 54 ]
                             , \t -> Turn.playerName t 1 |> Expect.equal "Halflings"
+                            , \t -> [ 0, 9 ] |> List.map (Turn.relation t) |> Expect.equal [ Turn.Self, Turn.Neutral ]
                             ]
                             turn
 
@@ -47,6 +50,6 @@ suite =
                         Expect.fail (Decode.errorToString error)
         , test "refuses another version" <|
             \() ->
-                Decode.decodeString Turn.decoder (String.replace "\"schema\":2" "\"schema\":1" Example.turn)
+                Decode.decodeString Turn.decoder (String.replace "\"schema\":3" "\"schema\":1" Example.turn)
                     |> Expect.err
         ]

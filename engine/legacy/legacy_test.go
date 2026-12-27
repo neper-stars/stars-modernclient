@@ -51,6 +51,13 @@ func TestLoad(t *testing.T) {
 	assert.Equal(t, 134000, sparta.Population)
 	require.NotNil(t, sparta.Value)
 	assert.Equal(t, 69, *sparta.Value)
+	require.NotNil(t, sparta.Terraformed)
+	assert.Equal(t, 76, sparta.Terraformed.Value)
+	// 4.88g, 64°C and 23mR. The interface converts them.
+	assert.Equal(t, &game.Environment{Gravity: 87, Temperature: 66, Radiation: 23}, sparta.Environment)
+	assert.Nil(t, turn.Race.Gravity, "immune")
+	assert.Equal(t, &game.Range{Low: 12, High: 88}, turn.Race.Temperature)
+	assert.Equal(t, game.Self, turn.Players[0].Relation)
 }
 
 // What the file has, but the game does not show.

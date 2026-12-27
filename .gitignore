@@ -25,3 +25,6 @@ tests-coverage.*
 
 # personal settings of Claude Code
 .claude/settings.local.json
+# To try a local copy of houston
+go.work
+go.work.sum
