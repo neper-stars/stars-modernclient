@@ -71,7 +71,7 @@ type alias Handle =
 
 
 type alias Keys =
-    { shift : Bool, alt : Bool }
+    { shift : Bool, ctrl : Bool, alt : Bool }
 
 
 type alias Pointer =
@@ -89,12 +89,13 @@ type Event
     | DroppedWaypoint Int Click
 
 
-{-| `place` is under the pointer, and `objects` are those of the nearest place. `isNear` tells if the pointer is close enough to
+{-| `place` is under the pointer, and `objects` are those of the nearest place. `planet` is the nearest one. `isNear` tells if the pointer is close enough to
 another place.
 -}
 type alias Click =
     { place : Point
     , objects : List Object
+    , planet : Maybe Turn.Planet
     , isNear : Point -> Bool
     , keys : Keys
     }
@@ -271,9 +272,14 @@ event turn msg model =
                 ( Just at, Just one ) ->
                     let
                         clickAt point =
+                            let
+                                away other =
+                                    distance point (Viewport.toScreen now other)
+                            in
                             { place = Viewport.fromScreen now point
                             , objects = Object.near (reach one) now point turn
-                            , isNear = \other -> distance point (Viewport.toScreen now other) <= reach one
+                            , planet = turn.planets |> List.filter (\{ position } -> away position <= reach one) |> List.sortBy (.position >> away) |> List.head
+                            , isNear = \other -> away other <= reach one
                             , keys = one.keys
                             }
                     in
@@ -735,7 +741,7 @@ pointer =
         pointerId
         (Decode.field "pointerType" (Decode.map ((==) "touch") Decode.string))
         offset
-        (Decode.map2 Keys (Decode.field "shiftKey" Decode.bool) (Decode.field "altKey" Decode.bool))
+        (Decode.map3 Keys (Decode.field "shiftKey" Decode.bool) (Decode.field "ctrlKey" Decode.bool) (Decode.field "altKey" Decode.bool))
 
 
 pointerId : Decoder Int

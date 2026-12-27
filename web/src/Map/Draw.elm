@@ -138,7 +138,7 @@ draw settings size viewport ({ selected } as marked) turn =
 
           else
             []
-        , drawCommanded project marked
+        , drawCommanded project turn marked
         , drawSelected viewport.scale project turn selected
         ]
 
@@ -597,8 +597,10 @@ label align =
         ]
 
 
-drawCommanded : (Point -> Canvas.Point) -> Marked -> List Renderable
-drawCommanded project { commanded, waypoint } =
+{-| A planet has a line to where its packets go, and another one to where its new fleets go.
+-}
+drawCommanded : (Point -> Canvas.Point) -> Turn -> Marked -> List Renderable
+drawCommanded project turn { commanded, waypoint } =
     case commanded of
         Just (Object.Fleet fleet) ->
             [ Canvas.shapes [ stroke (Color.rgb255 0 255 255), lineWidth 1.5 ] (List.filterMap (route project) [ fleet ])
@@ -614,6 +616,18 @@ drawCommanded project { commanded, waypoint } =
                 |> List.map (\{ position } -> diamond 7 (project position))
                 |> Canvas.shapes [ stroke Color.white, lineWidth 1.5 ]
             ]
+
+        Just (Object.Planet planet) ->
+            let
+                line color destination =
+                    destination
+                        |> Maybe.andThen (\id -> Turn.planetWith id turn)
+                        |> Maybe.map (\{ position } -> Canvas.shapes [ stroke color, lineWidth 1.5 ] [ Canvas.path (project planet.position) [ Canvas.lineTo (project position) ] ])
+            in
+            List.filterMap identity
+                [ planet.economy |> Maybe.andThen .packets |> Maybe.map .planet |> line (Color.rgb255 200 80 255)
+                , planet.economy |> Maybe.andThen .route |> line (Color.rgb255 0 200 0)
+                ]
 
         _ ->
             []

@@ -9,16 +9,17 @@ import Html.Attributes as Attributes exposing (attribute, checked, class, classL
 import Html.Events exposing (on, onCheck, onClick, targetValue)
 import Json.Decode as Decode
 import Map.Object as Object exposing (Object)
+import MapMode exposing (MapMode)
 import Orders
 import Pane
 import Route
-import Turn exposing (Cargo, Economy, Fleet, Installations, Orders, Planet, PlanetId, PlanetScanner, Starbase, TargetKind(..), Turn, Waypoint)
+import Turn exposing (Cargo, Economy, Fleet, Installations, Orders, PacketTarget, Planet, PlanetId, PlanetScanner, Starbase, TargetKind(..), Turn, Waypoint)
 import WaypointTask
 
 
 {-| `previous` and `next` are the neighbours of the object in the report. `waypoint` is the selected one: 0 is where the
-fleet is. `production` and `route` are Nothing when the player cannot change anything. `adding` is true when a click on the map
-adds a waypoint.
+fleet is. `production` and `route` are Nothing when the player cannot change anything. `mode` is what a click on
+the map does.
 -}
 type alias Config msg =
     { select : Object -> msg
@@ -26,8 +27,10 @@ type alias Config msg =
     , previous : Maybe Object
     , next : Maybe Object
     , waypoint : Int
-    , production : Maybe { change : Planet -> msg, clear : Planet -> msg }
-    , route : Maybe { edit : Route.Edit -> msg, adding : Bool, setAdding : Bool -> msg }
+    , mode : MapMode
+    , setMode : MapMode -> msg
+    , production : Maybe { change : Planet -> msg, clear : Planet -> msg, packets : Planet -> PacketTarget -> msg }
+    , route : Maybe { edit : Route.Edit -> msg }
     }
 
 
@@ -99,7 +102,8 @@ planetTiles config turn planet installations economy =
     , Pane.section "Production" (production config turn planet economy)
     , case economy.starbase of
         Just starbase ->
-            Pane.section planet.starbaseDesign (Pane.rows (starbaseRows turn economy starbase))
+            Pane.section planet.starbaseDesign
+                (div [ class "flex flex-col gap-1" ] [ Pane.rows (starbaseRows turn economy starbase), packetOrders config planet economy starbase ])
 
         Nothing ->
             Pane.section "< no starbase >" (text "")
@@ -181,6 +185,7 @@ production config turn planet { queue, route, researchGetsLeftovers } =
                 div [ class "join mt-1" ]
                     [ button [ class "join-item btn btn-sm", onClick (change planet) ] [ text "Change" ]
                     , button [ class "join-item btn btn-sm", disabled (List.isEmpty queue), onClick (clear planet) ] [ text "Clear" ]
+                    , MapMode.button config.setMode config.mode MapMode.ChooseRoute "Route"
                     ]
 
             Nothing ->
@@ -217,6 +222,27 @@ starbaseRows turn economy { dock, armor, shields, damage, driver, drivers } =
       )
     , ( "Destination", economy.packets |> Maybe.map (\{ planet, warp } -> planetName turn planet ++ " Warp " ++ String.fromInt warp) |> Maybe.withDefault none )
     ]
+
+
+{-| A packet can go up to 3 warps faster than the driver throws, and never slower than warp 5 (DrawMassWarpGauge in planetui.c
+of the original).
+-}
+packetOrders : Config msg -> Planet -> Economy -> Starbase -> Html msg
+packetOrders config planet economy { driver } =
+    case ( config.production, driver > 0 ) of
+        ( Just { packets }, True ) ->
+            div [ class "flex gap-2 items-center" ]
+                [ MapMode.button config.setMode config.mode MapMode.ChooseDestination "Set Dest"
+                , case economy.packets of
+                    Just target ->
+                        gauge { title = "Warp of the packets", least = 5, most = driver + 3, now = target.warp } (\warp -> packets planet { target | warp = warp })
+
+                    Nothing ->
+                        text ""
+                ]
+
+        _ ->
+            text ""
 
 
 
@@ -354,25 +380,13 @@ waypoints config turn fleet orders cargo =
             Nothing ->
                 Pane.rows [ ( "Next Way Pt", "" ) ]
         , case config.route of
-            Just { edit, adding, setAdding } ->
+            Just { edit } ->
                 div [ class "flex flex-col gap-1" ]
                     [ selectedWaypoint config fleet |> Maybe.map (\waypoint -> div [ class "flex flex-col gap-1" ] [ targetChoice edit config.waypoint turn fleet waypoint, warpGauge edit waypoint ]) |> Maybe.withDefault (text "")
                     , label [ class "flex gap-2 items-center" ]
                         [ input [ type_ "checkbox", class "checkbox checkbox-sm", checked orders.repeat, onCheck (Route.SetRepeat >> edit) ] [], text "Repeat Orders" ]
                     , div [ class "join" ]
-                        [ button
-                            [ class "join-item btn btn-sm"
-                            , classList [ ( "btn-primary", adding ) ]
-                            , attribute "aria-pressed"
-                                (if adding then
-                                    "true"
-
-                                 else
-                                    "false"
-                                )
-                            , onClick (setAdding (not adding))
-                            ]
-                            [ text "Add Way Points Mode" ]
+                        [ MapMode.button config.setMode config.mode MapMode.AddWaypoints "Add Way Points Mode"
                         , button [ class "join-item btn btn-sm", disabled (selectedWaypoint config fleet == Nothing), onClick (edit (Route.Delete { previous = True })) ] [ text "Delete" ]
                         ]
                     ]
@@ -428,37 +442,40 @@ targetChoice edit number_ turn fleet waypoint =
 warpGauge : (Route.Edit -> msg) -> Waypoint -> Html msg
 warpGauge edit { warp, stargate } =
     let
-        changed =
-            targetValue
-                |> Decode.andThen
-                    (\typed ->
-                        case String.toInt typed of
-                            Just 11 ->
-                                Decode.succeed (edit (Route.SetWarp { warp = 0, stargate = True }))
+        now =
+            if stargate then
+                11
 
-                            Just chosen ->
-                                Decode.succeed (edit (Route.SetWarp { warp = chosen, stargate = False }))
-
-                            Nothing ->
-                                Decode.fail "not a number"
-                    )
+            else
+                warp
     in
+    gauge { title = "Warp Factor", least = 0, most = 11, now = now }
+        (\chosen ->
+            edit
+                (Route.SetWarp
+                    (if chosen == 11 then
+                        { warp = 0, stargate = True }
+
+                     else
+                        { warp = chosen, stargate = False }
+                    )
+                )
+        )
+
+
+{-| It gives its value when the player leaves it, not for each one on the way.
+-}
+gauge : { title : String, least : Int, most : Int, now : Int } -> (Int -> msg) -> Html msg
+gauge { title, least, most, now } toMsg =
     input
         [ type_ "range"
         , class "range range-sm w-full"
-        , attribute "aria-label" "Warp Factor"
-        , Attributes.min "0"
-        , Attributes.max "11"
-        , value
-            (String.fromInt
-                (if stargate then
-                    11
-
-                 else
-                    warp
-                )
-            )
-        , on "change" changed
+        , attribute "aria-label" title
+        , Attributes.min (String.fromInt least)
+        , Attributes.max (String.fromInt most)
+        , value (String.fromInt now)
+        , on "change"
+            (targetValue |> Decode.andThen (String.toInt >> Maybe.map (toMsg >> Decode.succeed) >> Maybe.withDefault (Decode.fail "not a number")))
         ]
         []
 

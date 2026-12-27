@@ -1,39 +1,11 @@
 import { expect, test } from "@playwright/test";
-
-const file = (name) => new URL(`../../testdata/${name}`, import.meta.url).pathname;
+import { openTurn } from "./turn.js";
 
 // With Medium Freighter #2: from space, it goes to Status, then to Gates
 async function open(page) {
-  await page.goto("/");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Open..." }).click();
-  await (await chooser).setFiles([file("map/game.xy"), file("map/game.m1")]);
-  const map = page.locator("#map[data-scale]");
-  await map.waitFor();
-  const at = async (x, y) => {
-    const [scale, left, top] = await Promise.all(["scale", "x", "y"].map(async (name) => Number(await map.getAttribute(`data-${name}`))));
-    return { x: left + x * scale, y: top - y * scale };
-  };
-  const pane = page.getByRole("region", { name: "Command pane" });
-  await page.getByRole("button", { name: "Fleets", exact: true }).click();
-  await page.getByRole("button", { name: "Medium Freighter #2" }).click();
-  // The report covers a part of the map
-  await page.keyboard.press("Escape");
-  return {
-    pane,
-    drag: async (from, to) => {
-      const box = await map.boundingBox();
-      const [a, b] = [await at(...from), await at(...to)];
-      await page.mouse.move(box.x + a.x, box.y + a.y);
-      await page.mouse.down();
-      await page.mouse.move(box.x + b.x, box.y + b.y, { steps: 5 });
-      await page.mouse.up();
-    },
-    click: async (x, y, modifiers = []) => map.click({ position: await at(x, y), modifiers }),
-    value: (name) => pane.locator("dt", { hasText: name }).locator("xpath=following-sibling::dd[1]"),
-    orders: (count) => expect(page.getByRole("button", { name: count ? `Orders (${count})` : "Orders", exact: true })).toBeVisible(),
-    undo: () => page.getByRole("button", { name: "Undo", exact: true }).click(),
-  };
+  const turn = await openTurn(page, "map/game.xy", "map/game.m1");
+  await turn.command("Fleets", "Medium Freighter #2");
+  return turn;
 }
 
 test("waypoints are added, moved and deleted on the map", async ({ page }) => {

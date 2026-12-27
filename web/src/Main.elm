@@ -13,6 +13,7 @@ import Json.Decode as Decode
 import Keyboard
 import Map
 import Map.Object as Object exposing (Object)
+import MapMode exposing (MapMode)
 import Messages
 import Order exposing (Order)
 import Production
@@ -56,7 +57,7 @@ init flags =
             Decode.decodeValue (Decode.field "submits" Decode.bool) flags |> Result.withDefault False
 
         model =
-            { choosesTurn = choosesTurn, submits = submits, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, waiting = False, plotting = Nothing, queued = [], submitting = Nothing, dialog = NoDialog, adding = False, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init, scores = Scores.init, research = Research.init, technologies = Technologies.init }
+            { choosesTurn = choosesTurn, submits = submits, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, waiting = False, plotting = Nothing, queued = [], submitting = Nothing, dialog = NoDialog, mode = MapMode.Select, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init, scores = Scores.init, research = Research.init, technologies = Technologies.init }
     in
     if choosesTurn then
         ( model, Cmd.none )
@@ -69,7 +70,7 @@ init flags =
 ignored. `submitting` is Nothing when the orders are not being sent. `submits` is false when the host cannot send them.
 
 What the player does to a fleet needs the turn with their last orders. Until the engine gives it (`waiting`), or the warp of a
-new leg (`plotting`), it goes to `queued`. `adding` is true when a click on the map adds a waypoint.
+new leg (`plotting`), it goes to `queued`. `mode` is what a click on the map does.
 
 -}
 type alias Model =
@@ -83,7 +84,7 @@ type alias Model =
     , queued : List Msg
     , submitting : Maybe RequestId
     , dialog : Dialog
-    , adding : Bool
+    , mode : MapMode
     , loading : Bool
     , problem : Maybe String
     , saved : Saved
@@ -136,6 +137,12 @@ type alias Game =
     }
 
 
+type PlanetEdit
+    = SetPlanetRoute (Maybe Turn.PlanetId)
+    | SetPackets (Maybe Turn.PlanetId)
+    | SetPacketTarget Turn.PacketTarget
+
+
 type Msg
     = OpenTurn
     | GotAnswer RequestId (Result Bridge.Error Bridge.Answer)
@@ -158,7 +165,8 @@ type Msg
     | KeyPressed Keyboard.Action
     | Give Order
     | EditRoute Int Route.Edit
-    | SetAdding Bool
+    | EditPlanet Turn.PlanetId PlanetEdit
+    | SetMode MapMode
     | Undo
     | Review
     | CloseDialog
@@ -358,8 +366,15 @@ update msg model =
             else
                 editRoute number change model
 
-        SetAdding adding ->
-            ( { model | adding = adding }, Cmd.none )
+        EditPlanet id change ->
+            if model.waiting || model.plotting /= Nothing then
+                ( { model | queued = model.queued ++ [ msg ] }, Cmd.none )
+
+            else
+                editPlanet id change model
+
+        SetMode mode ->
+            ( { model | mode = mode }, Cmd.none )
 
         Undo ->
             changeDraft Draft.undo model
@@ -447,7 +462,7 @@ open turn saved model =
                     , submitting = Nothing
                     , plotting = Nothing
                     , queued = []
-                    , adding = False
+                    , mode = MapMode.Select
                     , game = Just game
                     , problem =
                         case saved of
@@ -507,12 +522,30 @@ onMap : Map.Event -> Model -> ( Model, Cmd Msg )
 onMap event model =
     case ( event, model.game ) of
         ( Map.Clicked click, Just game ) ->
-            case ( model.adding || click.keys.shift || click.keys.alt, commandedFleet game |> Maybe.andThen (ifOrders model game) ) of
-                ( True, Just fleet ) ->
-                    update (EditRoute fleet.number (Route.Add { to = clickedTarget fleet click, hurry = click.keys.alt })) model
+            case Map.commanded game.map |> Maybe.andThen (ifOrders model game) |> Maybe.andThen (orderOfClick model.mode click) of
+                Just msg ->
+                    let
+                        ( done, cmd ) =
+                            update msg model
+                    in
+                    ( { done
+                        | mode =
+                            if model.mode == MapMode.AddWaypoints then
+                                model.mode
 
-                _ ->
-                    ( { model | game = Just (selectOnMap click game) }, Cmd.none )
+                            else
+                                MapMode.Select
+                      }
+                    , cmd
+                    )
+
+                Nothing ->
+                    -- A click next to the planets does not end their modes
+                    if List.member model.mode [ MapMode.ChooseDestination, MapMode.ChooseRoute ] then
+                        ( model, Cmd.none )
+
+                    else
+                        ( { model | game = Just (selectOnMap click game) }, Cmd.none )
 
         ( Map.DroppedWaypoint waypoint click, Just game ) ->
             case commandedFleet game of
@@ -528,6 +561,83 @@ onMap event model =
 
         ( _, Nothing ) ->
             ( model, Cmd.none )
+
+
+{-| Nothing when the click only selects.
+-}
+orderOfClick : MapMode -> Map.Click -> Object -> Maybe Msg
+orderOfClick mode ({ keys } as click) commanded =
+    case commanded of
+        Object.Fleet fleet ->
+            if mode == MapMode.AddWaypoints || keys.shift || keys.alt then
+                Just (EditRoute fleet.number (Route.Add { to = clickedTarget fleet click, hurry = keys.alt }))
+
+            else
+                Nothing
+
+        Object.Planet planet ->
+            let
+                driver =
+                    planet.economy |> Maybe.andThen .starbase |> Maybe.map .driver |> Maybe.withDefault 0
+
+                -- The planet itself is for none
+                other clicked =
+                    if clicked.id == planet.id then
+                        Nothing
+
+                    else
+                        Just clicked.id
+            in
+            if driver > 0 && (mode == MapMode.ChooseDestination || (mode == MapMode.Select && keys.shift)) then
+                Maybe.map (other >> SetPackets >> EditPlanet planet.id) click.planet
+
+            else if mode == MapMode.ChooseRoute || (mode == MapMode.Select && keys.ctrl) then
+                Maybe.map (other >> SetPlanetRoute >> EditPlanet planet.id) click.planet
+
+            else
+                Nothing
+
+        _ ->
+            Nothing
+
+
+editPlanet : Turn.PlanetId -> PlanetEdit -> Model -> ( Model, Cmd Msg )
+editPlanet id change model =
+    let
+        order economy =
+            let
+                settings =
+                    { planet = id, researchGetsLeftovers = economy.researchGetsLeftovers, route = economy.route, packets = economy.packets }
+            in
+            case change of
+                SetPlanetRoute route ->
+                    { settings | route = route }
+
+                SetPackets destination ->
+                    { settings | packets = Maybe.map (\planet -> { planet = planet, warp = economy.packets |> Maybe.map .warp |> Maybe.withDefault (safeWarp economy) }) destination }
+
+                SetPacketTarget target ->
+                    { settings | packets = Just target }
+
+        -- As the original does for a new starbase: two drivers throw 1 warp faster
+        safeWarp { starbase } =
+            case starbase of
+                Just { driver, drivers } ->
+                    if drivers then
+                        driver + 1
+
+                    else
+                        driver
+
+                Nothing ->
+                    5
+    in
+    case model.game |> Maybe.andThen (\game -> Turn.planetWith id game.turn |> Maybe.andThen .economy |> Maybe.andThen (ifOrders model game)) of
+        Just economy ->
+            give [ Order.ChangeSettings (order economy) ] model
+
+        Nothing ->
+            settle model
 
 
 {-| The nearest object, or else a place in space. A fleet does not follow itself.
@@ -1024,13 +1134,15 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                     in
                     div [ class "p-4 xl:order-1 xl:w-72 xl:shrink-0 xl:overflow-y-auto xl:bg-base-200" ]
                         [ Command.view
-                            { select = SelectAndReveal
+                            { mode = model.mode
+                            , setMode = SetMode
+                            , select = SelectAndReveal
                             , selectWaypoint = SelectWaypoint
                             , previous = previous
                             , next = next
                             , waypoint = waypoint
-                            , production = ifOrders model game { change = OpenProduction, clear = \planet -> Give (Order.ChangeQueue planet.id []) }
-                            , route = commandedFleet game |> Maybe.andThen (\{ number } -> ifOrders model game { edit = EditRoute number, adding = model.adding, setAdding = SetAdding })
+                            , production = ifOrders model game { change = OpenProduction, clear = \planet -> Give (Order.ChangeQueue planet.id []), packets = \planet target -> EditPlanet planet.id (SetPacketTarget target) }
+                            , route = commandedFleet game |> Maybe.andThen (\{ number } -> ifOrders model game { edit = EditRoute number })
                             }
                             turn
                             object

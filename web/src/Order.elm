@@ -100,6 +100,8 @@ describe turn order =
                         else
                             "No"
                        )
+              , "Route to: " ++ (settings.route |> Maybe.map name |> Maybe.withDefault "none")
+              , "Destination: " ++ (settings.packets |> Maybe.map (\{ planet, warp } -> name planet ++ " Warp " ++ String.fromInt warp) |> Maybe.withDefault "none")
               ]
             )
 
