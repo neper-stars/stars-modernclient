@@ -36,7 +36,8 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   scores, research, technologies, race.
 - 2026-12-27: phase 2 done, except the notifications of new turns and the tries in requests.md. Phase 3 started: the
   engine has the orders and neper takes them as JSON. The interface gives all of them, with production templates and
-  warnings before the submission. Next: the exit test of phase 3 (a game of 50 years).
+  warnings before the submission.
+- 2026-12-27: phase 3 done: a robot played 50 years with the interface (`mise r test:game`). Next: phase 4.
 
 ## Decisions
 
@@ -102,6 +103,9 @@ Decided by the user:
 - **Fair play**: the `.m` file holds things the game does not show. The engine only gives Elm what a
   human sees. Before adding a field, find where the game shows it (`stars-bot/FAIRPLAY.md` already
   documents many of them: use it as notes, not as code).
+- **After a change in the orders, run `mise r test:game`** (needs `STARS_HOST`, about a minute): a robot plays 50 years in
+  the page that neper serves, against the computer, and `tests/host/game/referee` compares each promise of the page with the
+  next turn. It fails for a difference that nothing explains.
 - **After a change in houston or `engine/legacy`, run `mise r test:compare`** (needs `STARS_HOST`): it compares what we
   read with the reports of the original engine, for all the turns of `houston/testdata`.
 - **Compare turns by their content** (what houston or `stars-save` reads), never the files: they are encrypted

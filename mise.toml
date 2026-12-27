@@ -109,6 +109,17 @@ env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a -s '-screen 0 1440x900x24' \
   /usr/bin/python3 tests/webkitgtk.py http://127.0.0.1:4174/
 """
 
+[tasks."test:game"]
+description = "Play a game of 50 years (or YEARS) with the client against computer players, and compare the orders with their effect (needs STARS_HOST)"
+depends = ["build:neper"]
+run = """
+: "${STARS_HOST:?the program stars-host}"
+rm -rf build/played
+go build -o build/game ./tests/host/game
+node tests/host/game/play.js build/played "${YEARS:-50}"
+build/game compare build/played
+"""
+
 [tasks."test:example"]
 description = "Write again the example of the engine that the tests of the interface read"
 run = "go test ./engine/legacy -run TestExample -update"

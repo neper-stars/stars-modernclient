@@ -119,7 +119,11 @@ Not in the orders yet: cargo thrown away in space or taken from packets and salv
 only has their names), and transfers of more than 32 767 kT at once.
 
 Exit: a complete game of 50 years against computer players, played only with this client. After each
-turn, a tool compares the orders with their effect.
+turn, a tool compares the orders with their effect. **Checked** (2026-12-27) with `mise r test:game`: about 9 000
+comparisons, and no order was ignored or misunderstood. What differs from the forecasts is what the original does not
+forecast either: a planet that is terraformed before the births, the kT that mines sometimes give more (drawn at random),
+artifacts, and planets that others colonized. The robot does not use: packets, stargates, minefields, repeated patrols,
+gifts to other players, nor starbases (they need designs, phase 4).
 
 ## Phase 4: complete (L)
 
