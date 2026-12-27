@@ -49,9 +49,10 @@ run = "tailwindcss --input web/styles/main.css --output dist/styles.css --minify
 
 [tasks."build:static"]
 description = "Copy the page and its scripts"
+depends = ["install"]
 run = """
 mkdir -p dist
-cp -r web/static/. web/js dist/
+cp -r web/static/. web/js node_modules/elm-canvas/elm-canvas.js dist/
 """
 
 [tasks.serve]

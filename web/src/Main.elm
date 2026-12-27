@@ -2,39 +2,57 @@ module Main exposing (main)
 
 import Bridge exposing (RequestId)
 import Browser
-import Html exposing (Html, button, div, h1, main_, p, text)
+import Html exposing (Html, aside, button, div, h1, header, main_, p, text)
 import Html.Attributes exposing (attribute, class, disabled)
 import Html.Events exposing (onClick)
+import Map
+import Map.Object exposing (Object)
+import Summary
 import Turn exposing (Turn)
 
 
 main : Program () Model Msg
 main =
     Browser.element
-        { init = \() -> ( { lastRequest = Bridge.first, state = NothingLoaded }, Cmd.none )
+        { init = \() -> ( { lastRequest = Bridge.first, loading = False, problem = Nothing, game = Nothing }, Cmd.none )
         , update = update
-        , subscriptions = \_ -> Bridge.responses GotTurn GotInvalidAnswer
+        , subscriptions = subscriptions
         , view = view
         }
 
 
 type alias Model =
     { lastRequest : RequestId
-    , state : State
+    , loading : Bool
+    , problem : Maybe String
+    , game : Maybe Game
     }
 
 
-type State
-    = NothingLoaded
-    | Loading
-    | Loaded Turn
-    | Failed String
+type alias Game =
+    { turn : Turn
+    , map : Map.Model
+    }
 
 
 type Msg
     = OpenTurn
     | GotTurn RequestId (Result Bridge.Error Turn)
     | GotInvalidAnswer String
+    | MapMsg Map.Msg
+    | Select Object
+
+
+subscriptions : Model -> Sub Msg
+subscriptions model =
+    Sub.batch
+        [ Bridge.responses GotTurn GotInvalidAnswer
+        , if model.game == Nothing then
+            Sub.none
+
+          else
+            Sub.map MapMsg Map.subscriptions
+        ]
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
@@ -45,7 +63,7 @@ update msg model =
                 id =
                     Bridge.next model.lastRequest
             in
-            ( { model | lastRequest = id, state = Loading }, Bridge.loadTurn id )
+            ( { model | lastRequest = id, loading = True, problem = Nothing }, Bridge.loadTurn id )
 
         GotTurn id result ->
             if id /= model.lastRequest then
@@ -54,56 +72,93 @@ update msg model =
             else
                 case result of
                     Ok turn ->
-                        ( { model | state = Loaded turn }, Cmd.none )
+                        let
+                            ( map, cmd ) =
+                                Map.init
+                        in
+                        ( { model | loading = False, game = Just { turn = turn, map = map } }, Cmd.map MapMsg cmd )
 
                     Err error ->
                         if error.code == "cancelled" then
-                            ( { model | state = NothingLoaded }, Cmd.none )
+                            ( { model | loading = False }, Cmd.none )
 
                         else
-                            ( { model | state = Failed error.message }, Cmd.none )
+                            ( { model | loading = False, problem = Just error.message }, Cmd.none )
 
         GotInvalidAnswer message ->
-            ( { model | state = Failed message }, Cmd.none )
+            ( { model | loading = False, problem = Just message }, Cmd.none )
+
+        MapMsg mapMsg ->
+            case model.game of
+                Just game ->
+                    let
+                        ( map, cmd ) =
+                            Map.update game.turn mapMsg game.map
+                    in
+                    ( { model | game = Just { game | map = map } }, Cmd.map MapMsg cmd )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        Select object ->
+            ( { model | game = Maybe.map (\game -> { game | map = Map.select object game.map }) model.game }, Cmd.none )
+
+
+
+-- VIEW
 
 
 view : Model -> Html Msg
 view model =
-    main_ [ class "min-h-screen bg-base-100 text-base-content p-8" ]
-        [ div [ class "mx-auto max-w-xl flex flex-col gap-4" ]
-            [ h1 [ class "text-2xl font-bold" ] [ text "Stars!" ]
-            , button
-                [ class "btn btn-primary self-start"
-                , onClick OpenTurn
-                , disabled (model.state == Loading)
-                ]
-                [ text "Open a turn" ]
-            , viewState model.state
+    div [ class "h-screen flex flex-col bg-base-100 text-base-content" ]
+        [ header [ class "flex items-center gap-4 px-4 py-2 bg-base-300" ]
+            [ h1 [ class "text-lg font-bold" ]
+                [ text (model.game |> Maybe.map (\{ turn } -> turn.game ++ ", year " ++ String.fromInt turn.year) |> Maybe.withDefault "Stars!") ]
+            , button [ class "btn btn-primary btn-sm ml-auto", onClick OpenTurn, disabled model.loading ] [ text "Open a turn" ]
+            ]
+        , model.problem
+            |> Maybe.map (\message -> p [ class "alert alert-error rounded-none", attribute "role" "alert" ] [ text message ])
+            |> Maybe.withDefault (text "")
+        , case model.game of
+            Just game ->
+                viewGame game
+
+            Nothing ->
+                main_ [ class "p-8 opacity-70" ]
+                    [ text
+                        (if model.loading then
+                            "Reading the turn…"
+
+                         else
+                            "Choose the map (.xy) and the turn (.m1 to .m16) of a game."
+                        )
+                    ]
+        ]
+
+
+viewGame : Game -> Html Msg
+viewGame { turn, map } =
+    main_ [ class "grow min-h-0 flex" ]
+        [ div [ class "grow min-w-0" ] [ Html.map MapMsg (Map.view turn map) ]
+        , aside [ class "w-80 shrink-0 overflow-y-auto bg-base-200 p-4" ]
+            [ case Map.selected map of
+                Just object ->
+                    Summary.view Select turn object
+
+                Nothing ->
+                    viewOverview turn
             ]
         ]
 
 
-viewState : State -> Html Msg
-viewState state =
-    case state of
-        NothingLoaded ->
-            p [ class "opacity-70" ] [ text "Choose the map (.xy) and the turn (.m1 to .m16) of a game." ]
-
-        Loading ->
-            p [ class "opacity-70" ] [ text "Reading the turn…" ]
-
-        Failed message ->
-            p [ class "alert alert-error", attribute "role" "alert" ] [ text message ]
-
-        Loaded turn ->
-            div [ class "card bg-base-200" ]
-                [ div [ class "card-body" ]
-                    [ p [ class "card-title" ] [ text (turn.game ++ ", year " ++ String.fromInt turn.year) ]
-                    , p [] [ text ("Player " ++ String.fromInt (turn.player + 1)) ]
-                    , p [] [ text (count (List.length turn.planets) "planet" ++ ", " ++ count (ownPlanets turn) "own planet") ]
-                    , p [] [ text (count (List.length turn.fleets) "fleet") ]
-                    ]
-                ]
+viewOverview : Turn -> Html msg
+viewOverview turn =
+    div []
+        [ p [ class "font-bold" ] [ text (Turn.playerName turn turn.player) ]
+        , p [] [ text (count (List.length turn.planets) "planet" ++ ", " ++ count (ownPlanets turn) "own planet") ]
+        , p [] [ text (count (List.length turn.fleets) "fleet") ]
+        , p [ class "mt-4 opacity-70" ] [ text "Click on the map to select something. Click again to select what else is there." ]
+        ]
 
 
 ownPlanets : Turn -> Int

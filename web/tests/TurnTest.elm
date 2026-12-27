@@ -22,8 +22,24 @@ suite =
                             , .planets >> List.filter (\p -> p.owner == Just 0) >> List.length >> Expect.equal 13
                             , .planets
                                 >> List.head
-                                >> Expect.equal (Just { id = PlanetId 0, name = "Radium", x = 1013, y = 1371, owner = Nothing })
+                                >> Expect.equal
+                                    (Just
+                                        { position = { x = 1013, y = 1371 }
+                                        , id = PlanetId 0
+                                        , name = "Radium"
+                                        , owner = Nothing
+                                        , homeworld = False
+                                        , starbase = False
+                                        , population = 0
+                                        , value = Nothing
+                                        , concentration = Nothing
+                                        , surface = Nothing
+                                        , installations = Nothing
+                                        }
+                                    )
                             , .fleets >> List.length >> Expect.equal 14
+                            , .minefields >> List.map .radius >> Expect.equal [ 79, 54 ]
+                            , \t -> Turn.playerName t 1 |> Expect.equal "Halflings"
                             ]
                             turn
 
@@ -31,6 +47,6 @@ suite =
                         Expect.fail (Decode.errorToString error)
         , test "refuses another version" <|
             \() ->
-                Decode.decodeString Turn.decoder (String.replace "\"schema\":1" "\"schema\":2" Example.turn)
+                Decode.decodeString Turn.decoder (String.replace "\"schema\":2" "\"schema\":1" Example.turn)
                     |> Expect.err
         ]

@@ -1,0 +1,110 @@
+module Map.Viewport exposing (Size, Viewport, covers, fit, moveBy, toScreen, transform, zoomAt)
+
+{-| Which part of the map is on the screen.
+-}
+
+import Turn exposing (Point)
+
+
+{-| `scale` is in pixels per light-year. `x` and `y` are where the point (0, 0) of the map is on the
+screen.
+-}
+type alias Viewport =
+    { scale : Float
+    , x : Float
+    , y : Float
+    }
+
+
+type alias Size =
+    { width : Float, height : Float }
+
+
+{-| On the map `y` grows towards the top, on the screen towards the bottom.
+-}
+toScreen : Viewport -> Point -> ( Float, Float )
+toScreen { scale, x, y } point =
+    ( x + toFloat point.x * scale, y - toFloat point.y * scale )
+
+
+moveBy : Float -> Float -> Viewport -> Viewport
+moveBy dx dy viewport =
+    { viewport | x = viewport.x + dx, y = viewport.y + dy }
+
+
+{-| What is under this point of the screen stays there.
+-}
+zoomAt : ( Float, Float ) -> Float -> Viewport -> Viewport
+zoomAt ( px, py ) factor viewport =
+    let
+        scale =
+            clamp 0.1 20 (viewport.scale * factor)
+
+        ratio =
+            scale / viewport.scale
+    in
+    { scale = scale
+    , x = px + (viewport.x - px) * ratio
+    , y = py + (viewport.y - py) * ratio
+    }
+
+
+{-| Shows all these points.
+-}
+fit : Size -> List Point -> Viewport
+fit size points =
+    let
+        range get =
+            ( points |> List.map get |> List.minimum |> Maybe.withDefault 1000 |> toFloat
+            , points |> List.map get |> List.maximum |> Maybe.withDefault 1400 |> toFloat
+            )
+
+        ( left, right ) =
+            range .x
+
+        ( bottom, top ) =
+            range .y
+
+        border =
+            40
+
+        scale =
+            min
+                ((size.width - 2 * border) / max 1 (right - left))
+                ((size.height - 2 * border) / max 1 (top - bottom))
+                |> clamp 0.1 20
+    in
+    { scale = scale
+    , x = size.width / 2 - scale * (left + right) / 2
+    , y = size.height / 2 + scale * (bottom + top) / 2
+    }
+
+
+{-| How to move and scale an image drawn for the first viewport, so that it looks like the second one.
+-}
+transform : Viewport -> Viewport -> { x : Float, y : Float, scale : Float }
+transform drawn now =
+    let
+        scale =
+            now.scale / drawn.scale
+    in
+    { scale = scale
+    , x = now.x - drawn.x * scale
+    , y = now.y - drawn.y * scale
+    }
+
+
+{-| Does an image drawn for the first viewport, with a margin around the screen, still fill the screen
+of the second one, without being too blurred?
+-}
+covers : Size -> Float -> Viewport -> Viewport -> Bool
+covers size margin drawn now =
+    let
+        { scale, x, y } =
+            transform drawn now
+    in
+    (x - margin * scale <= 0)
+        && (y - margin * scale <= 0)
+        && (x + (size.width + margin) * scale >= size.width)
+        && (y + (size.height + margin) * scale >= size.height)
+        && (scale < 3)

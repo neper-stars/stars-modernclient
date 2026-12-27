@@ -22,9 +22,15 @@ The files of the original game were then separated from the rest, before writing
 
 ## Phase 1: the map (L)
 
-- [ ] Complete JSON of the turn, with example files shared by the Go and Elm tests.
-- [ ] Page layout, themes, map with all objects, toolbar, zoom, selection, keyboard.
-- [ ] Summaries of the selected object.
+- [x] JSON of all that is on the map, with an example shared by the Go and Elm tests.
+- [x] Map with all objects, moving, zooming, selection. Compared with a screen of the original game.
+- [x] First summaries of the selected object.
+- [ ] Toolbar: views (minerals, concentrations, value, population), names, numbers of ships, filters.
+- [ ] Summaries like the original: environment with its units and what the race tolerates, bars of minerals.
+- [ ] Mineral packets: what the game shows of their speed, destination and content, for ours and for others.
+- [ ] Friends in their own color: needs the relations in the JSON.
+- [ ] Keyboard, two fingers on touch screens, phones.
+- [ ] Speed with the largest game we have, in WebKitGTK.
 
 Exit: on several turns of `houston/testdata`, the map shows the same objects as the original game.
 

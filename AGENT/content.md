@@ -28,7 +28,8 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
 - 2026-12-27: assessment and plan written. Phase 0 done, on the branch `phase-0`: engine in WebAssembly,
   first page, tests in browsers, in WebKitGTK and with the original game, benchmark of the map (results in
   assessment.md). Files
-  separated from the rest (`engine/game`, `engine/legacy`). Next: phase 1, the map.
+  separated from the rest (`engine/game`, `engine/legacy`). Phase 1 started on the
+  branch `map`: the map shows everything, moves, zooms and selects.
 
 ## Decisions
 

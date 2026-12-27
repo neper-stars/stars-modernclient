@@ -42,6 +42,44 @@ func TestLoad(t *testing.T) {
 		}
 	}
 	assert.Equal(t, 13, owned)
+	assert.NotEmpty(t, turn.Scanners)
+
+	// As on the screen of the original game: game-screen2.png in testdata/scenario-map of houston
+	sparta := turn.Planets[12]
+	assert.Equal(t, "Sparta", sparta.Name)
+	assert.Equal(t, game.Point{X: 1201, Y: 1307}, sparta.Point)
+	assert.Equal(t, 134000, sparta.Population)
+	require.NotNil(t, sparta.Value)
+	assert.Equal(t, 69, *sparta.Value)
+}
+
+// What the file has, but the game does not show.
+func TestFairPlay(t *testing.T) {
+	turn, err := legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"))
+	require.NoError(t, err)
+	for _, p := range turn.Planets {
+		if p.Owner == nil || *p.Owner != turn.Player {
+			assert.Nil(t, p.Installations, p.Name)
+		}
+	}
+	for _, f := range turn.Fleets {
+		if f.Owner != turn.Player {
+			assert.Empty(t, f.Route, f.Name)
+			require.NotNil(t, f.Seen, f.Name)
+		}
+	}
+	hidden := 0
+	objects, err := legacy.Load(read(t, "objects", "game.xy"), read(t, "objects", "game.m1"))
+	require.NoError(t, err)
+	assert.Len(t, objects.Traders, 2)
+	assert.Len(t, objects.Packets, 1)
+	assert.Len(t, objects.Wormholes, 2)
+	for _, w := range objects.Wormholes {
+		if w.Destination == nil {
+			hidden++
+		}
+	}
+	assert.Equal(t, 2, hidden, "the player went through none of them")
 }
 
 // The decoders in Elm are tested with this example: both sides must agree on it.

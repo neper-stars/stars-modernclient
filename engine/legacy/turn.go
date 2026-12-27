@@ -55,27 +55,27 @@ func Load(universe, turn []byte) (result *game.Turn, err error) {
 		return nil, fmt.Errorf("%w: turn: %w", ErrInvalidFile, err)
 	}
 
+	owner, ok := gs.Player(player)
+	if !ok {
+		return nil, fmt.Errorf("%w: the turn has no player", ErrInvalidFile)
+	}
+	r := reader{store: gs, player: owner}
 	result = &game.Turn{
-		Schema:  game.Schema,
-		Game:    strings.TrimRight(gs.GameName, "\x00"), // the file has a field of fixed size
-		Year:    firstYear + int(gs.Turn),
-		Player:  player,
-		Planets: []game.Planet{},
-		Fleets:  []game.Fleet{},
+		Schema:     game.Schema,
+		Game:       strings.TrimRight(gs.GameName, "\x00"), // the file has a field of fixed size
+		Year:       firstYear + int(gs.Turn),
+		Player:     player,
+		Players:    r.players(),
+		Planets:    r.planets(),
+		Fleets:     r.fleets(),
+		Minefields: []game.Minefield{},
+		Packets:    []game.Packet{},
+		Salvages:   []game.Salvage{},
+		Wormholes:  []game.Wormhole{},
+		Traders:    []game.Trader{},
+		Scanners:   r.scanners(),
 	}
-	for _, p := range gs.AllPlanets() {
-		planet := game.Planet{ID: p.PlanetNumber, Name: p.Name, X: p.X, Y: p.Y}
-		if p.Owner >= 0 {
-			owner := p.Owner
-			planet.Owner = &owner
-		}
-		result.Planets = append(result.Planets, planet)
-	}
-	for _, f := range gs.AllFleets() {
-		result.Fleets = append(result.Fleets, game.Fleet{
-			Owner: f.Owner, Number: f.FleetNumber, X: f.X, Y: f.Y, Ships: f.TotalShips(),
-		})
-	}
+	r.objects(result)
 	return result, nil
 }
 

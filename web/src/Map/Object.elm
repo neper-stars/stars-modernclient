@@ -1,0 +1,162 @@
+module Map.Object exposing (Object(..), all, at, name, near, next, position)
+
+{-| What can be selected on the map.
+-}
+
+import Map.Viewport as Viewport exposing (Viewport)
+import Turn exposing (Point, Turn)
+
+
+type Object
+    = Planet Turn.Planet
+    | Fleet Turn.Fleet
+    | Wormhole Turn.Wormhole
+    | Trader Turn.Trader
+    | Packet Turn.Packet
+    | Salvage Turn.Salvage
+    | Minefield Turn.Minefield
+
+
+{-| In the order in which a click selects those of the same place.
+-}
+all : Turn -> List Object
+all turn =
+    List.concat
+        [ List.map Planet turn.planets
+        , List.map Fleet turn.fleets
+        , List.map Wormhole turn.wormholes
+        , List.map Trader turn.traders
+        , List.map Packet turn.packets
+        , List.map Salvage turn.salvages
+        , List.map Minefield turn.minefields
+        ]
+
+
+position : Object -> Point
+position object =
+    case object of
+        Planet planet ->
+            planet.position
+
+        Fleet fleet ->
+            fleet.position
+
+        Wormhole wormhole ->
+            wormhole.position
+
+        Trader trader ->
+            trader.position
+
+        Packet packet ->
+            packet.position
+
+        Salvage salvage ->
+            salvage.position
+
+        Minefield minefield ->
+            minefield.position
+
+
+name : Turn -> Object -> String
+name turn object =
+    case object of
+        Planet planet ->
+            planet.name
+
+        Fleet fleet ->
+            if fleet.owner == turn.player then
+                fleet.name
+
+            else
+                Turn.playerName turn fleet.owner ++ " " ++ fleet.name
+
+        Wormhole _ ->
+            "Wormhole"
+
+        Trader _ ->
+            "Mystery Trader"
+
+        Packet _ ->
+            "Mineral packet"
+
+        Salvage _ ->
+            "Salvage"
+
+        Minefield minefield ->
+            Turn.playerName turn minefield.owner ++ " minefield"
+
+
+{-| Everything at this place.
+-}
+at : Point -> Turn -> List Object
+at place turn =
+    List.filter (\object -> position object == place) (all turn)
+
+
+{-| Everything at the place that is the nearest to this point of the screen, if it is near enough.
+-}
+near : Viewport -> ( Float, Float ) -> Turn -> List Object
+near viewport ( x, y ) turn =
+    let
+        reach =
+            14
+
+        distance object =
+            let
+                ( ox, oy ) =
+                    Viewport.toScreen viewport (position object)
+            in
+            sqrt ((ox - x) ^ 2 + (oy - y) ^ 2)
+
+        closer object best =
+            let
+                d =
+                    distance object
+            in
+            case best of
+                Just ( bestDistance, _ ) ->
+                    if d < bestDistance then
+                        Just ( d, object )
+
+                    else
+                        best
+
+                Nothing ->
+                    if d <= reach then
+                        Just ( d, object )
+
+                    else
+                        Nothing
+    in
+    case List.foldl closer Nothing (all turn) of
+        Just ( _, object ) ->
+            at (position object) turn
+
+        Nothing ->
+            []
+
+
+{-| The object after the selected one, or the first: clicking again on a place goes through all that is
+there.
+-}
+next : Maybe Object -> List Object -> Maybe Object
+next selected objects =
+    let
+        after list =
+            case list of
+                current :: rest ->
+                    if Just current == selected then
+                        List.head rest
+
+                    else
+                        after rest
+
+                [] ->
+                    Nothing
+    in
+    case after objects of
+        Just object ->
+            Just object
+
+        Nothing ->
+            List.head objects

@@ -108,10 +108,10 @@ are astrum's Elm code with a web version of its ports: see [lobby.md](lobby.md).
 
 ## Map
 
-As in craig-stars, three modules: `Scanner.Scene` (turn + settings → things to draw), `Scanner.View`
-(zoom, light-years ↔ pixels), `Scanner.Draw` (scene + view → `Canvas.Renderable`). Selection and
-waypoint dragging use the scene with a spatial grid, not DOM elements. The scene is only rebuilt when
-the turn or the settings change. Redraw at most once per frame.
+`Map` (state and input), `Map.Viewport` (light-years ↔ pixels), `Map.Object` (what can be selected, and what
+is under the pointer), `Map.Draw` (the image). Pure functions except `Map`, with tests. **Y grows towards the
+top**, as in the original: only `Map.Viewport` turns it around. Names are not drawn when there are more than 150
+planets on the image.
 
 elm-canvas needs its JavaScript custom element, which we bundle: no CDN.
 

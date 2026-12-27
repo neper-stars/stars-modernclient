@@ -6,33 +6,151 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 1
+const Schema = 2
 
 // Turn is what a player knows this year. It only holds what the game shows to a
-// human.
+// human. Distances are in light-years, and Y grows towards the top of the map.
 type Turn struct {
-	Schema  int      `json:"schema"`
-	Game    string   `json:"game"`
-	Year    int      `json:"year"`
-	Player  int      `json:"player"` // from 0
-	Planets []Planet `json:"planets"`
-	Fleets  []Fleet  `json:"fleets"`
+	Schema int    `json:"schema"`
+	Game   string `json:"game"`
+	Year   int    `json:"year"`
+	Player int    `json:"player"` // an ID of Players
+
+	Players    []Player    `json:"players"`
+	Planets    []Planet    `json:"planets"`
+	Fleets     []Fleet     `json:"fleets"`
+	Minefields []Minefield `json:"minefields"`
+	Packets    []Packet    `json:"packets"`
+	Salvages   []Salvage   `json:"salvages"`
+	Wormholes  []Wormhole  `json:"wormholes"`
+	Traders    []Trader    `json:"traders"`
+	Scanners   []Scanner   `json:"scanners"`
+}
+
+// Player is somebody the player met, or the player.
+type Player struct {
+	ID   int    `json:"id"` // from 0, displayed as ID+1
+	Name string `json:"name"`
+}
+
+// Point is a place on the map.
+type Point struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
+// Course is where something seems to go: a vector of length 1.
+type Course struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+// Minerals are in kT on a planet or in a ship. As concentrations, they have no unit.
+type Minerals struct {
+	Ironium   int `json:"ironium"`
+	Boranium  int `json:"boranium"`
+	Germanium int `json:"germanium"`
 }
 
 // Planet is a planet of the map.
 type Planet struct {
+	Point
 	ID    int    `json:"id"` // from 0, displayed as ID+1
 	Name  string `json:"name"`
-	X     int    `json:"x"`
-	Y     int    `json:"y"`
 	Owner *int   `json:"owner"` // nil without colonists, or when they were never seen
+
+	Homeworld bool `json:"homeworld"`
+	Starbase  bool `json:"starbase"`
+	// Population is exact for the planets of the player, and approximate for others.
+	Population int `json:"population"`
+	// Value is what the planet is worth for the race of the player, in percent. Nil
+	// for the planets that were never scanned, like Concentration.
+	Value         *int      `json:"value"`
+	Concentration *Minerals `json:"concentration"`
+	// Surface is nil when the player does not know it.
+	Surface *Minerals `json:"surface"`
+	// Installations is nil for the planets of others.
+	Installations *Installations `json:"installations"`
+}
+
+// Installations are what the player built on a planet.
+type Installations struct {
+	Mines     int `json:"mines"`
+	Factories int `json:"factories"`
+	Defenses  int `json:"defenses"`
 }
 
 // Fleet is a fleet of the player, or one the player sees.
 type Fleet struct {
+	Point
+	Owner  int    `json:"owner"`
+	Number int    `json:"number"` // from 0 for each owner, displayed as Number+1
+	Name   string `json:"name"`
+	Ships  int    `json:"ships"`
+	// Cargo is nil when the player does not know it.
+	Cargo *Cargo `json:"cargo"`
+	// Route is where a fleet of the player goes, without its present position.
+	Route []Waypoint `json:"route"`
+	// Seen is nil for the fleets of the player.
+	Seen *SeenFleet `json:"seen"`
+}
+
+// Cargo is what a fleet carries: minerals in kT, and its fuel in mg.
+type Cargo struct {
+	Minerals
+	Colonists int `json:"colonists"` // people: 100 of them weigh 1 kT
+	Fuel      int `json:"fuel"`
+}
+
+// Waypoint is a destination of a fleet of the player.
+type Waypoint struct {
+	Point
+	Warp int `json:"warp"`
+}
+
+// SeenFleet is what the player sees of the fleet of somebody else.
+type SeenFleet struct {
+	Mass   int     `json:"mass"` // kT, with the cargo
+	Warp   int     `json:"warp"`
+	Course *Course `json:"course"` // nil when it does not move
+}
+
+// Minefield is a circle on the map.
+type Minefield struct {
+	Point
 	Owner  int `json:"owner"`
-	Number int `json:"number"` // from 0, displayed as Number+1
-	X      int `json:"x"`
-	Y      int `json:"y"`
-	Ships  int `json:"ships"`
+	Radius int `json:"radius"`
+}
+
+// Packet is minerals thrown by a mass driver.
+type Packet struct {
+	Point
+	Owner int `json:"owner"`
+}
+
+// Salvage is minerals that a fleet left in space.
+type Salvage struct {
+	Point
+	Minerals Minerals `json:"minerals"`
+}
+
+// Wormhole is one end of a wormhole.
+type Wormhole struct {
+	Point
+	// Destination is nil until the player went through the wormhole.
+	Destination *Point `json:"destination"`
+}
+
+// Trader is a Mystery Trader.
+type Trader struct {
+	Point
+	Warp   int     `json:"warp"`
+	Course *Course `json:"course"`
+}
+
+// Scanner is what the scanners of the player see around a place.
+type Scanner struct {
+	Point
+	Range       int `json:"range"`
+	Penetrating int `json:"penetrating"` // sees planets, and fleets on planets
 }

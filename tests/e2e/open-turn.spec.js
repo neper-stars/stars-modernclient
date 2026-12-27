@@ -16,6 +16,39 @@ test("shows a turn", async ({ page }) => {
   await expect(page.getByText("14 fleets")).toBeVisible();
 });
 
+test("selects on the map, moves and zooms", async ({ page }) => {
+  await page.goto("/");
+  await open(page, ["map/game.xy", "map/game.m1"]);
+  const map = page.locator("#map[data-scale]");
+  const place = async (x, y) => {
+    const [scale, left, top] = await Promise.all(["scale", "x", "y"].map(async (name) => Number(await map.getAttribute(`data-${name}`))));
+    return { x: left + x * scale, y: top - y * scale };
+  };
+
+  const sparta = await place(1201, 1307);
+  await map.click({ position: sparta });
+  await expect(page.getByRole("heading", { name: "Sparta" })).toBeVisible();
+  await expect(page.getByText("134,000")).toBeVisible();
+
+  // Whole pixels: some browsers round the position of the pointer
+  const box = await map.boundingBox();
+  const pointer = { x: Math.round(box.x + sparta.x), y: Math.round(box.y + sparta.y) };
+  const scale = async () => Number(await map.getAttribute("data-scale"));
+  const before = await scale();
+  await page.mouse.move(pointer.x, pointer.y);
+  await page.mouse.wheel(0, -400);
+  await expect.poll(scale).toBeGreaterThan(before * 1.5);
+  const zoomed = await place(1201, 1307);
+  expect(Math.abs(zoomed.x - sparta.x)).toBeLessThan(2);
+
+  await page.mouse.down();
+  await page.mouse.move(pointer.x - 150, pointer.y + 40, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await place(1201, 1307)).x).toBeCloseTo(zoomed.x - 150, 3);
+  // Moving is not clicking
+  await expect(page.getByRole("heading", { name: "Sparta" })).toBeVisible();
+});
+
 test("explains a problem, and can then open another turn", async ({ page }) => {
   await page.goto("/");
   await open(page, ["map/game.m1"]);
