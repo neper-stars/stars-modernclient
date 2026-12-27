@@ -1,12 +1,12 @@
 module BattlePlansTest exposing (suite)
 
-import BattlePlans exposing (Msg(..), Step(..))
+import BattlePlans exposing (Change(..), Msg(..), Step(..))
 import Example
 import Expect
 import Json.Decode as Decode
 import Order exposing (Order(..))
 import Test exposing (Test, describe, test)
-import Turn exposing (Turn)
+import Turn exposing (Prey(..), Turn)
 
 
 {-| Nothing if the turn cannot be read.
@@ -54,6 +54,42 @@ suite =
                     [ "Sniper ", "Hunter" ]
                         |> List.map (\name -> BattlePlans.update turn AcceptName { plan = 3, step = Naming name } |> Tuple.second |> names)
                         |> Expect.equal [ [], [ ( 3, "Hunter" ) ] ]
+                )
+        , test "a change keeps those that the screen does not show yet" <|
+            withTurn
+                (\turn ->
+                    let
+                        change one from =
+                            BattlePlans.update from (Change one) (BattlePlans.init 3)
+                                |> Tuple.second
+                                |> List.filterMap
+                                    (\order ->
+                                        case order of
+                                            ChangeBattlePlan { strategy } ->
+                                                Just strategy
+
+                                            _ ->
+                                                Nothing
+                                    )
+
+                        ordered strategies =
+                            { turn
+                                | battlePlans =
+                                    List.map
+                                        (\plan ->
+                                            if plan.id == 3 then
+                                                { plan | strategy = List.head strategies |> Maybe.withDefault plan.strategy }
+
+                                            else
+                                                plan
+                                        )
+                                        turn.battlePlans
+                            }
+                    in
+                    ordered (change (Primary Freighters) turn)
+                        |> change (DumpCargo True)
+                        |> List.map (\{ primary, dumpCargo } -> ( primary, dumpCargo ))
+                        |> Expect.equal [ ( Freighters, True ) ]
                 )
         , test "only the deletion of a plan that fleets use needs an answer" <|
             withTurn

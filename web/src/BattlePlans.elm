@@ -1,4 +1,4 @@
-module BattlePlans exposing (Msg(..), State, Step(..), init, update, view)
+module BattlePlans exposing (Change(..), Msg(..), State, Step(..), init, update, view)
 
 {-| The battle plans of the player (BattlePlansDlg in battleui.c of the original): what they change is ordered at once.
 -}
@@ -31,7 +31,7 @@ type Step
 
 type Msg
     = Choose Int
-    | Change Strategy
+    | Change Change
     | Copy
     | OpenName
     | ChangeName String
@@ -39,6 +39,16 @@ type Msg
     | Delete
     | ConfirmDelete
     | Back
+
+
+{-| One field, and not all the strategy: the player can change another one before the screen shows this one.
+-}
+type Change
+    = Primary Prey
+    | Secondary Prey
+    | Tactic Tactic
+    | Attack Foes
+    | DumpCargo Bool
 
 
 init : Int -> State
@@ -61,8 +71,8 @@ update turn msg state =
         Choose id ->
             ( init id, [] )
 
-        Change strategy ->
-            ( init plan.id, [ change plan.id strategy ] )
+        Change one ->
+            ( init plan.id, [ change plan.id (with one plan.strategy) ] )
 
         -- The original also asks for the name of the copy
         Copy ->
@@ -116,6 +126,25 @@ update turn msg state =
 
         Back ->
             ( { state | step = Looking }, [] )
+
+
+with : Change -> Strategy -> Strategy
+with change strategy =
+    case change of
+        Primary prey ->
+            { strategy | primary = prey }
+
+        Secondary prey ->
+            { strategy | secondary = prey }
+
+        Tactic tactic ->
+            { strategy | tactic = tactic }
+
+        Attack foes ->
+            { strategy | attack = foes }
+
+        DumpCargo dump ->
+            { strategy | dumpCargo = dump }
 
 
 {-| The one before it takes its place, like for the fleets.
@@ -191,8 +220,8 @@ viewPlan { change, choose, close } turn { id, permanent, strategy } =
                 _ ->
                     disabled True
 
-        set =
-            Maybe.map (\toMsg -> Change >> toMsg) change
+        set toChange =
+            Maybe.map (\toMsg -> toChange >> Change >> toMsg) change
 
         -- Everyone is an enemy when there is nothing to choose
         ( attack, setAttack ) =
@@ -200,7 +229,7 @@ viewPlan { change, choose, close } turn { id, permanent, strategy } =
                 ( Everyone, Nothing )
 
             else
-                ( strategy.attack, set |> Maybe.map (\toMsg foes -> toMsg { strategy | attack = foes }) )
+                ( strategy.attack, set Attack )
     in
     Dialog.view { title = "Battle Plans", cancel = close }
         [ div [ class "flex flex-wrap gap-2 items-end" ]
@@ -208,9 +237,9 @@ viewPlan { change, choose, close } turn { id, permanent, strategy } =
             , button [ type_ "button", class "btn btn-sm", act OpenName (not permanent) ] [ text "Rename..." ]
             ]
         , div [ class "grid sm:grid-cols-2 gap-x-4 gap-y-2" ]
-            [ field "Primary Target:" Strategies.preys strategy.primary (set |> Maybe.map (\toMsg prey -> toMsg { strategy | primary = prey }))
-            , field "Secondary Target:" Strategies.preys strategy.secondary (set |> Maybe.map (\toMsg prey -> toMsg { strategy | secondary = prey }))
-            , field "Tactic:" Strategies.tactics strategy.tactic (set |> Maybe.map (\toMsg tactic -> toMsg { strategy | tactic = tactic }))
+            [ field "Primary Target:" Strategies.preys strategy.primary (set Primary)
+            , field "Secondary Target:" Strategies.preys strategy.secondary (set Secondary)
+            , field "Tactic:" Strategies.tactics strategy.tactic (set Tactic)
             , field "Attack Who:" (Strategies.foes turn) attack setAttack
             ]
         , p [ class "text-sm opacity-70 min-h-10" ] [ text (help strategy.tactic) ]
@@ -219,7 +248,7 @@ viewPlan { change, choose, close } turn { id, permanent, strategy } =
                 [ type_ "checkbox"
                 , class "checkbox checkbox-sm"
                 , checked strategy.dumpCargo
-                , set |> Maybe.map (\toMsg -> onCheck (\dump -> toMsg { strategy | dumpCargo = dump })) |> Maybe.withDefault (disabled True)
+                , set DumpCargo |> Maybe.map onCheck |> Maybe.withDefault (disabled True)
                 ]
                 []
             , text "Dump Cargo"
