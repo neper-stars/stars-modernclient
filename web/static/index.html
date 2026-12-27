@@ -17,7 +17,7 @@
         import { fileHost } from "./js/host/file.js";
 
         const engine = startEngine("engine.wasm");
-        start({ node: document.getElementById("app"), host: fileHost(engine) });
+        start({ node: document.getElementById("app"), engine, host: fileHost(engine) });
     </script>
 </body>
 </html>

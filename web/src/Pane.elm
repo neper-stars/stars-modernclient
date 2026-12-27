@@ -1,4 +1,4 @@
-module Pane exposing (Bar, cargoGauge, fuelGauge, gauge, mineralColor, rows, section)
+module Pane exposing (Bar, cargoGauge, fuelGauge, gauge, mineralColor, minerals, rows, scheduleColor, section)
 
 {-| What the command pane and the summary draw in the same way.
 -}
@@ -6,7 +6,7 @@ module Pane exposing (Bar, cargoGauge, fuelGauge, gauge, mineralColor, rows, sec
 import Format exposing (number)
 import Html exposing (Html, dd, div, dl, dt, h3, span, text)
 import Html.Attributes exposing (attribute, class, style)
-import Turn exposing (CargoKind(..), Fleet)
+import Turn exposing (CargoKind(..), Fleet, Production)
 
 
 section : String -> Html msg -> Html msg
@@ -21,6 +21,50 @@ rows : List ( String, String ) -> Html msg
 rows list =
     dl [ class "grid grid-cols-2" ]
         (List.concatMap (\( name, value ) -> [ dt [ class "opacity-70" ] [ text name ], dd [ class "text-right" ] [ text value ] ]) list)
+
+
+{-| As in the original.
+-}
+minerals : List ( String, Int ) -> Html msg
+minerals list =
+    let
+        color name =
+            case name of
+                "Ironium" ->
+                    "text-blue-400"
+
+                "Boranium" ->
+                    "text-green-400"
+
+                "Germanium" ->
+                    "text-yellow-300"
+
+                _ ->
+                    ""
+    in
+    dl [ class "grid grid-cols-2" ]
+        (List.concatMap (\( name, amount ) -> [ dt [ class (color name) ] [ text name ], dd [ class "text-right" ] [ text (number amount ++ "kT") ] ]) list)
+
+
+{-| Those of the original: green for what is complete next year, blue for what is started, gray for what the planet does
+not need, and red for what will never be built.
+-}
+scheduleColor : Production -> String
+scheduleColor { auto, first, last } =
+    if first <= 0 && last <= 0 then
+        "opacity-50"
+
+    else if first == 1 && last == 1 then
+        "text-green-400"
+
+    else if first == 1 then
+        "text-blue-400"
+
+    else if first == 100 && not auto then
+        "text-red-400"
+
+    else
+        ""
 
 
 type alias Bar =
@@ -59,13 +103,13 @@ fuelGauge fleet =
 cargoGauge : Fleet -> Html msg
 cargoGauge fleet =
     case ( fleet.cargo, fleet.orders ) of
-        ( Just { minerals, colonists }, Just { cargoCapacity } ) ->
+        ( Just cargo, Just { cargoCapacity } ) ->
             let
                 bars =
-                    [ { color = mineralColor Ironium, amount = minerals.ironium }
-                    , { color = mineralColor Boranium, amount = minerals.boranium }
-                    , { color = mineralColor Germanium, amount = minerals.germanium }
-                    , { color = mineralColor Colonists, amount = colonists // 100 }
+                    [ { color = mineralColor Ironium, amount = cargo.minerals.ironium }
+                    , { color = mineralColor Boranium, amount = cargo.minerals.boranium }
+                    , { color = mineralColor Germanium, amount = cargo.minerals.germanium }
+                    , { color = mineralColor Colonists, amount = cargo.colonists // 100 }
                     ]
             in
             gauge "Cargo" bars cargoCapacity (number (List.sum (List.map .amount bars)) ++ " of " ++ number cargoCapacity ++ "kT")

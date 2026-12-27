@@ -50,7 +50,8 @@ func topic(id int) int {
 	return id
 }
 
-func (r reader) messages() []game.Message {
+// messages need the forecasts of the planets.
+func (r reader) messages(planets []game.Planet) []game.Message {
 	list := []game.Message{}
 	add := func(all ...blocks.TurnMessage) {
 		for _, m := range all {
@@ -71,7 +72,7 @@ func (r reader) messages() []game.Message {
 	}
 	add(r.discoveries()...)
 	add(r.dangers()...)
-	add(r.lastItems()...)
+	add(r.lastItems(planets)...)
 	for _, m := range r.store.AllMessages() {
 		from := m.SenderId
 		message := game.Message{Text: m.Message, From: &from}
@@ -197,8 +198,14 @@ func (r reader) dangers() []blocks.TurnMessage {
 }
 
 // lastItems are about the starbases that will have nothing left to build after this year.
-func (r reader) lastItems() []blocks.TurnMessage {
+func (r reader) lastItems(planets []game.Planet) []blocks.TurnMessage {
 	list := []blocks.TurnMessage{}
+	queues := map[int][]game.Production{}
+	for _, p := range planets {
+		if p.Economy != nil {
+			queues[p.ID] = p.Economy.Queue
+		}
+	}
 	for _, p := range r.sortedPlanets() {
 		if !r.mine(p.Owner) || !p.HasStarbase {
 			continue
@@ -206,17 +213,13 @@ func (r reader) lastItems() []blocks.TurnMessage {
 		if d, ok := r.store.StarbaseDesign(p.Owner, p.StarbaseDesign); !ok || d.HullId == data.HullOrbitalFort {
 			continue
 		}
-		queue, ok := r.store.ProductionQueue(p.PlanetNumber)
-		if !ok {
-			continue
-		}
 		last := false
-		for i, s := range r.forecast(p) {
-			if s.Last > 1 {
+		for _, item := range queues[p.PlanetNumber] {
+			if item.Last > 1 {
 				last = false
 				break
 			}
-			last = last || s.Last == 1 && !queue.Items[i].IsAutoItem()
+			last = last || item.Last == 1 && !item.Auto
 		}
 		if last {
 			list = append(list, blocks.TurnMessage{ID: messageLastItem, Goto: p.PlanetNumber, Params: []int{p.PlanetNumber}})

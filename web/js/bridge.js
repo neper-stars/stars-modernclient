@@ -1,5 +1,7 @@
-// Connects the interface (Elm) and the host. No logic of the game here, and no files: turns and
+// Connects the interface (Elm), the engine and the host. No logic of the game here, and no files: turns and
 // orders are the objects described in engine/game.
+import { BridgeError } from "./error.js";
+import { loadDraft, saveDraft } from "./host/drafts.js";
 
 /**
  * Starts the application in a node of the page.
@@ -8,20 +10,46 @@
  *   loadTurn(): Promise<Turn>
  *   choosesTurn: whether loadTurn asks the player for a turn. Otherwise it is called at start
  *   loadSettings(): what saveSettings(settings) got last time, or null
+ *   submit(year, submission): Promise, for good. Missing when the host cannot send orders
  */
-export function start({ node, host }) {
+export function start({ node, host, engine }) {
+  let open = null; // the turn that the interface shows
+
   const calls = {
-    loadTurn: () => host.loadTurn(),
+    async loadTurn() {
+      const turn = await host.loadTurn();
+      open = { id: turn.id, player: turn.player, year: turn.year };
+      // Without the engine the turn can still be read: preview tells the problem
+      engine.open(turn).catch((error) => console.error("The engine cannot open the turn:", error));
+      return { turn, draft: loadDraft(open) };
+    },
+    preview: ({ orders }) => engine.preview(orders),
+    async saveDraft({ draft }) {
+      try {
+        saveDraft(open, draft);
+      } catch (error) {
+        throw new BridgeError("storage", `Your orders cannot be saved in this browser: ${error.message}`);
+      }
+      return null;
+    },
+    async submit({ submission }) {
+      await host.submit(open.year, submission);
+      return null;
+    },
   };
 
-  const app = globalThis.Elm.Main.init({ node, flags: { settings: host.loadSettings(), choosesTurn: host.choosesTurn } });
+  const app = globalThis.Elm.Main.init({
+    node,
+    flags: { settings: host.loadSettings(), choosesTurn: host.choosesTurn, submits: Boolean(host.submit) },
+  });
   app.ports.saveSettings.subscribe((settings) => host.saveSettings(settings));
-  app.ports.request.subscribe(async ({ id, call }) => {
+  app.ports.request.subscribe(async ({ id, call, ...args }) => {
     try {
-      app.ports.response.send({ id, ok: true, value: await calls[call]() });
+      app.ports.response.send({ id, call, ok: true, value: await calls[call](args) });
     } catch (error) {
       app.ports.response.send({
         id,
+        call,
         ok: false,
         error: { code: error.code || "internal", message: error.message || String(error) },
       });

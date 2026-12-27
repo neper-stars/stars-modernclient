@@ -67,3 +67,40 @@ test("needs astrum", async ({ page }) => {
   await page.goto("/play.html?session=my%20game");
   await expect(page.getByRole("alert")).toContainText("Astrum");
 });
+
+test("sends the orders once, after a problem of the server", async ({ page, baseURL }) => {
+  const year = JSON.parse(turn).year;
+  await page.route(answer, (route) => route.fulfill({ contentType: "application/json", body: turn }));
+  const sent = [];
+  await page.route(`**/api/v1/sessions/my%20game/turn/${year}/orders`, (route) => {
+    sent.push(route.request().postDataJSON());
+    expect(route.request().method()).toBe("PUT");
+    expect(route.request().headers().authorization).toBe("Bearer short");
+    return sent.length === 1
+      ? route.fulfill({ status: 412, contentType: "application/json", body: `{"code": 412, "message": "the session is archived"}` })
+      : route.fulfill({ status: 200 });
+  });
+  const client = await astrum(page, baseURL, `() => ({ token: "short" })`);
+  const button = (name) => client.getByRole("button", { name, exact: true });
+  await button("Research").click();
+  await client.getByRole("radio", { name: "Biotechnology" }).check();
+  await expect(client.getByText(/^Biotechnology, Tech Level/)).toBeVisible(); // the preview of the engine
+  await button("Submit Turn (1)").click();
+  const dialog = client.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Submit Turn" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("the session is archived");
+  await dialog.getByRole("button", { name: "Submit Turn" }).click();
+  await expect(dialog).toContainText("Your turn has been submitted.");
+  await expect(dialog.getByRole("button", { name: "Submit Turn" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(button("Turn Submitted")).toBeVisible();
+  await expect(client.getByRole("radio", { name: "Weapons" })).toBeDisabled();
+
+  const { percent, next } = JSON.parse(turn).research;
+  const wanted = { schema: JSON.parse(turn).schema, orders: [{ research: { percent, current: "biotechnology", next } }] };
+  expect(sent).toEqual([wanted, wanted]);
+
+  // Still known after the page is opened again
+  const again = await astrum(page, baseURL, `() => ({ token: "short" })`);
+  await expect(again.getByRole("button", { name: "Turn Submitted" })).toBeVisible();
+});

@@ -12,7 +12,7 @@ test("the research: levels, budget and benefits of each field", async ({ page })
   await expect(page.getByText("Energy, Tech Level 4")).toBeVisible();
   await expect(page.getByRole("row", { name: /^Energy/ }).locator("td")).toHaveText(["3", "188", "3 years"]);
   await expect(page.getByRole("row", { name: /^Biotechnology/ }).locator("td")).toHaveText(["3", "683", "9 years"]);
-  await expect(page.getByText("<Same field>")).toBeVisible();
+  await expect(page.getByLabel("Next field to research:")).toHaveValue("same");
 
   const benefit = (name) => page.getByRole("row", { name, exact: false });
   await expect(benefit("Missile Battery").locator("td")).toHaveText(["5"]);

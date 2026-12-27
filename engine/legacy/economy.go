@@ -45,20 +45,20 @@ const (
 
 func (r reader) economy(p *store.PlanetEntity) *game.Economy {
 	e := &game.Economy{
-		Resources:             r.store.CResourcesAtPlanet(p, r.player),
-		Orbital:               r.player.PRT == blocks.PRTAlternateReality,
-		OperatingMines:        r.operatingMines(p),
-		MaxPopulation:         p.MaxPopulation(r.store, r.player),
-		MaxMines:              r.maxOperableMines(p),
-		MaxFactories:          r.store.CMaxOperableFactories(p, r.player),
-		MaxDefenses:           p.MaxOperableDefenses(r.store, r.player),
-		ResearchGetsLeftovers: p.NoResearch,
-		Route:                 displayed(p.RouteTarget),
-		Queue:                 r.queue(p),
-	}
-	e.Available = e.Resources
-	if !p.NoResearch {
-		e.Available -= (e.Resources*r.playerBlock().ResearchPercentage + 50) / 100
+		Resources:      r.store.CResourcesAtPlanet(p, r.player),
+		Orbital:        r.player.PRT == blocks.PRTAlternateReality,
+		OperatingMines: r.operatingMines(p),
+		MaxPopulation:  p.MaxPopulation(r.store, r.player),
+		MaxMines:       r.maxOperableMines(p),
+		MaxFactories:   r.store.CMaxOperableFactories(p, r.player),
+		MaxDefenses:    p.MaxOperableDefenses(r.store, r.player),
+		Products:       r.products(p),
+		OrbitingMines:  r.orbitingMines(p),
+		Fractions: game.Fractions{
+			Population:    p.DeltaPop,
+			Concentration: game.Minerals{Ironium: p.IroniumFraction, Boranium: p.BoraniumFraction, Germanium: p.GermaniumFraction},
+		},
+		Plan: game.Plan{ResearchGetsLeftovers: p.NoResearch, Route: displayed(p.RouteTarget), Queue: r.queue(p)},
 	}
 	best := r.bestDefense()
 	if p.Defenses > 0 && best != nil {
@@ -147,12 +147,11 @@ func (r reader) queue(p *store.PlanetEntity) []game.Production {
 	if !ok {
 		return list
 	}
-	schedules := r.forecast(p)
-	for i, item := range queue.Items {
+	for _, item := range queue.Items {
 		product, auto := productOf(item.ItemId, item.IsShipDesign())
 		list = append(list, game.Production{
 			QueueItem: game.QueueItem{Product: product, Auto: auto, Count: item.Count},
-			Name:      r.production(item), First: schedules[i].First, Last: schedules[i].Last,
+			Name:      r.production(p, item), Cost: r.gameCost(p, item), Percent: item.CompletePercent,
 		})
 	}
 	return list
@@ -196,17 +195,25 @@ func productOf(id int, design bool) (product game.Product, auto bool) {
 	return game.Product{Kind: game.ProductUnknown}, false
 }
 
-func (r reader) production(item store.ProductionItem) string {
+func (r reader) production(p *store.PlanetEntity, item store.ProductionItem) string {
 	owner := r.player.PlayerNumber
 	if item.IsShipDesign() {
 		d, ok := r.store.Design(owner, item.ItemId)
 		if item.ItemId >= firstStarbase {
 			d, ok = r.store.StarbaseDesign(owner, item.ItemId-firstStarbase)
 		}
-		if ok {
-			return d.Name
+		if !ok {
+			return "Unknown design"
 		}
-		return "Unknown design"
+		if present, exists := r.store.StarbaseDesign(owner, p.StarbaseDesign); item.ItemId >= firstStarbase && p.HasStarbase && exists {
+			switch {
+			case d.HullId < present.HullId:
+				return d.Name + " (downgrade)"
+			case d.HullId > present.HullId:
+				return d.Name + " (upgrade)"
+			}
+		}
+		return d.Name
 	}
 	if name, ok := productions[item.ItemId]; ok {
 		return name

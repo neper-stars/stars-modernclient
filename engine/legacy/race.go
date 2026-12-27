@@ -20,6 +20,10 @@ func (r reader) race() game.Race {
 		LesserTraits:     []game.Trait{},
 		ResearchCosts:    map[game.TechField]game.ResearchCost{},
 	}
+	result.TrueGrowth = result.Growth
+	if r.player.PRT == blocks.PRTHyperExpansion {
+		result.TrueGrowth *= 2
+	}
 	if player.SpendLeftoverPoints < len(leftovers) {
 		result.LeftoverPoints = leftovers[player.SpendLeftoverPoints]
 	}

@@ -28,7 +28,15 @@ export function startEngine(url) {
   engine.catch(() => {}); // reported by the first call
 
   return {
-    /** The files of the original game. For the hosts that still have some, and nothing else. */
+    /** The turn that preview works with. */
+    async open(turn) {
+      unwrap((await engine).open(JSON.stringify(turn)));
+    },
+    /** What the orders change in this turn: Changes in engine/game. */
+    async preview(orders) {
+      return JSON.parse(unwrap((await engine).preview(JSON.stringify(orders))));
+    },
+    /** The files of the original game. For the hosts that still have some, and nothing else: missing in neper. */
     legacy: {
       /** The history is null when there is none. */
       async load(map, turn, history) {

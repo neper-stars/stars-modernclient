@@ -21,10 +21,8 @@ func (r reader) research() game.ResearchStatus {
 		Current: fields[min(player.CurrentResearchField, len(fields)-1)],
 		Next:    nextFields[min(player.NextResearchField, len(nextFields)-1)],
 	}
-	race := r.rulesRace()
 	for _, p := range r.store.PlanetsByOwner(r.player.PlayerNumber) {
 		result.Resources += r.store.CResourcesAtPlanet(p, r.player)
-		result.Budget += r.withQueue(p).ResearchSpending(race)
 	}
 
 	prices, spent := r.studies()
@@ -37,9 +35,6 @@ func (r reader) research() game.ResearchStatus {
 		if cost, ok := rules.NextLevel(present[i], all, prices[i], r.slowTech()); ok {
 			needed := max(0, cost-spent[i])
 			field.Needed = &needed
-			if years, ok := rules.ResearchYears(needed, result.Budget, result.Generalized); ok {
-				field.Years = &years
-			}
 		}
 		result.Fields = append(result.Fields, field)
 	}

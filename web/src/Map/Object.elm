@@ -1,4 +1,4 @@
-module Map.Object exposing (Object(..), all, at, command, first, isFleet, isOf, isPlanet, motion, name, near, next, position)
+module Map.Object exposing (Object(..), all, at, command, first, isFleet, isOf, isPlanet, motion, name, near, next, position, refresh)
 
 {-| What can be selected on the map.
 -}
@@ -112,6 +112,25 @@ motion turn object =
 
         _ ->
             Nothing
+
+
+{-| The same object, as it is in this turn: orders change planets and fleets.
+-}
+refresh : Turn -> Object -> Object
+refresh turn object =
+    case object of
+        Planet planet ->
+            Turn.planetWith planet.id turn |> Maybe.map Planet |> Maybe.withDefault object
+
+        Fleet fleet ->
+            turn.fleets
+                |> List.filter (\other -> other.owner == fleet.owner && other.number == fleet.number)
+                |> List.head
+                |> Maybe.map Fleet
+                |> Maybe.withDefault object
+
+        _ ->
+            object
 
 
 {-| Everything at this place.

@@ -62,9 +62,10 @@ run = """
 rm -rf build/neper
 mkdir -p build/neper/js
 cp dist/play.html build/neper/index.html
-cp dist/styles.css dist/elm.js dist/elm-canvas.js build/neper/
+cp dist/styles.css dist/elm.js dist/elm-canvas.js dist/wasm_exec.js build/neper/
 cp -r dist/js/. build/neper/js/
-rm build/neper/js/host/file.js build/neper/js/engine.js
+rm build/neper/js/host/file.js
+GOOS=js GOARCH=wasm go build -tags neper -trimpath -ldflags='-s -w' -o build/neper/engine.wasm ./engine/cmd/wasm
 """
 
 [tasks.serve]
@@ -187,7 +188,7 @@ depends = ["lint:go", "lint:elm"]
 
 [tasks."lint:go"]
 description = "Check the engine"
-run = ["golangci-lint run", "GOOS=js GOARCH=wasm golangci-lint run ./engine/cmd/wasm"]
+run = ["golangci-lint run", "GOOS=js GOARCH=wasm golangci-lint run ./engine/cmd/wasm", "GOOS=js GOARCH=wasm golangci-lint run --build-tags neper ./engine/cmd/wasm"]
 
 [tasks."lint:elm"]
 description = "Check the interface"

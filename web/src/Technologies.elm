@@ -265,7 +265,7 @@ viewRequired turn technology =
                 |> Maybe.map
                     (\wanted ->
                         div [ class "flex justify-between", classList [ ( "text-error", wanted > level ) ] ]
-                            [ span [] [ text (Research.fieldText name) ], span [] [ text (number wanted) ] ]
+                            [ span [] [ text (Format.field name) ], span [] [ text (number wanted) ] ]
                     )
     in
     div []

@@ -21,6 +21,7 @@ import (
 	"github.com/neper-stars/houston/store"
 
 	"github.com/neper-stars/stars-modernclient/engine/game"
+	"github.com/neper-stars/stars-modernclient/engine/rules"
 )
 
 const firstYear = 2400
@@ -121,7 +122,6 @@ func load(universe, turn []byte, past func(*blocks.FileHeader) (history, error))
 		Wormholes:  []game.Wormhole{},
 		Traders:    []game.Trader{},
 		Scanners:   r.scanners(),
-		Messages:   r.messages(),
 		Battles:    r.battlesReport(),
 		Scores:     r.scoresReport(),
 		Victory:    victory(places),
@@ -130,6 +130,8 @@ func load(universe, turn []byte, past func(*blocks.FileHeader) (history, error))
 		Technologies: r.technologies(),
 	}
 	r.objects(result)
+	rules.Forecast(result)
+	result.Messages = r.messages(result.Planets)
 	result.ID = identifier(mapHeader.GameID, result.Planets)
 	return result, nil
 }

@@ -14,24 +14,31 @@ async function problem(response) {
  * token(): Promise of a token that is still valid. It is asked for each call, and never stored.
  */
 export function neperHost({ api, session, token }) {
-  async function get(path) {
-    const headers = { Accept: "application/json", Authorization: `Bearer ${await token()}` };
+  async function call(path, options = {}) {
+    const headers = { Accept: "application/json", Authorization: `Bearer ${await token()}`, ...options.headers };
     let response;
     try {
-      response = await fetch(`${api}/v1/sessions/${encodeURIComponent(session)}${path}`, { headers });
+      response = await fetch(`${api}/v1/sessions/${encodeURIComponent(session)}${path}`, { ...options, headers });
     } catch {
       throw new BridgeError("network", "The server cannot be reached");
     }
     if (!response.ok) {
       throw await problem(response);
     }
-    return response.json();
+    return response;
   }
 
   return {
     choosesTurn: false,
     loadSettings,
     saveSettings,
-    loadTurn: () => get("/turn/latest/state"),
+    loadTurn: async () => (await call("/turn/latest/state")).json(),
+    /** The orders of a year can only be sent once. */
+    submit: (year, submission) =>
+      call(`/turn/${year}/orders`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(submission),
+      }),
   };
 }

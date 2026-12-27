@@ -1,13 +1,15 @@
-module Research exposing (State, benefits, fieldText, init, timeText, view)
+module Research exposing (State, benefits, init, timeText, view)
 
-{-| The research dialog of the original. It gives no orders yet: the player can only look at what each field brings.
+{-| The research dialog of the original.
 -}
 
 import Dict
 import Format exposing (number)
-import Html exposing (Html, button, div, h2, label, option, p, select, span, table, tbody, td, text, th, thead, tr)
-import Html.Attributes exposing (attribute, class, classList, scope, selected, value)
-import Html.Events exposing (onClick, onInput)
+import Html exposing (Html, button, div, h2, input, label, option, p, select, span, table, tbody, td, text, th, thead, tr)
+import Html.Attributes exposing (attribute, checked, class, classList, disabled, name, scope, selected, type_, value)
+import Html.Events exposing (on, onCheck, onClick, onInput, targetValue)
+import Json.Decode as Decode
+import Order
 import Turn exposing (ResearchField, ResearchStatus, Technology, Turn)
 
 
@@ -22,16 +24,23 @@ init =
     Nothing
 
 
-{-| `show` is for the name of a technology.
+{-| `show` is for the name of a technology, and `order` is Nothing when the player cannot change anything.
 -}
-view : { change : State -> msg, show : String -> msg } -> Turn -> State -> Html msg
+type alias Config msg =
+    { change : State -> msg
+    , show : String -> msg
+    , order : Maybe (Order.Research -> msg)
+    }
+
+
+view : Config msg -> Turn -> State -> Html msg
 view config { research, technologies } state =
     div [ class "h-full overflow-auto bg-base-100 p-4" ]
         [ div [ class "grid gap-6 lg:grid-cols-2 max-w-5xl" ]
             [ div [ class "flex flex-col gap-6 min-w-0" ]
-                [ section "Technology Status" (viewStatus research)
-                , section "Currently Researching" (viewCurrent research)
-                , section "Resource Allocation" (viewAllocation research)
+                [ section "Technology Status" (viewStatus config research)
+                , section "Currently Researching" (viewCurrent config research)
+                , section "Resource Allocation" (viewAllocation config research)
                 ]
             , section "Expected Research Benefits" (viewBenefits config research technologies (Maybe.withDefault research.current state))
             ]
@@ -43,9 +52,35 @@ section title content =
     div [ class "flex flex-col gap-2 min-w-0" ] (h2 [ class "font-bold" ] [ text title ] :: content)
 
 
-viewStatus : ResearchStatus -> List (Html msg)
-viewStatus research =
+decided : ResearchStatus -> Order.Research
+decided { percent, current, next } =
+    { percent = percent, current = current, next = next }
+
+
+viewStatus : Config msg -> ResearchStatus -> List (Html msg)
+viewStatus { order } research =
     let
+        present =
+            decided research
+
+        choice field =
+            label [ class "flex gap-2 items-center cursor-pointer" ]
+                [ input
+                    [ type_ "radio"
+                    , name "field"
+                    , class "radio radio-sm"
+                    , checked (field.name == research.current)
+                    , case order of
+                        Just toMsg ->
+                            onCheck (\_ -> toMsg { present | current = field.name })
+
+                        Nothing ->
+                            disabled True
+                    ]
+                    []
+                , text (Format.field field.name)
+                ]
+
         row field =
             tr
                 [ classList [ ( "text-accent", field.name == research.current ) ]
@@ -57,14 +92,14 @@ viewStatus research =
                         "false"
                     )
                 ]
-                [ th [ scope "row", class "font-normal" ] [ text (fieldText field.name) ]
+                [ th [ scope "row", class "font-normal" ] [ choice field ]
                 , td [ class "text-right" ] [ text (number field.level) ]
                 , td [ class "text-right" ] [ text (neededText field) ]
                 , td [ class "text-right" ] [ text (timeText field) ]
                 ]
 
-        heading name =
-            th [ scope "col", class "text-right whitespace-normal" ] [ text name ]
+        heading title =
+            th [ scope "col", class "text-right whitespace-normal" ] [ text title ]
     in
     [ table [ class "table table-sm max-sm:table-xs" ]
         [ thead []
@@ -80,15 +115,34 @@ viewStatus research =
     ]
 
 
-viewCurrent : ResearchStatus -> List (Html msg)
-viewCurrent research =
+viewCurrent : Config msg -> ResearchStatus -> List (Html msg)
+viewCurrent { order } research =
+    let
+        present =
+            decided research
+
+        choice next =
+            option [ value next, selected (next == research.next) ] [ text (Format.field next) ]
+    in
     case research.fields |> List.filter (\field -> field.name == research.current) |> List.head of
         Just field ->
-            [ p [ class "text-accent" ] [ text (fieldText field.name ++ ", Tech Level " ++ number (field.level + 1)) ]
+            [ p [ class "text-accent" ] [ text (Format.field field.name ++ ", Tech Level " ++ number (field.level + 1)) ]
             , amounts
                 [ ( "Resources needed to complete:", neededText field )
                 , ( "Estimated time to completion:", timeText field )
-                , ( "Next field to research:", nextText research.next )
+                ]
+            , label [ class "flex justify-between items-center gap-4" ]
+                [ span [ class "opacity-70" ] [ text "Next field to research:" ]
+                , select
+                    [ class "select select-sm w-auto"
+                    , case order of
+                        Just toMsg ->
+                            onInput (\next -> toMsg { present | next = next })
+
+                        Nothing ->
+                            disabled True
+                    ]
+                    (List.map choice ("same" :: "lowest" :: List.map .name research.fields))
                 ]
             ]
 
@@ -96,12 +150,15 @@ viewCurrent research =
             []
 
 
-viewAllocation : ResearchStatus -> List (Html msg)
-viewAllocation research =
+viewAllocation : Config msg -> ResearchStatus -> List (Html msg)
+viewAllocation { order } research =
     let
-        note has name =
+        present =
+            decided research
+
+        note has trait =
             if has then
-                p [ class "opacity-70" ] [ text ("Your race has " ++ name) ]
+                p [ class "opacity-70" ] [ text ("Your race has " ++ trait) ]
 
             else
                 text ""
@@ -109,8 +166,28 @@ viewAllocation research =
     [ amounts
         [ ( "Annual resources from all planets:", number research.resources )
         , ( "Total resources spent on research last year:", number research.lastYear )
-        , ( "Resources budgeted for research:", number research.percent ++ "%" )
         , ( "Next year's projected research budget:", number research.budget )
+        ]
+    , label [ class "flex justify-between items-center gap-4" ]
+        [ span [ class "opacity-70" ] [ text "Resources budgeted for research:" ]
+        , span []
+            [ input
+                [ type_ "number"
+                , Html.Attributes.min "0"
+                , Html.Attributes.max "100"
+                , class "input input-sm w-20 text-right"
+                , value (String.fromInt research.percent)
+                , case order of
+                    Just toMsg ->
+                        -- When the player is done typing, not at each digit
+                        on "change" (targetValue |> Decode.map (\typed -> toMsg { present | percent = String.toInt typed |> Maybe.map (clamp 0 100) |> Maybe.withDefault research.percent }))
+
+                    Nothing ->
+                        disabled True
+                ]
+                []
+            , text " %"
+            ]
         ]
     , note research.generalized "Generalized Research"
     , note research.bleedingEdge "Bleeding Edge Technology"
@@ -120,20 +197,20 @@ viewAllocation research =
 amounts : List ( String, String ) -> Html msg
 amounts list =
     Html.dl [ class "grid grid-cols-[1fr_auto] gap-x-4" ]
-        (List.concatMap (\( name, amount ) -> [ Html.dt [ class "opacity-70" ] [ text name ], Html.dd [ class "text-right" ] [ text amount ] ]) list)
+        (List.concatMap (\( title, amount ) -> [ Html.dt [ class "opacity-70" ] [ text title ], Html.dd [ class "text-right" ] [ text amount ] ]) list)
 
 
-viewBenefits : { change : State -> msg, show : String -> msg } -> ResearchStatus -> List Technology -> String -> List (Html msg)
+viewBenefits : Config msg -> ResearchStatus -> List Technology -> String -> List (Html msg)
 viewBenefits { change, show } research technologies shown =
     let
         choice field =
-            option [ value field.name, selected (field.name == shown) ] [ text (fieldText field.name) ]
+            option [ value field.name, selected (field.name == shown) ] [ text (Format.field field.name) ]
 
-        row { name, level, away } =
+        row benefit =
             tr
-                [ classList [ ( "text-success", away == 1 ), ( "text-info", away >= 2 && away <= 4 ) ] ]
-                [ th [ scope "row", class "font-normal" ] [ button [ class "link link-hover", onClick (show name) ] [ text name ] ]
-                , td [ class "text-right" ] [ text (number level) ]
+                [ classList [ ( "text-success", benefit.away == 1 ), ( "text-info", benefit.away >= 2 && benefit.away <= 4 ) ] ]
+                [ th [ scope "row", class "font-normal" ] [ button [ class "link link-hover", onClick (show benefit.name) ] [ text benefit.name ] ]
+                , td [ class "text-right" ] [ text (number benefit.level) ]
                 ]
     in
     [ label [ class "flex gap-2 items-center" ]
@@ -156,17 +233,17 @@ benefits fields shown technologies =
         levels =
             fields |> List.map (\field -> ( field.name, field.level )) |> Dict.fromList
 
-        present name =
-            Dict.get name levels |> Maybe.withDefault 0
+        present field =
+            Dict.get field levels |> Maybe.withDefault 0
 
         missing technology =
-            technology.levels |> Dict.filter (\name level -> level > present name) |> Dict.toList
+            technology.levels |> Dict.filter (\field level -> level > present field) |> Dict.toList
 
         benefit technology =
             case missing technology of
-                [ ( name, level ) ] ->
-                    if name == shown then
-                        Just { name = technology.name, level = level, away = level - present name }
+                [ ( field, level ) ] ->
+                    if field == shown then
+                        Just { name = technology.name, level = level, away = level - present field }
 
                     else
                         Nothing
@@ -175,24 +252,6 @@ benefits fields shown technologies =
                     Nothing
     in
     technologies |> List.filter .useful |> List.filterMap benefit |> List.sortBy .away
-
-
-fieldText : String -> String
-fieldText name =
-    String.toUpper (String.left 1 name) ++ String.dropLeft 1 name
-
-
-nextText : String -> String
-nextText next =
-    case next of
-        "same" ->
-            "<Same field>"
-
-        "lowest" ->
-            "<Lowest field>"
-
-        _ ->
-            fieldText next
 
 
 neededText : ResearchField -> String

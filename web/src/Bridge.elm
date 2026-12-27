@@ -1,4 +1,4 @@
-port module Bridge exposing (Error, RequestId, first, loadTurn, next, responses, saveSettings)
+port module Bridge exposing (Answer(..), Error, RequestId, first, loadTurn, next, preview, responses, saveDraft, saveSettings, submit)
 
 {-| Calls to the host and to the engine, through web/js/bridge.js.
 
@@ -7,9 +7,11 @@ request can be ignored.
 
 -}
 
+import Draft exposing (Draft)
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
-import Turn exposing (Turn)
+import Order exposing (Order)
+import Turn exposing (Changes, Turn)
 
 
 port request : Encode.Value -> Cmd msg
@@ -43,21 +45,49 @@ next (RequestId id) =
     RequestId (id + 1)
 
 
+{-| Of the call with the same name. A draft that cannot be read is an error, but the turn is there.
+-}
+type Answer
+    = Loaded { turn : Turn, draft : Result String Draft }
+    | Previewed Changes
+    | Saved
+    | Submitted
+
+
 loadTurn : RequestId -> Cmd msg
-loadTurn (RequestId id) =
-    request
-        (Encode.object
-            [ ( "id", Encode.int id )
-            , ( "call", Encode.string "loadTurn" )
-            ]
-        )
+loadTurn id =
+    call id "loadTurn" []
 
 
-responses : (RequestId -> Result Error Turn -> msg) -> (String -> msg) -> Sub msg
+{-| What these orders change in the turn that was loaded.
+-}
+preview : RequestId -> List Order -> Cmd msg
+preview id orders =
+    call id "preview" [ ( "orders", Encode.list Order.encode orders ) ]
+
+
+{-| In this browser, until the submission.
+-}
+saveDraft : RequestId -> Draft -> Cmd msg
+saveDraft id draft =
+    call id "saveDraft" [ ( "draft", Draft.encode draft ) ]
+
+
+submit : RequestId -> List Order -> Cmd msg
+submit id orders =
+    call id "submit" [ ( "submission", Order.submission orders ) ]
+
+
+call : RequestId -> String -> List ( String, Encode.Value ) -> Cmd msg
+call (RequestId id) name arguments =
+    request (Encode.object (( "id", Encode.int id ) :: ( "call", Encode.string name ) :: arguments))
+
+
+responses : (RequestId -> Result Error Answer -> msg) -> (String -> msg) -> Sub msg
 responses toMsg invalid =
     response
         (\value ->
-            case Decode.decodeValue (answer Turn.decoder) value of
+            case Decode.decodeValue answer value of
                 Ok ( id, result ) ->
                     toMsg id result
 
@@ -66,15 +96,17 @@ responses toMsg invalid =
         )
 
 
-answer : Decoder a -> Decoder ( RequestId, Result Error a )
-answer value =
+answer : Decoder ( RequestId, Result Error Answer )
+answer =
     Decode.map2 Tuple.pair
         (Decode.field "id" (Decode.map RequestId Decode.int))
         (Decode.field "ok" Decode.bool
             |> Decode.andThen
                 (\ok ->
                     if ok then
-                        Decode.map Ok (Decode.field "value" value)
+                        Decode.field "call" Decode.string
+                            |> Decode.andThen (\name -> Decode.field "value" (answerTo name))
+                            |> Decode.map Ok
 
                     else
                         Decode.map2 Error
@@ -83,3 +115,31 @@ answer value =
                             |> Decode.map Err
                 )
         )
+
+
+answerTo : String -> Decoder Answer
+answerTo name =
+    case name of
+        "loadTurn" ->
+            Decode.map2 (\turn draft -> Loaded { turn = turn, draft = draft })
+                (Decode.field "turn" Turn.decoder)
+                (Decode.field "draft"
+                    (Decode.nullable Decode.value
+                        |> Decode.map
+                            (Maybe.map (Decode.decodeValue Draft.decoder >> Result.mapError Decode.errorToString)
+                                >> Maybe.withDefault (Ok Draft.empty)
+                            )
+                    )
+                )
+
+        "preview" ->
+            Decode.map Previewed Turn.changes
+
+        "saveDraft" ->
+            Decode.succeed Saved
+
+        "submit" ->
+            Decode.succeed Submitted
+
+        _ ->
+            Decode.fail ("Unknown call: " ++ name)

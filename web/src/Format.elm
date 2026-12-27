@@ -1,4 +1,4 @@
-module Format exposing (age, coverage, distance, gravity, number, production, radiation, schedule, space, temperature, value, waypoint)
+module Format exposing (age, coverage, distance, field, gravity, number, production, radiation, schedule, space, temperature, value, waypoint)
 
 {-| Numbers as the original game writes them.
 -}
@@ -28,6 +28,21 @@ coverage share =
             floor (share * 10000 + 0.001)
     in
     String.fromInt (hundredths // 100) ++ "." ++ String.padLeft 2 '0' (String.fromInt (modBy 100 hundredths)) ++ "%"
+
+
+{-| Of research, or what can come after it.
+-}
+field : String -> String
+field name =
+    case name of
+        "same" ->
+            "<Same field>"
+
+        "lowest" ->
+            "<Lowest field>"
+
+        _ ->
+            String.toUpper (String.left 1 name) ++ String.dropLeft 1 name
 
 
 production : { a | name : String, auto : Bool, count : Int } -> String

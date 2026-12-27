@@ -1,0 +1,109 @@
+module Draft exposing (Draft, canUndo, decoder, empty, encode, give, orders, submit, submitted, undo)
+
+{-| The orders of this year. They are the only thing that the player changes: what they see is always the turn of the
+server, with these orders.
+-}
+
+import Json.Decode as Decode exposing (Decoder)
+import Json.Encode as Encode
+import Order exposing (Order)
+import Turn
+
+
+{-| `past` has the earlier lists, the latest first.
+-}
+type Draft
+    = Draft { orders : List Order, past : List (List Order), submitted : Bool }
+
+
+empty : Draft
+empty =
+    Draft { orders = [], past = [], submitted = False }
+
+
+{-| In the order in which they are done.
+-}
+orders : Draft -> List Order
+orders (Draft draft) =
+    draft.orders
+
+
+{-| Several orders given together are undone together. Nothing changes after the submission.
+-}
+give : List Order -> Draft -> Draft
+give new (Draft draft) =
+    if List.isEmpty new || draft.submitted then
+        Draft draft
+
+    else
+        Draft { draft | orders = List.foldl add draft.orders new, past = draft.orders :: draft.past }
+
+
+add : Order -> List Order -> List Order
+add order list =
+    List.filter (Order.replaces order >> not) list ++ [ order ]
+
+
+canUndo : Draft -> Bool
+canUndo (Draft draft) =
+    not draft.submitted && not (List.isEmpty draft.past)
+
+
+undo : Draft -> Draft
+undo (Draft draft) =
+    case ( draft.submitted, draft.past ) of
+        ( False, before :: past ) ->
+            Draft { draft | orders = before, past = past }
+
+        _ ->
+            Draft draft
+
+
+submitted : Draft -> Bool
+submitted (Draft draft) =
+    draft.submitted
+
+
+submit : Draft -> Draft
+submit (Draft draft) =
+    Draft { draft | submitted = True, past = [] }
+
+
+encode : Draft -> Encode.Value
+encode (Draft draft) =
+    Encode.object
+        [ ( "schema", Encode.int Turn.schema )
+        , ( "orders", Encode.list Order.encode draft.orders )
+        , ( "submitted", Encode.bool draft.submitted )
+        ]
+
+
+{-| The earlier lists are not saved: after that, orders are undone one by one.
+-}
+decoder : Decoder Draft
+decoder =
+    Decode.field "schema" Decode.int
+        |> Decode.andThen
+            (\version ->
+                if version == Turn.schema then
+                    Decode.map2 restore
+                        (Decode.field "orders" (Decode.list Order.decoder))
+                        (Decode.field "submitted" Decode.bool)
+
+                else
+                    Decode.fail "other version"
+            )
+
+
+restore : List Order -> Bool -> Draft
+restore list sent =
+    Draft
+        { orders = list
+        , past =
+            if sent then
+                []
+
+            else
+                List.range 0 (List.length list - 1) |> List.map (\count -> List.take count list) |> List.reverse
+        , submitted = sent
+        }

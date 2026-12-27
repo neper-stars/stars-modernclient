@@ -164,7 +164,7 @@ viewResearch { race, research } =
     let
         row { name } =
             tr []
-                [ th [ scope "row", class "font-normal px-0" ] [ text (Research.fieldText name) ]
+                [ th [ scope "row", class "font-normal px-0" ] [ text (Format.field name) ]
                 , td [ class "px-0 text-right" ] [ text (Dict.get name race.researchCosts |> Maybe.map costText |> Maybe.withDefault "") ]
                 ]
     in

@@ -1,7 +1,7 @@
 module Command exposing (view)
 
-{-| The command pane of the original: the planet or the fleet of the player that receives the orders. Orders cannot be
-given yet.
+{-| The command pane of the original: the planet or the fleet of the player that receives the orders. Those for fleets cannot
+be given yet.
 -}
 
 import Format exposing (number)
@@ -11,11 +11,11 @@ import Html.Events exposing (onClick)
 import Map.Object as Object exposing (Object)
 import Orders
 import Pane
-import Turn exposing (Cargo, Economy, Fleet, Installations, Orders, Planet, PlanetId, PlanetScanner, Production, Starbase, Turn, Waypoint)
+import Turn exposing (Cargo, Economy, Fleet, Installations, Orders, Planet, PlanetId, PlanetScanner, Starbase, Turn, Waypoint)
 
 
 {-| `previous` and `next` are the neighbours of the object in the report. `waypoint` is the selected one: 0 is where the
-fleet is.
+fleet is. `production` is Nothing when the player cannot change anything.
 -}
 type alias Config msg =
     { select : Object -> msg
@@ -23,6 +23,7 @@ type alias Config msg =
     , previous : Maybe Object
     , next : Maybe Object
     , waypoint : Int
+    , production : Maybe { change : Planet -> msg, clear : Planet -> msg }
     }
 
 
@@ -75,7 +76,7 @@ planetTiles config turn planet installations economy =
     [ Pane.section "Minerals On Hand"
         (div [ class "flex flex-col gap-1" ]
             [ planet.surface
-                |> Maybe.map (\{ ironium, boranium, germanium } -> minerals [ ( "Ironium", ironium ), ( "Boranium", boranium ), ( "Germanium", germanium ) ])
+                |> Maybe.map (\{ ironium, boranium, germanium } -> Pane.minerals [ ( "Ironium", ironium ), ( "Boranium", boranium ), ( "Germanium", germanium ) ])
                 |> Maybe.withDefault (text "")
             , Pane.rows
                 [ ( "Mines"
@@ -91,7 +92,7 @@ planetTiles config turn planet installations economy =
         )
     , Pane.section "Status" (Pane.rows (status planet installations economy))
     , fleetsHere config "Fleets in Orbit" turn (Object.Planet planet)
-    , Pane.section "Production" (production turn economy)
+    , Pane.section "Production" (production config turn planet economy)
     , case economy.starbase of
         Just starbase ->
             Pane.section planet.starbaseDesign (Pane.rows (starbaseRows turn economy starbase))
@@ -99,29 +100,6 @@ planetTiles config turn planet installations economy =
         Nothing ->
             Pane.section "< no starbase >" (text "")
     ]
-
-
-{-| As in the original.
--}
-minerals : List ( String, Int ) -> Html msg
-minerals list =
-    let
-        color name =
-            case name of
-                "Ironium" ->
-                    "text-blue-400"
-
-                "Boranium" ->
-                    "text-green-400"
-
-                "Germanium" ->
-                    "text-yellow-300"
-
-                _ ->
-                    ""
-    in
-    dl [ class "grid grid-cols-2" ]
-        (List.concatMap (\( name, amount ) -> [ dt [ class (color name) ] [ text name ], dd [ class "text-right" ] [ text (number amount ++ "kT") ] ]) list)
 
 
 ofMost : Int -> Int -> String
@@ -180,42 +158,30 @@ planetName turn id =
     Turn.planetWith id turn |> Maybe.map .name |> Maybe.withDefault "Unknown"
 
 
-production : Turn -> Economy -> Html msg
-production turn { queue, route, researchGetsLeftovers } =
+production : Config msg -> Turn -> Planet -> Economy -> Html msg
+production config turn planet { queue, route, researchGetsLeftovers } =
     div []
         [ if List.isEmpty queue then
             text "--- Queue is Empty ---"
 
           else
-            ul [] (List.map (\item -> li [ class ("flex justify-between gap-2 " ++ scheduleColor item) ] [ span [] [ text (Format.production item) ], span [ class "shrink-0" ] [ text (Format.schedule item) ] ]) queue)
+            ul [] (List.map (\item -> li [ class ("flex justify-between gap-2 " ++ Pane.scheduleColor item) ] [ span [] [ text (Format.production item) ], span [ class "shrink-0" ] [ text (Format.schedule item) ] ]) queue)
         , Pane.rows [ ( "Route to", route |> Maybe.map (planetName turn) |> Maybe.withDefault none ) ]
         , if researchGetsLeftovers then
             div [ class "opacity-70" ] [ text "Contribute only leftover resources to research" ]
 
           else
             text ""
+        , case config.production of
+            Just { change, clear } ->
+                div [ class "join mt-1" ]
+                    [ button [ class "join-item btn btn-sm", onClick (change planet) ] [ text "Change" ]
+                    , button [ class "join-item btn btn-sm", disabled (List.isEmpty queue), onClick (clear planet) ] [ text "Clear" ]
+                    ]
+
+            Nothing ->
+                text ""
         ]
-
-
-{-| Those of the original: green for what is complete next year, blue for what is started, gray for what the planet does
-not need, and red for what will never be built.
--}
-scheduleColor : Production -> String
-scheduleColor { auto, first, last } =
-    if first <= 0 && last <= 0 then
-        "opacity-50"
-
-    else if first == 1 && last == 1 then
-        "text-green-400"
-
-    else if first == 1 then
-        "text-blue-400"
-
-    else if first == 100 && not auto then
-        "text-red-400"
-
-    else
-        ""
 
 
 starbaseRows : Turn -> Economy -> Starbase -> List ( String, String )
@@ -286,7 +252,7 @@ fleetTiles config turn fleet orders cargo =
         (div [ class "flex flex-col gap-1" ]
             [ Pane.fuelGauge fleet
             , Pane.cargoGauge fleet
-            , minerals
+            , Pane.minerals
                 [ ( "Ironium", cargo.minerals.ironium )
                 , ( "Boranium", cargo.minerals.boranium )
                 , ( "Germanium", cargo.minerals.germanium )

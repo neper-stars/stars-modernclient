@@ -1,9 +1,12 @@
 module Turn exposing
     ( Battle
+    , Buildable
     , Cargo
     , CargoKind(..)
+    , Changes
     , Condition
     , ConditionKind(..)
+    , Cost
     , Course
     , Coverage
     , Design
@@ -24,7 +27,9 @@ module Turn exposing
     , PlanetScanner
     , Player
     , Point
+    , Product(..)
     , Production
+    , QueueItem
     , Race
     , Range
     , Relation(..)
@@ -49,13 +54,20 @@ module Turn exposing
     , Victory
     , Waypoint
     , Wormhole
+    , apply
     , capacity
+    , changes
     , courseTo
     , decoder
+    , encodeQueueItem
+    , nameIn
     , planetAt
     , planetWith
     , playerName
+    , productName
+    , queueItem
     , relation
+    , schema
     )
 
 {-| What the player knows this year, as described in engine/game/turn.go.
@@ -63,6 +75,7 @@ module Turn exposing
 
 import Dict exposing (Dict)
 import Json.Decode as Decode exposing (Decoder)
+import Json.Encode as Encode
 
 
 type alias Turn =
@@ -127,7 +140,7 @@ type alias Technology =
     , useful : Bool
     , research : Maybe Int
     , bleedingEdge : Bool
-    , cost : { minerals : Minerals, resources : Int }
+    , cost : Cost
     , mass : Int
     , stats : List { name : String, value : String }
     , texts : List String
@@ -388,6 +401,10 @@ type alias Planet =
     }
 
 
+type alias Cost =
+    { minerals : Minerals, resources : Int }
+
+
 type alias Minerals =
     { ironium : Int
     , boranium : Int
@@ -411,7 +428,8 @@ type alias Installations =
 
 
 {-| What a planet of the player produces, and what it could. The maximums of installations are what the present
-population can operate, and `coverage` is the share of the bombs that the defenses stop, from 0 to 1.
+population can operate, and `coverage` is the share of the bombs that the defenses stop, from 0 to 1. `products` are
+what the player can add to the queue.
 -}
 type alias Economy =
     { resources : Int
@@ -426,6 +444,7 @@ type alias Economy =
     , defenseType : String
     , scanner : Maybe PlanetScanner
     , starbase : Maybe Starbase
+    , products : List Buildable
     , packets : Maybe PacketTarget
     , route : Maybe PlanetId
     , researchGetsLeftovers : Bool
@@ -462,14 +481,64 @@ type alias PacketTarget =
 
 
 {-| `auto` is what is built each year, as much as possible up to `count`. `first` and `last` are the years, from 1 for
-the next one, when the first and the last will be built: see `Format.schedule` for the others.
+the next one, when the first and the last will be built: see `Format.schedule` for the others. `cost` is that of one,
+and `percent` is how much of the first one is already paid.
 -}
 type alias Production =
-    { name : String
+    { product : Product
+    , name : String
     , auto : Bool
     , count : Int
+    , cost : Cost
+    , percent : Int
     , first : Int
     , last : Int
+    }
+
+
+{-| Ships and starbases have the number of their design. The others have the name that the engine gives them.
+-}
+type Product
+    = ShipDesign Int
+    | StarbaseDesign Int
+    | Structure String
+
+
+{-| One line of a queue, as the player orders it.
+-}
+type alias QueueItem =
+    { product : Product
+    , auto : Bool
+    , count : Int
+    }
+
+
+{-| `inLine` is the most that a line of the queue can have, and `limit` the most for the whole queue.
+-}
+type alias Buildable =
+    { product : Product
+    , auto : Bool
+    , name : String
+    , cost : Cost
+    , inLine : Int
+    , limit : Maybe Int
+    }
+
+
+{-| What the orders of the player change in the turn. A plan is the part of the economy that depends on them.
+-}
+type alias Changes =
+    { plans : List ( PlanetId, Plan )
+    , research : ResearchStatus
+    }
+
+
+type alias Plan =
+    { available : Int
+    , packets : Maybe PacketTarget
+    , route : Maybe PlanetId
+    , researchGetsLeftovers : Bool
+    , queue : List Production
     }
 
 
@@ -621,6 +690,54 @@ type alias Scanner =
     }
 
 
+{-| Always to the turn that the server gave: the changes are complete.
+-}
+apply : Changes -> Turn -> Turn
+apply new turn =
+    let
+        planned id present =
+            case List.filter (Tuple.first >> (==) id) new.plans of
+                ( _, plan ) :: _ ->
+                    { present
+                        | available = plan.available
+                        , packets = plan.packets
+                        , route = plan.route
+                        , researchGetsLeftovers = plan.researchGetsLeftovers
+                        , queue = plan.queue
+                    }
+
+                [] ->
+                    present
+    in
+    { turn
+        | research = new.research
+        , planets = List.map (\one -> { one | economy = Maybe.map (planned one.id) one.economy }) turn.planets
+    }
+
+
+{-| Of something that a planet of the player builds.
+-}
+productName : PlanetId -> QueueItem -> Turn -> String
+productName id item turn =
+    planetWith id turn |> Maybe.andThen .economy |> Maybe.map (\present -> nameIn present item) |> Maybe.withDefault "Unknown"
+
+
+{-| What is already in the queue may not be offered any more.
+-}
+nameIn : Economy -> QueueItem -> String
+nameIn { products, queue } item =
+    let
+        nameFrom list =
+            list |> List.filter (\one -> one.product == item.product && one.auto == item.auto) |> List.head |> Maybe.map .name
+    in
+    case nameFrom products of
+        Just name ->
+            name
+
+        Nothing ->
+            nameFrom queue |> Maybe.withDefault "Unknown"
+
+
 planetAt : Point -> Turn -> Maybe Planet
 planetAt place turn =
     turn.planets |> List.filter (.position >> (==) place) |> List.head
@@ -689,7 +806,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    19
+    20
 
 
 decoder : Decoder Turn
@@ -736,6 +853,22 @@ turnDecoder =
         |> field "technologies" (Decode.list technology)
 
 
+changes : Decoder Changes
+changes =
+    let
+        plan =
+            Decode.map5 Plan
+                (Decode.field "available" Decode.int)
+                (Decode.field "packets" (Decode.nullable packetTarget))
+                (Decode.field "route" (Decode.nullable (Decode.map PlanetId Decode.int)))
+                (Decode.field "researchGetsLeftovers" Decode.bool)
+                (Decode.field "queue" (Decode.list production))
+    in
+    Decode.map2 Changes
+        (Decode.field "planets" (Decode.list (Decode.map2 Tuple.pair (Decode.field "planet" (Decode.map PlanetId Decode.int)) plan)))
+        (Decode.field "research" research)
+
+
 research : Decoder ResearchStatus
 research =
     Decode.succeed ResearchStatus
@@ -772,7 +905,7 @@ technology =
         |> field "useful" Decode.bool
         |> field "research" (Decode.nullable Decode.int)
         |> field "bleedingEdge" Decode.bool
-        |> field "cost" (Decode.map2 (\paid resources -> { minerals = paid, resources = resources }) minerals (Decode.field "resources" Decode.int))
+        |> field "cost" cost
         |> field "mass" Decode.int
         |> field "stats" (list (Decode.map2 (\name value -> { name = name, value = value }) (Decode.field "name" Decode.string) (Decode.field "value" Decode.string)))
         |> field "texts" (list Decode.string)
@@ -781,6 +914,11 @@ technology =
         |> field "fuel" (list Decode.int)
         |> field "safeWarp" Decode.int
         |> field "coverage" (list (Decode.map3 Coverage (Decode.field "defenses" Decode.int) (Decode.field "standard" Decode.float) (Decode.field "smart" Decode.float)))
+
+
+cost : Decoder Cost
+cost =
+    Decode.map2 Cost minerals (Decode.field "resources" Decode.int)
 
 
 score : Decoder Score
@@ -921,8 +1059,8 @@ researchCost : Decoder ResearchCost
 researchCost =
     Decode.string
         |> Decode.andThen
-            (\cost ->
-                case cost of
+            (\level ->
+                case level of
                     "extra" ->
                         Decode.succeed CostsExtra
 
@@ -933,7 +1071,7 @@ researchCost =
                         Decode.succeed CostsLess
 
                     _ ->
-                        Decode.fail ("Unknown research cost: " ++ cost)
+                        Decode.fail ("Unknown research cost: " ++ level)
             )
 
 
@@ -989,6 +1127,7 @@ economy =
         |> field "defenseType" Decode.string
         |> field "scanner" (Decode.nullable planetScanner)
         |> field "starbase" (Decode.nullable starbase)
+        |> field "products" (Decode.list buildable)
         |> field "packets" (Decode.nullable packetTarget)
         |> field "route" (Decode.nullable (Decode.map PlanetId Decode.int))
         |> field "researchGetsLeftovers" Decode.bool
@@ -1023,12 +1162,74 @@ packetTarget =
 
 production : Decoder Production
 production =
-    Decode.map5 Production
+    Decode.map8 Production
+        product
         (Decode.field "name" Decode.string)
         (Decode.field "auto" Decode.bool)
         (Decode.field "count" Decode.int)
+        (Decode.field "cost" cost)
+        (Decode.field "percent" Decode.int)
         (Decode.field "first" Decode.int)
         (Decode.field "last" Decode.int)
+
+
+buildable : Decoder Buildable
+buildable =
+    Decode.map6 Buildable
+        product
+        (Decode.field "auto" Decode.bool)
+        (Decode.field "name" Decode.string)
+        (Decode.field "cost" cost)
+        (Decode.field "inLine" Decode.int)
+        (Decode.field "limit" (Decode.nullable Decode.int))
+
+
+queueItem : Decoder QueueItem
+queueItem =
+    Decode.map3 QueueItem
+        product
+        (Decode.field "auto" Decode.bool)
+        (Decode.field "count" Decode.int)
+
+
+product : Decoder Product
+product =
+    Decode.map2
+        (\kind number ->
+            case kind of
+                "ship" ->
+                    ShipDesign number
+
+                "starbase" ->
+                    StarbaseDesign number
+
+                _ ->
+                    Structure kind
+        )
+        (Decode.field "kind" Decode.string)
+        (Decode.field "design" Decode.int)
+
+
+encodeQueueItem : QueueItem -> Encode.Value
+encodeQueueItem item =
+    let
+        ( kind, number ) =
+            case item.product of
+                ShipDesign id ->
+                    ( "ship", id )
+
+                StarbaseDesign id ->
+                    ( "starbase", id )
+
+                Structure name ->
+                    ( name, 0 )
+    in
+    Encode.object
+        [ ( "kind", Encode.string kind )
+        , ( "design", Encode.int number )
+        , ( "auto", Encode.bool item.auto )
+        , ( "count", Encode.int item.count )
+        ]
 
 
 terraformed : Decoder Terraformed

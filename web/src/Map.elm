@@ -1,4 +1,4 @@
-module Map exposing (Model, Msg, commanded, init, locate, pan, place, reveal, select, selected, show, subscriptions, update, view, zoomIn, zoomOut)
+module Map exposing (Model, Msg, commanded, init, locate, pan, place, refresh, reveal, select, selected, show, subscriptions, update, view, zoomIn, zoomOut)
 
 {-| The map: moving, zooming, selecting.
 
@@ -177,6 +177,22 @@ commanded model =
 
         Ready state ->
             state.commanded
+
+
+{-| When orders changed the turn.
+-}
+refresh : Turn -> Model -> Model
+refresh turn model =
+    let
+        now =
+            Maybe.map (Object.refresh turn)
+    in
+    case model of
+        Measuring measuring ->
+            Measuring { measuring | selected = now measuring.selected, commanded = now measuring.commanded }
+
+        Ready state ->
+            Ready { state | selected = now state.selected, commanded = now state.commanded }
 
 
 {-| An object of the player receives the orders too.

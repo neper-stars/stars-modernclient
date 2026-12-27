@@ -24,7 +24,7 @@ The files of the original game are temporary (see [direction.md](direction.md)),
 | Go package | Has | May use |
 |------------|-----|---------|
 | `engine/game` | Turn and orders, and their JSON | nothing |
-| `engine/rules` (phase 3) | Forecasts, checks, preview of orders | `game` |
+| `engine/rules` | Forecasts, preview of orders | `game` |
 | `engine/legacy` | Files ↔ `game` | `game`, houston |
 
 neper imports `legacy` to talk to `stars-host`. In the browser only `file.js`, for development, uses it:
@@ -55,8 +55,8 @@ without a browser; one file with the build tag `js && wasm` exposes them. Two pa
 |----------|-------|
 | `legacy.load(xy, m, history)` | The turn as JSON: planets, fleets, designs, players, messages, battles, objects |
 | `catalog(race, tech)` | Hulls, parts, costs, and what the player can build |
-| `preview(orders)` | The turn as it will look with these orders, with problems for each order |
-| `forecast(planet, queue)` | Completion year of the queue items, population, minerals |
+| `open(turn)` | Nothing: keeps the turn for `preview` |
+| `preview(orders)` | What the orders change in this turn (`Changes`): plans of planets with their forecasts, research |
 | `designStats(design)` | Mass, cost, armor, fuel curve... |
 | `legacy.compile(xy, m, orders)` | The `.x` file, after `orders.Check` |
 
@@ -77,10 +77,13 @@ the only state that the player changes:
   the last one for the same planet or fleet is enough. Cargo, ships and merges are done in their order;
 - `legacy.Compile` checks them against the turn, because the host trusts what it reads: it would let a player take
   the cargo of others, and it crashes with a route to a planet that does not exist;
-- the displayed game is always `preview (turn, orders)`, never modified in place;
-- undo removes the last order. Orders that replace each other (research, production of the same planet)
-  are merged;
-- the list is saved as a JSON draft after each change, by the host adapter;
+- the displayed game is always the turn of the server with `preview orders` (`Turn.apply`), never modified in place.
+  `rules.Forecast` makes the same forecasts when the turn is made, so both agree. It only needs the JSON of the turn:
+  the engine of neper has neither houston nor `legacy` (build tag `neper`);
+- undo gives back the list as it was before the last change (`Draft`). Orders that replace each other (research,
+  production of the same planet) are merged. What a dialog changes is undone at once;
+- a dialog shows the effects of what it would order (`tentative` in `Main`), and orders nothing before OK;
+- the list is saved as a JSON draft after each change, by the bridge (`host/drafts.js`);
 - orders are sent once, when the player submits. Submission is final in neper: ask for confirmation,
   with the list of orders and the warnings;
 - if the turn changes (new year, or orders discarded by a manager), the draft of the old year is
@@ -96,9 +99,8 @@ states and orders, never bytes.
 | `choosesTurn` | `false`: the turn opens at start |
 | `loadTurn()` | turn as JSON (request N5) |
 | `loadHistory(year)` | turn of another year as JSON (request N5) |
-| `loadDraft()` / `saveDraft(json)` | `localStorage` |
 | `loadSettings()` / `saveSettings(json)` | `localStorage`, with `host/settings.js`. Read at start, so not a promise |
-| `submit(orders)` | orders as JSON (request N5) |
+| `submit(year, submission)` | orders as JSON (request N5). Without it, the player cannot submit |
 | `onChange(callback)` | WebSocket (request N2), polling before |
 
 `id` in the turn tells the games apart: what is remembered for a game (`Settings.Storage`) depends on it. The number

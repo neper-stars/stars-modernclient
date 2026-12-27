@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 19
+const Schema = 20
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -311,6 +311,8 @@ type Race struct {
 	HabitableOdds int `json:"habitableOdds"`
 	// Growth is what the player chose for a year, in percents. Traits can change it.
 	Growth int `json:"growth"`
+	// TrueGrowth has the effect of the traits.
+	TrueGrowth int `json:"trueGrowth"`
 
 	// AdvantagePoints are those that the player did not use, and LeftoverPoints is what they bought: "Mines".
 	AdvantagePoints int     `json:"advantagePoints"`
@@ -438,9 +440,7 @@ type Installations struct {
 
 // Economy is what a planet of the player produces, and what it could.
 type Economy struct {
-	Resources int `json:"resources"` // this year
-	// Available is what research leaves.
-	Available     int `json:"available"`
+	Resources     int `json:"resources"` // this year
 	MaxPopulation int `json:"maxPopulation"`
 	// Orbital is true for a race that lives in its starbases: its people mine by themselves as OperatingMines, and it
 	// has neither factories nor defenses.
@@ -458,6 +458,25 @@ type Economy struct {
 	Scanner *PlanetScanner `json:"scanner"`
 	// Starbase is nil without any.
 	Starbase *Starbase `json:"starbase"`
+	// Products are what the player can add to the queue.
+	Products []Buildable `json:"products"`
+	// OrbitingMines are those of each fleet that mines this planet, for an orbital race.
+	OrbitingMines []int     `json:"orbitingMines"`
+	Fractions     Fractions `json:"fractions"`
+	Plan
+}
+
+// Fractions are what the game does not show, because it rounds. Without them, forecasts are sometimes wrong by a year.
+type Fractions struct {
+	Population int `json:"population"` // of 100 colonists, in percent
+	// Concentration is what remains of the last percent, in 1/256. 0 is for all of it.
+	Concentration Minerals `json:"concentration"`
+}
+
+// Plan is what the player decides for a planet, and what comes of it.
+type Plan struct {
+	// Available are the resources of this year that research leaves.
+	Available int `json:"available"`
 	// Packets is where the mass driver throws. Nil when it is not set.
 	Packets *PacketTarget `json:"packets"`
 	// Route is the ID of the planet where new fleets go.
@@ -465,6 +484,30 @@ type Economy struct {
 	// ResearchGetsLeftovers is true when production is served before research.
 	ResearchGetsLeftovers bool         `json:"researchGetsLeftovers"`
 	Queue                 []Production `json:"queue"`
+}
+
+// PlanetPlan is the plan of one planet.
+type PlanetPlan struct {
+	Planet int `json:"planet"` // an ID
+	Plan
+}
+
+// Changes are what the orders of the player change in their turn.
+type Changes struct {
+	Planets  []PlanetPlan   `json:"planets"`
+	Research ResearchStatus `json:"research"`
+}
+
+// Buildable is something that a planet can add to its queue.
+type Buildable struct {
+	Product
+	Auto bool   `json:"auto"`
+	Name string `json:"name"`
+	Cost Cost   `json:"cost"` // of one
+	// InLine is the most that one line of the queue can have.
+	InLine int `json:"inLine"`
+	// Limit is the most that the whole queue can have, nil without any.
+	Limit *int `json:"limit"`
 }
 
 // PlanetScanner is the scanner of a planet of the player. The ranges are in light-years.
@@ -497,6 +540,9 @@ type PacketTarget struct {
 type Production struct {
 	QueueItem
 	Name string `json:"name"`
+	Cost Cost   `json:"cost"` // of one
+	// Percent is how much of the first one is already paid.
+	Percent int `json:"percent"`
 	// First and Last are the years, from 1 for the next one, when the first and the last will be built, by
 	// rules.Forecast.
 	First int `json:"first"`
