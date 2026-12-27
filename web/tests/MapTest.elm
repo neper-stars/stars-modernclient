@@ -171,6 +171,25 @@ suite =
                             [] ->
                                 Expect.fail "no fleet in orbit in the example"
                     )
+        , test "a packet goes to its planet" <|
+            \() ->
+                withTurn
+                    (\turn ->
+                        case turn.planets of
+                            planet :: _ ->
+                                Object.Packet
+                                    { position = { x = planet.position.x - 30, y = planet.position.y + 40 }
+                                    , owner = turn.player
+                                    , warp = 7
+                                    , destination = planet.id
+                                    , minerals = { ironium = 1, boranium = 2, germanium = 3 }
+                                    }
+                                    |> Object.motion turn
+                                    |> Expect.equal (Just { warp = 7, course = { x = 0.6, y = -0.8 } })
+
+                            [] ->
+                                Expect.fail "no planet in the example"
+                    )
         , test "a click far from everything selects nothing" <|
             \() -> withTurn (Object.near 14 viewport ( -5000, 0 ) >> Expect.equal [])
         ]

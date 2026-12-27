@@ -25,7 +25,9 @@ module Turn exposing
     , Turn
     , Waypoint
     , Wormhole
+    , courseTo
     , decoder
+    , planetWith
     , playerName
     , relation
     )
@@ -225,11 +227,15 @@ type alias Minefield =
 type alias Packet =
     { position : Point
     , owner : Int
+    , warp : Int
+    , destination : PlanetId
+    , minerals : Minerals
     }
 
 
 type alias Salvage =
     { position : Point
+    , owner : Int
     , minerals : Minerals
     }
 
@@ -264,6 +270,29 @@ playerName turn id =
         |> Maybe.withDefault ("Player " ++ String.fromInt (id + 1))
 
 
+planetWith : PlanetId -> Turn -> Maybe Planet
+planetWith id turn =
+    turn.planets |> List.filter (\other -> other.id == id) |> List.head
+
+
+{-| Nothing between a place and itself.
+-}
+courseTo : Point -> Point -> Maybe Course
+courseTo to from =
+    let
+        ( dx, dy ) =
+            ( toFloat (to.x - from.x), toFloat (to.y - from.y) )
+
+        distance =
+            sqrt (dx * dx + dy * dy)
+    in
+    if distance == 0 then
+        Nothing
+
+    else
+        Just { x = dx / distance, y = dy / distance }
+
+
 {-| Somebody the player never met is neutral, as in the game.
 -}
 relation : Turn -> Int -> Relation
@@ -283,7 +312,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    5
+    6
 
 
 decoder : Decoder Turn
@@ -502,15 +531,19 @@ minefield =
 
 packet : Decoder Packet
 packet =
-    Decode.map2 Packet
+    Decode.map5 Packet
         point
         (Decode.field "owner" Decode.int)
+        (Decode.field "warp" Decode.int)
+        (Decode.field "destination" (Decode.map PlanetId Decode.int))
+        (Decode.field "minerals" minerals)
 
 
 salvage : Decoder Salvage
 salvage =
-    Decode.map2 Salvage
+    Decode.map3 Salvage
         point
+        (Decode.field "owner" Decode.int)
         (Decode.field "minerals" minerals)
 
 

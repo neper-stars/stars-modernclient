@@ -10,6 +10,7 @@ import (
 
 	"github.com/neper-stars/houston/blocks"
 	"github.com/neper-stars/houston/parser"
+	"github.com/neper-stars/houston/store"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -89,6 +90,57 @@ func TestShips(t *testing.T) {
 			}
 		}
 		assert.Equal(t, f.Ships, ships, f.Name)
+	}
+}
+
+// As in expected.json of testdata/scenario-mineral-packet/batch2 in houston, that comes from the screens of the original.
+func TestPackets(t *testing.T) {
+	turn, err := legacy.Load(read(t, "packets", "game.xy"), read(t, "packets", "game.m1"))
+	require.NoError(t, err)
+	names := map[int]string{}
+	for _, p := range turn.Planets {
+		names[p.ID] = p.Name
+	}
+	seen := map[game.Point]game.Packet{}
+	for _, p := range turn.Packets {
+		seen[p.Point] = p
+	}
+	for _, want := range []struct {
+		place       game.Point
+		warp        int
+		destination string
+		minerals    game.Minerals
+	}{
+		{game.Point{X: 1439, Y: 1485}, 7, "Tsagigla'lal", game.Minerals{Ironium: 120, Boranium: 120, Germanium: 120}},
+		{game.Point{X: 1399, Y: 1359}, 6, "Ice Patch", game.Minerals{Ironium: 120, Boranium: 120, Germanium: 120}},
+		{game.Point{X: 1363, Y: 1354}, 6, "Ice Patch", game.Minerals{Ironium: 80, Boranium: 80, Germanium: 80}},
+		{game.Point{X: 1310, Y: 1346}, 5, "Ice Patch", game.Minerals{Ironium: 240, Boranium: 40, Germanium: 40}},
+		{game.Point{X: 1305, Y: 1345}, 8, "Ice Patch", game.Minerals{Ironium: 30, Boranium: 30, Germanium: 323}},
+	} {
+		got, ok := seen[want.place]
+		require.True(t, ok, want.place)
+		assert.Equal(t, want.warp, got.Warp)
+		assert.Equal(t, want.destination, names[got.Destination])
+		assert.Equal(t, want.minerals, got.Minerals)
+	}
+}
+
+func TestFlight(t *testing.T) {
+	for name, test := range map[string]struct {
+		object            store.ObjectEntity
+		warp, destination int
+	}{
+		"as it was thrown": {store.ObjectEntity{DestinationPlanetID: 238, PacketSpeed: 0b10_0011_00}, 7, 238},
+		"moved":            {store.ObjectEntity{DestinationPlanetID: 238, PacketSpeed: 0b11_0011_00}, 7, 238},
+		"planet after 255": {store.ObjectEntity{DestinationPlanetID: 44, PacketSpeed: 0b11_1001_01}, 13, 300},
+		"planet 511":       {store.ObjectEntity{IsSalvage: true, SalvageSourceFlags: 0b1100, SourceFleetID: 0b0101}, 5, 511},
+		"salvage":          {store.ObjectEntity{IsSalvage: true, SalvageSourceFlags: 0b1100, SourceFleetID: 0b0011}, 0, 1023},
+	} {
+		t.Run(name, func(t *testing.T) {
+			warp, destination := legacy.Flight(&test.object)
+			assert.Equal(t, test.warp, warp)
+			assert.Equal(t, test.destination, destination)
+		})
 	}
 }
 

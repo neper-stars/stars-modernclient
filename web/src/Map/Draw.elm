@@ -82,11 +82,17 @@ draw settings size viewport selected turn =
                 |> List.filter (\{ owner } -> List.member (relation owner) wanted)
                 |> fleetShapes color project
 
-        marks color shape items =
+        marks color =
+            shapes [ fill color ]
+
+        outlines color =
+            shapes [ stroke color ]
+
+        shapes style shape items =
             items
                 |> List.filter (\item -> visible 20 item.position)
                 |> List.map (\item -> shape (project item.position))
-                |> Canvas.shapes [ fill color ]
+                |> Canvas.shapes style
     in
     List.concat
         [ -- Whole pixels, or the last ones keep something of the previous image
@@ -109,8 +115,9 @@ draw settings size viewport selected turn =
           , flying red [ Neutral, Enemy ]
           , marks (Color.rgb255 160 90 240) (square 4) turn.wormholes
           , marks (Color.rgb255 0 255 255) (square 4) turn.traders
-          , marks (Color.rgb255 255 0 255) (square 3) turn.packets
-          , marks (Color.rgb255 255 255 0) (square 2) turn.salvages
+          , outlines (Color.rgb255 0 255 0) (square (outline viewport.scale)) (List.filter (.owner >> mine) turn.packets)
+          , outlines red (square (outline viewport.scale)) (List.filter (.owner >> mine >> not) turn.packets)
+          , outlines Color.yellow (diamond (outline viewport.scale + 1)) turn.salvages
           ]
         , if settings.ships && Dict.size ships <= 2 * roomForLabels size then
             shipCounts project ships
@@ -122,7 +129,7 @@ draw settings size viewport selected turn =
 
           else
             []
-        , drawSelected project selected
+        , drawSelected viewport.scale project turn selected
         ]
 
 
@@ -472,18 +479,7 @@ heading : Fleet -> Course
 heading fleet =
     case ( fleet.route, Maybe.andThen .course fleet.seen ) of
         ( waypoint :: _, _ ) ->
-            let
-                ( dx, dy ) =
-                    ( toFloat (waypoint.position.x - fleet.position.x), toFloat (waypoint.position.y - fleet.position.y) )
-
-                distance =
-                    sqrt (dx * dx + dy * dy)
-            in
-            if distance == 0 then
-                { x = 0, y = 1 }
-
-            else
-                { x = dx / distance, y = dy / distance }
+            Turn.courseTo waypoint.position fleet.position |> Maybe.withDefault { x = 0, y = 1 }
 
         ( [], Just course ) ->
             course
@@ -507,6 +503,51 @@ triangle ( x, y ) course =
 square : Float -> Canvas.Point -> Shape
 square half ( x, y ) =
     Canvas.rect ( x - half, y - half ) (2 * half) (2 * half)
+
+
+diamond : Float -> Canvas.Point -> Shape
+diamond half ( x, y ) =
+    Canvas.path ( x, y - half ) (List.map Canvas.lineTo [ ( x + half, y ), ( x, y + half ), ( x - half, y ), ( x, y - half ) ])
+
+
+{-| Half the side of a packet, in pixels.
+-}
+outline : Float -> Float
+outline scale =
+    if scale <= 1 then
+        2
+
+    else if scale <= 1.5 then
+        3
+
+    else
+        5
+
+
+{-| Five years of movement on each side, as in the original: the past has lines across, the future has arrows.
+-}
+trajectory : Float -> Canvas.Point -> { warp : Int, course : Course } -> List Shape
+trajectory scale ( x, y ) { warp, course } =
+    let
+        year =
+            toFloat (warp * warp) * scale
+
+        place years forward side =
+            let
+                along =
+                    years * year + forward
+            in
+            ( x + course.x * along - course.y * side, y - course.y * along - course.x * side )
+
+        past years =
+            Canvas.path (place years 0 -5) [ Canvas.lineTo (place years 0 5) ]
+
+        future years =
+            Canvas.path (place years -4 -4) [ Canvas.lineTo (place years 0 0), Canvas.lineTo (place years -4 4) ]
+    in
+    Canvas.path (place -5 0 0) [ Canvas.lineTo (place 5 0 0) ]
+        :: List.map past [ -5, -4, -3, -2, -1 ]
+        ++ List.map future [ 1, 2, 3, 4, 5 ]
 
 
 route : (Point -> Canvas.Point) -> Fleet -> Maybe Shape
@@ -546,8 +587,8 @@ label align =
         ]
 
 
-drawSelected : (Point -> Canvas.Point) -> Maybe Object -> List Renderable
-drawSelected project selected =
+drawSelected : Float -> (Point -> Canvas.Point) -> Turn -> Maybe Object -> List Renderable
+drawSelected scale project turn selected =
     case selected of
         Nothing ->
             []
@@ -570,5 +611,9 @@ drawSelected project selected =
 
                 _ ->
                     Canvas.shapes [] []
+            , Object.motion turn object
+                |> Maybe.map (trajectory scale (project (Object.position object)))
+                |> Maybe.withDefault []
+                |> Canvas.shapes path
             , Canvas.shapes [ stroke Color.white, lineWidth 2 ] [ Canvas.circle (project (Object.position object)) 11 ]
             ]

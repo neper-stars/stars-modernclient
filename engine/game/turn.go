@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 5
+const Schema = 6
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -211,15 +211,19 @@ type Minefield struct {
 	Radius int `json:"radius"`
 }
 
-// Packet is minerals thrown by a mass driver.
+// Packet is minerals thrown by a mass driver. The game shows as much of those of others.
 type Packet struct {
 	Point
-	Owner int `json:"owner"`
+	Owner       int      `json:"owner"`
+	Warp        int      `json:"warp"`
+	Destination int      `json:"destination"` // the ID of a planet
+	Minerals    Minerals `json:"minerals"`
 }
 
 // Salvage is minerals that a fleet left in space.
 type Salvage struct {
 	Point
+	Owner    int      `json:"owner"` // of the fleet
 	Minerals Minerals `json:"minerals"`
 }
 

@@ -37,14 +37,15 @@ The files of the original game were then separated from the rest, before writing
 - [x] Keep the settings between two sessions. For each game and player: the chosen designs, whose numbers mean other
       ships elsewhere, and the place and zoom of the map. The original keeps one choice and one zoom for all games.
 - [ ] Summaries: age of the report, minerals mined next year.
-- [ ] Mineral packets: what the game shows of their speed, destination and content, for ours and for others.
+- [x] Mineral packets, ours and those of others: speed, destination and content. Where the selected packet, trader or
+      fleet of others was and will be, for five years.
 - [x] Keys of the original for what exists: views (1 to 6), switches (7, 8, 9, 0, Shift+0), zoom (+ and -), V, F.
       Shift with the arrows moves the map (ours).
 - [ ] The other keys, with what they act on: arrows, Home and End (messages, phase 2), brackets (fleets of enemies),
       comma, period and Delete (waypoints, phase 3), Ctrl+F and F1 to F10.
 - [x] One finger moves, two fingers zoom, a tap selects. On phones, the summary is under the map.
 - [ ] Try on a real phone: only tested with simulated touches.
-- [ ] Our own packets scan around them, for some races (`scan.c`, radius (warp + 4)²).
+- [x] Our own packets scan around them, for the race of the packets (`scan.c`, radius (warp + 4)²).
 - [x] Speed with a huge game, in WebKitGTK: 60 frames per second (assessment.md).
 
 Exit: on several turns of `houston/testdata`, the map shows the same objects as the original game.

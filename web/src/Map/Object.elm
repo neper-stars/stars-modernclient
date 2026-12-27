@@ -1,10 +1,10 @@
-module Map.Object exposing (Object(..), all, at, first, name, near, next, position)
+module Map.Object exposing (Object(..), all, at, first, motion, name, near, next, position)
 
 {-| What can be selected on the map.
 -}
 
 import Map.Viewport as Viewport exposing (Viewport)
-import Turn exposing (Point, Turn)
+import Turn exposing (Course, Point, Turn)
 
 
 type Object
@@ -76,14 +76,42 @@ name turn object =
         Trader _ ->
             "Mystery Trader"
 
-        Packet _ ->
-            "Mineral packet"
+        Packet packet ->
+            if packet.owner == turn.player then
+                "Mineral Packet"
+
+            else
+                Turn.playerName turn packet.owner ++ " Mineral Packet"
 
         Salvage _ ->
             "Salvage"
 
         Minefield minefield ->
             Turn.playerName turn minefield.owner ++ " minefield"
+
+
+{-| Where something goes, and how fast. Nothing for the fleets of the player: they have a route.
+-}
+motion : Turn -> Object -> Maybe { warp : Int, course : Course }
+motion turn object =
+    let
+        moving warp =
+            Maybe.map (\course -> { warp = warp, course = course })
+    in
+    case object of
+        Fleet { seen } ->
+            seen |> Maybe.andThen (\{ warp, course } -> moving warp course)
+
+        Trader { warp, course } ->
+            moving warp course
+
+        Packet packet ->
+            Turn.planetWith packet.destination turn
+                |> Maybe.andThen (\planet -> Turn.courseTo planet.position packet.position)
+                |> moving packet.warp
+
+        _ ->
+            Nothing
 
 
 {-| Everything at this place.

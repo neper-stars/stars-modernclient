@@ -73,3 +73,15 @@ test("explains a problem, and can then open another turn", async ({ page }) => {
   await open(page, ["map/game.xy", "map/game.m1"]);
   await expect(page.getByText("Minefield01, year 2480")).toBeVisible();
 });
+
+test("shows where a mineral packet goes and what it carries", async ({ page }) => {
+  await page.goto("/");
+  await open(page, ["packets/game.xy", "packets/game.m1"]);
+  const map = page.locator("#map[data-scale]");
+  const [scale, left, top] = await Promise.all(["scale", "x", "y"].map(async (name) => Number(await map.getAttribute(`data-${name}`))));
+  await map.click({ position: { x: left + 1439 * scale, y: top - 1485 * scale } });
+  await expect(page.getByRole("heading", { name: "Mineral Packet" })).toBeVisible();
+  for (const [name, value] of [["Warp", "7"], ["Destination", "Tsagigla'lal"], ["Ironium", "120 kT"]]) {
+    await expect(page.locator("dt", { hasText: name }).locator("xpath=following-sibling::dd[1]")).toHaveText(value);
+  }
+});

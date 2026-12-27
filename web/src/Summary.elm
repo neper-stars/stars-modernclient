@@ -58,11 +58,17 @@ details scale turn object =
         Object.Trader { warp } ->
             rows [ ( "Warp", String.fromInt warp ) ]
 
-        Object.Packet { owner } ->
-            rows [ ( "Owner", Turn.playerName turn owner ) ]
+        Object.Packet { owner, warp, destination, minerals } ->
+            rows
+                ([ ( "Owner", Turn.playerName turn owner )
+                 , ( "Warp", String.fromInt warp )
+                 , ( "Destination", Turn.planetWith destination turn |> Maybe.map .name |> Maybe.withDefault "Unknown" )
+                 ]
+                    ++ mineralRows "kT" minerals
+                )
 
-        Object.Salvage { minerals } ->
-            rows (mineralRows "kT" minerals)
+        Object.Salvage { owner, minerals } ->
+            rows (( "Owner", Turn.playerName turn owner ) :: mineralRows "kT" minerals)
 
         Object.Minefield { owner, radius } ->
             rows

@@ -11,6 +11,9 @@ import (
 	"github.com/neper-stars/stars-modernclient/engine/game"
 )
 
+// slowestPacket is the lowest warp of a packet. The files count from it.
+const slowestPacket = 5
+
 // reader copies what the player may know from the store of houston. The list of
 // what the game shows comes from FAIRPLAY.md of stars-bot.
 type reader struct {
@@ -171,13 +174,15 @@ func (r reader) objects(turn *game.Turn) {
 			turn.Minefields = append(turn.Minefields, game.Minefield{
 				Point: place, Owner: o.Owner, Radius: int(math.Sqrt(float64(o.MineCount))),
 			})
-		case o.IsPacket() && o.IsSalvage:
-			turn.Salvages = append(turn.Salvages, game.Salvage{
-				Point: place, Minerals: game.Minerals{Ironium: o.Ironium, Boranium: o.Boranium, Germanium: o.Germanium},
-			})
-		case o.IsPacket():
-			// Where it goes and what it carries: to be checked in the game before giving it
-			turn.Packets = append(turn.Packets, game.Packet{Point: place, Owner: o.Owner})
+		case o.ObjectType == store.ObjectTypePacket:
+			minerals := game.Minerals{Ironium: o.Ironium, Boranium: o.Boranium, Germanium: o.Germanium}
+			if warp, destination := flight(o); warp > 0 {
+				turn.Packets = append(turn.Packets, game.Packet{
+					Point: place, Owner: o.Owner, Warp: warp, Destination: destination, Minerals: minerals,
+				})
+			} else {
+				turn.Salvages = append(turn.Salvages, game.Salvage{Point: place, Owner: o.Owner, Minerals: minerals})
+			}
 		case o.IsWormhole():
 			turn.Wormholes = append(turn.Wormholes, game.Wormhole{Point: place, Destination: r.destination(o, all)})
 		case o.IsTrader():
@@ -185,6 +190,24 @@ func (r reader) objects(turn *game.Turn) {
 			turn.Traders = append(turn.Traders, game.Trader{Point: place, Warp: o.Warp, Course: course(o.XDest-o.X, o.YDest-o.Y)})
 		}
 	}
+}
+
+// flight reads the speed and the destination of a packet. The speed is 0 for salvage, that is a packet
+// that does not move.
+//
+// They are bits of a word (THPACK in structs.h of the original): 10 for the planet, 4 for the speed. Houston
+// takes the planet for 8 bits, and those to the planets 255, 511 and 767 for salvage, so the word is made again
+// from its two bytes (request H7).
+func flight(o *store.ObjectEntity) (warp, destination int) {
+	low, high := o.DestinationPlanetID, o.PacketSpeed
+	if o.IsSalvage {
+		low, high = 0xFF, o.SalvageSourceFlags<<4|o.SourceFleetID
+	}
+	word := high<<8 | low
+	if speed := word >> 10 & 0xF; speed > 0 {
+		warp = speed + slowestPacket - 1
+	}
+	return warp, word & 0x3FF
 }
 
 // destination is nil until the player went through the wormhole: the game shows
@@ -220,6 +243,15 @@ func (r reader) scanners() []game.Scanner {
 	for _, f := range r.store.FleetsByOwner(r.player.PlayerNumber) {
 		normal, penetrating := f.GetScannerRanges(r.store)
 		add(f.X, f.Y, normal, penetrating)
+	}
+	if r.player.PRT == blocks.PRTPacketPhysics {
+		for _, o := range r.store.AllObjects() {
+			if o.ObjectType != store.ObjectTypePacket || !r.mine(o.Owner) {
+				continue
+			}
+			warp, _ := flight(o) // 0 for salvage, that sees nothing
+			add(o.X, o.Y, warp*warp, warp*warp)
+		}
 	}
 	list := []game.Scanner{}
 	for _, s := range best {
