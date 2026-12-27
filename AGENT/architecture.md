@@ -110,7 +110,8 @@ are astrum's Elm code with a web version of its ports: see [lobby.md](lobby.md).
 
 `Map` (state and input), `Map.Viewport` (light-years ↔ pixels), `Map.Object` (what can be selected, and what
 is under the pointer), `Map.Draw` (the image). Pure functions except `Map`, with tests. **Y grows towards the
-top**, as in the original: only `Map.Viewport` turns it around. Names are not drawn when there are more than 150
+top**, as in the original: only `Map.Viewport` turns it around. Pointer events serve the mouse and the fingers. `Keyboard`
+turns keys into actions: digits by their place (`code`), because French keyboards write them with Shift. Names are not drawn when there are more than 150
 planets on the image.
 
 elm-canvas needs its JavaScript custom element, which we bundle: no CDN.

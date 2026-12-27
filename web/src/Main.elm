@@ -5,8 +5,9 @@ import Browser
 import Html exposing (Html, aside, button, div, h1, header, main_, p, text)
 import Html.Attributes exposing (attribute, class, disabled)
 import Html.Events exposing (onClick)
+import Keyboard
 import Map
-import Map.Object exposing (Object)
+import Map.Object as Object exposing (Object)
 import Settings exposing (Settings)
 import Summary
 import Toolbar
@@ -49,6 +50,7 @@ type Msg
     | MapMsg Map.Msg
     | Select Object
     | SetSettings Settings
+    | KeyPressed Keyboard.Action
 
 
 subscriptions : Model -> Sub Msg
@@ -59,7 +61,7 @@ subscriptions model =
             Sub.none
 
           else
-            Sub.map MapMsg Map.subscriptions
+            Sub.batch [ Sub.map MapMsg Map.subscriptions, Sub.map KeyPressed Keyboard.subscription ]
         ]
 
 
@@ -119,6 +121,43 @@ update msg model =
             , Cmd.none
             )
 
+        KeyPressed action ->
+            press action model
+
+
+press : Keyboard.Action -> Model -> ( Model, Cmd Msg )
+press action model =
+    case action of
+        Keyboard.SetView wanted ->
+            let
+                settings =
+                    model.settings
+            in
+            update (SetSettings { settings | view = wanted }) model
+
+        Keyboard.Flip switch ->
+            update (SetSettings (Settings.flip switch model.settings)) model
+
+        Keyboard.ZoomIn ->
+            update (MapMsg Map.zoomIn) model
+
+        Keyboard.ZoomOut ->
+            update (MapMsg Map.zoomOut) model
+
+        Keyboard.Pan x y ->
+            update (MapMsg (Map.pan (x / 5) (y / 5))) model
+
+        Keyboard.Locate ->
+            update (MapMsg Map.locate) model
+
+        Keyboard.SelectFirst ->
+            case model.game |> Maybe.andThen (\{ turn, map } -> Object.first (Map.selected map) turn) of
+                Just object ->
+                    update (Select object) model |> Tuple.first |> update (MapMsg Map.reveal)
+
+                Nothing ->
+                    ( model, Cmd.none )
+
 
 
 -- VIEW
@@ -126,7 +165,7 @@ update msg model =
 
 view : Model -> Html Msg
 view model =
-    div [ class "h-screen flex flex-col bg-base-100 text-base-content" ]
+    div [ class "h-dvh flex flex-col bg-base-100 text-base-content" ]
         [ header [ class "flex items-center gap-4 px-4 py-2 bg-base-300" ]
             [ h1 [ class "text-lg font-bold" ]
                 [ text (model.game |> Maybe.map (\{ turn } -> turn.game ++ ", year " ++ String.fromInt turn.year) |> Maybe.withDefault "Stars!") ]
@@ -154,12 +193,12 @@ view model =
 
 viewGame : Settings -> Game -> Html Msg
 viewGame settings { turn, shown, map } =
-    main_ [ class "grow min-h-0 flex" ]
-        [ div [ class "grow min-w-0 flex flex-col" ]
+    main_ [ class "grow min-h-0 flex max-md:flex-col" ]
+        [ div [ class "grow min-w-0 min-h-0 flex flex-col" ]
             [ Html.map SetSettings (Toolbar.view settings)
             , div [ class "grow min-h-0" ] [ Html.map MapMsg (Map.view settings shown map) ]
             ]
-        , aside [ class "w-80 shrink-0 overflow-y-auto bg-base-200 p-4" ]
+        , aside [ class "md:w-80 max-md:h-2/5 shrink-0 overflow-y-auto bg-base-200 p-4" ]
             [ case Map.selected map of
                 Just object ->
                     Summary.view Select settings.mineralScale turn object

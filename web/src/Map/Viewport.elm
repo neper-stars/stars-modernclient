@@ -1,4 +1,4 @@
-module Map.Viewport exposing (Size, Viewport, covers, fit, moveBy, toScreen, transform, zoomAt)
+module Map.Viewport exposing (Size, Viewport, center, contains, covers, fit, moveBy, pinch, toScreen, transform, zoomAt)
 
 {-| Which part of the map is on the screen.
 -}
@@ -47,6 +47,49 @@ zoomAt ( px, py ) factor viewport =
     , x = px + (viewport.x - px) * ratio
     , y = py + (viewport.y - py) * ratio
     }
+
+
+{-| Two fingers move from the first places to the second ones, and what was under them stays there.
+-}
+pinch : ( ( Float, Float ), ( Float, Float ) ) -> ( ( Float, Float ), ( Float, Float ) ) -> Viewport -> Viewport
+pinch from to viewport =
+    let
+        middle ( ( x1, y1 ), ( x2, y2 ) ) =
+            ( (x1 + x2) / 2, (y1 + y2) / 2 )
+
+        -- Fingers that touch each other must not zoom without limit
+        distance ( ( x1, y1 ), ( x2, y2 ) ) =
+            max 10 (sqrt ((x1 - x2) ^ 2 + (y1 - y2) ^ 2))
+
+        ( fromX, fromY ) =
+            middle from
+
+        ( toX, toY ) =
+            middle to
+    in
+    viewport
+        |> moveBy (toX - fromX) (toY - fromY)
+        |> zoomAt ( toX, toY ) (distance to / distance from)
+
+
+{-| Is this point on the screen?
+-}
+contains : Size -> Viewport -> Point -> Bool
+contains size viewport point =
+    let
+        ( x, y ) =
+            toScreen viewport point
+    in
+    x >= 0 && y >= 0 && x <= size.width && y <= size.height
+
+
+center : Size -> Point -> Viewport -> Viewport
+center size point viewport =
+    let
+        ( x, y ) =
+            toScreen viewport point
+    in
+    moveBy (size.width / 2 - x) (size.height / 2 - y) viewport
 
 
 {-| Shows all these points.

@@ -1,4 +1,4 @@
-module Settings exposing (Settings, View(..), init, mineralScales, shown)
+module Settings exposing (Settings, Switch(..), View(..), flip, init, isOn, mineralScales, shown)
 
 {-| What the player wants to see on the map.
 -}
@@ -26,6 +26,16 @@ type View
     | Concentration
     | Value
     | Population
+    | NoPlayers
+
+
+type Switch
+    = Names
+    | Ships
+    | Routes
+    | Scanners
+    | Minefields
+    | IdleOnly
 
 
 init : Settings
@@ -41,6 +51,50 @@ init =
     }
 
 
+isOn : Switch -> Settings -> Bool
+isOn switch settings =
+    case switch of
+        Names ->
+            settings.names
+
+        Ships ->
+            settings.ships
+
+        Routes ->
+            settings.routes
+
+        Scanners ->
+            settings.scanners
+
+        Minefields ->
+            settings.minefields
+
+        IdleOnly ->
+            settings.idleOnly
+
+
+flip : Switch -> Settings -> Settings
+flip switch settings =
+    case switch of
+        Names ->
+            { settings | names = not settings.names }
+
+        Ships ->
+            { settings | ships = not settings.ships }
+
+        Routes ->
+            { settings | routes = not settings.routes }
+
+        Scanners ->
+            { settings | scanners = not settings.scanners }
+
+        Minefields ->
+            { settings | minefields = not settings.minefields }
+
+        IdleOnly ->
+            { settings | idleOnly = not settings.idleOnly }
+
+
 {-| In kT, the amounts that fill a bar.
 -}
 mineralScales : List Int
@@ -52,11 +106,22 @@ mineralScales =
 -}
 shown : Settings -> Turn -> Turn
 shown settings turn =
+    let
+        players =
+            settings.view /= NoPlayers
+    in
     { turn
         | scanners = keep settings.scanners turn.scanners
         , minefields = keep settings.minefields turn.minefields
+        , packets = keep players turn.packets
+        , salvages = keep players turn.salvages
+        , wormholes = keep players turn.wormholes
+        , traders = keep players turn.traders
         , fleets =
-            if settings.idleOnly then
+            if not players then
+                []
+
+            else if settings.idleOnly then
                 List.filter (\fleet -> fleet.owner /= turn.player || List.isEmpty fleet.route) turn.fleets
 
             else

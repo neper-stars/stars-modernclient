@@ -1,4 +1,4 @@
-module Map exposing (Model, Msg, init, select, selected, subscriptions, update, view)
+module Map exposing (Model, Msg, init, locate, pan, reveal, select, selected, subscriptions, update, view, zoomIn, zoomOut)
 
 {-| The map: moving, zooming, selecting.
 
@@ -11,6 +11,7 @@ AGENT/architecture.md).
 import Browser.Dom
 import Browser.Events
 import Canvas
+import Dict exposing (Dict)
 import Html exposing (Html, button, div, text)
 import Html.Attributes exposing (attribute, class, id, style, title)
 import Html.Events exposing (on, onClick, preventDefaultOn)
@@ -34,30 +35,76 @@ type alias State =
     { size : Size
     , now : Viewport
     , drawn : Viewport
-    , drag : Maybe Drag
+    , pointers : Dict Int ( Float, Float )
+    , press : Maybe Press
     , movements : Int
+    , flashing : Bool
     , selected : Maybe Object
     }
 
 
-type alias Drag =
+{-| From the first finger down to the last one up. It is a click if nothing moved.
+-}
+type alias Press =
     { start : ( Float, Float )
-    , last : ( Float, Float )
+    , touch : Bool
     , moved : Bool
+    }
+
+
+type alias Pointer =
+    { id : Int
+    , touch : Bool
+    , place : ( Float, Float )
     }
 
 
 type Msg
     = GotElement (Result Browser.Dom.Error Browser.Dom.Element)
     | Resized
-    | PointerDown ( Float, Float )
-    | PointerMoved ( Float, Float )
-    | PointerUp
-    | PointerLeft
+    | PointerDown Pointer
+    | PointerMoved Pointer
+    | PointerUp Int
+    | PointerLost Int
     | Wheel ( Float, Float ) Float
     | Zoom Float
     | ShowAll
     | MovementStopped Int
+    | Pan Float Float
+    | Reveal
+    | Locate
+    | FlashEnded
+
+
+zoomIn : Msg
+zoomIn =
+    Zoom 1.5
+
+
+zoomOut : Msg
+zoomOut =
+    Zoom (1 / 1.5)
+
+
+{-| In parts of the screen.
+-}
+pan : Float -> Float -> Msg
+pan =
+    Pan
+
+
+{-| Moves the map if the selected object is not on the screen.
+-}
+reveal : Msg
+reveal =
+    Reveal
+
+
+{-| The same, and shows the object with a cross, as V in the original.
+-}
+locate : Msg
+locate =
+    Locate
 
 
 init : ( Model, Cmd Msg )
@@ -121,8 +168,10 @@ update turn msg model =
                         { size = size
                         , now = viewport
                         , drawn = viewport
-                        , drag = Nothing
+                        , pointers = Dict.empty
+                        , press = Nothing
                         , movements = 0
+                        , flashing = False
                         , selected = object
                         }
                     , Cmd.none
@@ -144,42 +193,66 @@ update turn msg model =
 updateReady : Turn -> Msg -> State -> ( State, Cmd Msg )
 updateReady turn msg state =
     case msg of
-        PointerDown point ->
-            ( { state | drag = Just { start = point, last = point, moved = False } }, Cmd.none )
+        PointerDown { id, touch, place } ->
+            if Dict.size state.pointers < 2 then
+                ( { state
+                    | pointers = Dict.insert id place state.pointers
+                    , press =
+                        case state.press of
+                            Just press ->
+                                -- A second finger
+                                Just { press | moved = True }
 
-        PointerMoved (( x, y ) as point) ->
-            case state.drag of
-                Nothing ->
-                    ( state, Cmd.none )
+                            Nothing ->
+                                Just { start = place, touch = touch, moved = False }
+                  }
+                , Cmd.none
+                )
 
-                Just { start, last, moved } ->
-                    if moved || distance start point > 4 then
-                        { state | drag = Just { start = start, last = point, moved = True } }
-                            |> moveTo (Viewport.moveBy (x - Tuple.first last) (y - Tuple.second last) state.now)
+            else
+                ( state, Cmd.none )
 
-                    else
-                        ( state, Cmd.none )
+        PointerMoved { id, place } ->
+            case ( Dict.get id state.pointers, state.press ) of
+                ( Just last, Just press ) ->
+                    let
+                        moved =
+                            { state | pointers = Dict.insert id place state.pointers, press = Just { press | moved = True } }
+                    in
+                    case Dict.values (Dict.remove id state.pointers) of
+                        other :: _ ->
+                            moveTo (Viewport.pinch ( last, other ) ( place, other ) state.now) moved
 
-        PointerUp ->
-            case state.drag of
-                Just { start, moved } ->
-                    ( { state
-                        | drag = Nothing
-                        , selected =
-                            if moved then
-                                state.selected
+                        [] ->
+                            if press.moved || distance press.start place > tremble press then
+                                moveTo (Viewport.moveBy (Tuple.first place - Tuple.first last) (Tuple.second place - Tuple.second last) state.now) moved
 
                             else
-                                Object.next state.selected (Object.near state.now start turn)
-                      }
+                                ( state, Cmd.none )
+
+                _ ->
+                    ( state, Cmd.none )
+
+        PointerUp id ->
+            case ( Dict.member id state.pointers, state.press ) of
+                ( True, Just press ) ->
+                    ( release id
+                        { state
+                            | selected =
+                                if press.moved then
+                                    state.selected
+
+                                else
+                                    Object.next state.selected (Object.near (reach press) state.now press.start turn)
+                        }
                     , Cmd.none
                     )
 
-                Nothing ->
+                _ ->
                     ( state, Cmd.none )
 
-        PointerLeft ->
-            ( { state | drag = Nothing }, Cmd.none )
+        PointerLost id ->
+            ( release id state, Cmd.none )
 
         Wheel point delta ->
             moveTo (Viewport.zoomAt point (1.0015 ^ negate delta) state.now) state
@@ -189,6 +262,28 @@ updateReady turn msg state =
 
         ShowAll ->
             moveTo (showAll state.size turn) state
+
+        Pan x y ->
+            moveTo (Viewport.moveBy (x * state.size.width) (y * state.size.height) state.now) state
+
+        Reveal ->
+            revealSelected state
+
+        Locate ->
+            if state.selected == Nothing then
+                ( state, Cmd.none )
+
+            else
+                let
+                    ( revealed, cmd ) =
+                        revealSelected state
+                in
+                ( { revealed | flashing = True }
+                , Cmd.batch [ cmd, Process.sleep 300 |> Task.perform (\() -> FlashEnded) ]
+                )
+
+        FlashEnded ->
+            ( { state | flashing = False }, Cmd.none )
 
         MovementStopped movement ->
             if movement == state.movements then
@@ -202,6 +297,57 @@ updateReady turn msg state =
 
         Resized ->
             ( state, Cmd.none )
+
+
+revealSelected : State -> ( State, Cmd Msg )
+revealSelected state =
+    case Maybe.map Object.position state.selected of
+        Just place ->
+            if Viewport.contains state.size state.now place then
+                ( state, Cmd.none )
+
+            else
+                moveTo (Viewport.center state.size place state.now) state
+
+        Nothing ->
+            ( state, Cmd.none )
+
+
+release : Int -> State -> State
+release id state =
+    let
+        pointers =
+            Dict.remove id state.pointers
+    in
+    { state
+        | pointers = pointers
+        , press =
+            if Dict.isEmpty pointers then
+                Nothing
+
+            else
+                state.press
+    }
+
+
+{-| Fingers are less precise than a mouse, in pixels: how far a click can move, and how far it finds something.
+-}
+tremble : Press -> Float
+tremble { touch } =
+    if touch then
+        10
+
+    else
+        4
+
+
+reach : Press -> Float
+reach { touch } =
+    if touch then
+        28
+
+    else
+        14
 
 
 showAll : Size -> Turn -> Viewport
@@ -259,7 +405,7 @@ view settings turn model =
                     ([ id mapId
                      , class "absolute inset-0 overflow-hidden bg-black touch-none select-none"
                      , class
-                        (if Maybe.withDefault False (Maybe.map .moved state.drag) then
+                        (if Maybe.withDefault False (Maybe.map .moved state.press) then
                             "cursor-grabbing"
 
                          else
@@ -273,7 +419,7 @@ view settings turn model =
                      ]
                         ++ pointerEvents
                     )
-                    [ viewImage settings turn state ]
+                    [ viewImage settings turn state, viewFlash state ]
                 , viewButtons
                 ]
 
@@ -319,28 +465,61 @@ px value =
     String.fromFloat value ++ "px"
 
 
+{-| A cross on the selected object.
+-}
+viewFlash : State -> Html msg
+viewFlash state =
+    case ( state.flashing, state.selected ) of
+        ( True, Just object ) ->
+            let
+                ( x, y ) =
+                    Viewport.toScreen state.now (Object.position object)
+
+                line angle =
+                    div [ class "absolute h-px bg-yellow-300", style "width" "840px", style "left" "-420px", style "transform" ("rotate(" ++ angle ++ ")") ] []
+            in
+            div [ class "absolute pointer-events-none", style "left" (px x), style "top" (px y) ]
+                [ line "45deg", line "-45deg" ]
+
+        _ ->
+            text ""
+
+
 viewButtons : Html Msg
 viewButtons =
     let
         viewButton name label msg =
-            button [ class "btn btn-secondary btn-sm btn-square", title name, attribute "aria-label" name, onClick msg ] [ text label ]
+            button [ class "btn btn-secondary btn-sm btn-square pointer-coarse:btn-md", title name, attribute "aria-label" name, onClick msg ] [ text label ]
     in
     div [ class "absolute top-3 right-3 flex flex-col gap-1" ]
-        [ viewButton "Zoom in" "+" (Zoom 1.5)
-        , viewButton "Zoom out" "−" (Zoom (1 / 1.5))
+        [ viewButton "Zoom in (+)" "+" zoomIn
+        , viewButton "Zoom out (-)" "−" zoomOut
         , viewButton "Show the whole map" "⛶" ShowAll
         ]
 
 
 pointerEvents : List (Html.Attribute Msg)
 pointerEvents =
-    [ on "pointerdown" (mainButton (Decode.map PointerDown offset))
-    , on "pointermove" (Decode.map PointerMoved offset)
-    , on "pointerup" (Decode.succeed PointerUp)
-    , on "pointerleave" (Decode.succeed PointerLeft)
-    , on "pointercancel" (Decode.succeed PointerLeft)
+    [ on "pointerdown" (mainButton (Decode.map PointerDown pointer))
+    , on "pointermove" (Decode.map PointerMoved pointer)
+    , on "pointerup" (Decode.map PointerUp pointerId)
+    , on "pointerleave" (Decode.map PointerLost pointerId)
+    , on "pointercancel" (Decode.map PointerLost pointerId)
     , preventDefaultOn "wheel" (Decode.map2 (\point delta -> ( Wheel point delta, True )) offset wheelDelta)
     ]
+
+
+pointer : Decoder Pointer
+pointer =
+    Decode.map3 Pointer
+        pointerId
+        (Decode.field "pointerType" (Decode.map ((==) "touch") Decode.string))
+        offset
+
+
+pointerId : Decoder Int
+pointerId =
+    Decode.field "pointerId" Decode.int
 
 
 mainButton : Decoder a -> Decoder a

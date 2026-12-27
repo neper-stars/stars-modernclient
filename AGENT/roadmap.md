@@ -34,7 +34,13 @@ The files of the original game were then separated from the rest, before writing
 - [ ] Percentage of the scanner ranges. Icons in the toolbar (game-icons.net). Keep the settings between two sessions.
 - [ ] Summaries: age of the report, minerals mined next year.
 - [ ] Mineral packets: what the game shows of their speed, destination and content, for ours and for others.
-- [ ] Keyboard, two fingers on touch screens, phones.
+- [x] Keys of the original for what exists: views (1 to 6), switches (7, 8, 9, 0, Shift+0), zoom (+ and -), V, F.
+      Shift with the arrows moves the map (ours).
+- [ ] The other keys, with what they act on: arrows, Home and End (messages, phase 2), brackets (fleets of enemies),
+      comma, period and Delete (waypoints, phase 3), Ctrl+F and F1 to F10.
+- [x] One finger moves, two fingers zoom, a tap selects. On phones, the summary is under the map.
+- [ ] Try on a real phone: only tested with simulated touches.
+- [ ] Our own packets scan around them, for some races (`scan.c`, radius (warp + 4)²).
 - [ ] Speed with the largest game we have, in WebKitGTK.
 
 Exit: on several turns of `houston/testdata`, the map shows the same objects as the original game.

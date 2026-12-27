@@ -1,4 +1,4 @@
-module Map.Object exposing (Object(..), all, at, name, near, next, position)
+module Map.Object exposing (Object(..), all, at, first, name, near, next, position)
 
 {-| What can be selected on the map.
 -}
@@ -93,14 +93,11 @@ at place turn =
     List.filter (\object -> position object == place) (all turn)
 
 
-{-| Everything at the place that is the nearest to this point of the screen, if it is near enough.
+{-| Everything at the place that is the nearest to this point of the screen, if it is within `reach` pixels.
 -}
-near : Viewport -> ( Float, Float ) -> Turn -> List Object
-near viewport ( x, y ) turn =
+near : Float -> Viewport -> ( Float, Float ) -> Turn -> List Object
+near reach viewport ( x, y ) turn =
     let
-        reach =
-            14
-
         distance object =
             let
                 ( ox, oy ) =
@@ -134,6 +131,27 @@ near viewport ( x, y ) turn =
 
         Nothing ->
             []
+
+
+{-| The first planet of the player, or their first fleet when that planet is already selected.
+-}
+first : Maybe Object -> Turn -> Maybe Object
+first selected turn =
+    let
+        mine list =
+            list |> List.filter (\( owner, _ ) -> owner == Just turn.player) |> List.head |> Maybe.map Tuple.second
+
+        planet =
+            mine (List.map (\item -> ( item.owner, Planet item )) turn.planets)
+
+        fleet =
+            mine (List.map (\item -> ( Just item.owner, Fleet item )) turn.fleets)
+    in
+    if planet == Nothing || (planet == selected && fleet /= Nothing) then
+        fleet
+
+    else
+        planet
 
 
 {-| The object after the selected one, or the first: clicking again on a place goes through all that is

@@ -169,6 +169,9 @@ drawPlanets settings scale project turn planets =
             in
             normal True rest ++ drawPopulations scale project relation inhabited
 
+        NoPlayers ->
+            normal False (List.map (\planet -> { planet | owner = Nothing, value = Nothing }) planets)
+
 
 drawNormal : (Point -> Canvas.Point) -> (Int -> Relation) -> Bool -> List Planet -> List Renderable
 drawNormal project relation starbases planets =

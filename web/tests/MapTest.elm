@@ -51,6 +51,66 @@ suite =
                         Viewport.toScreen viewport place
                 in
                 Viewport.toScreen (Viewport.zoomAt pointer 2.5 viewport) place |> near pointer
+        , test "what is under two fingers stays there" <|
+            \() ->
+                let
+                    ( left, right ) =
+                        ( { x = 1100, y = 1300 }, { x = 1300, y = 1300 } )
+
+                    ( ( x1, y1 ), ( x2, y2 ) ) =
+                        ( Viewport.toScreen viewport left, Viewport.toScreen viewport right )
+
+                    -- Closer and lower: rotation is not followed
+                    fingers =
+                        ( ( x1 + 50, y1 + 30 ), ( x2 - 20, y2 + 30 ) )
+
+                    after =
+                        Viewport.pinch ( ( x1, y1 ), ( x2, y2 ) ) fingers viewport
+                in
+                Expect.all
+                    [ \() -> Viewport.toScreen after left |> near (Tuple.first fingers)
+                    , \() -> Viewport.toScreen after right |> near (Tuple.second fingers)
+                    ]
+                    ()
+        , test "a point off the screen can be centered" <|
+            \() ->
+                let
+                    ( size, place ) =
+                        ( { width = 1000, height = 700 }, { x = 5000, y = 5000 } )
+
+                    centered =
+                        Viewport.center size place viewport
+                in
+                ( Viewport.contains size viewport place, Viewport.contains size centered place, Viewport.toScreen centered place )
+                    |> (\( before, after, screen ) ->
+                            Expect.all
+                                [ \() -> Expect.equal ( False, True ) ( before, after )
+                                , \() -> near ( 500, 350 ) screen
+                                ]
+                                ()
+                       )
+        , test "F selects the first planet, then the first fleet" <|
+            \() ->
+                withTurn
+                    (\turn ->
+                        let
+                            planet =
+                                Object.first Nothing turn
+
+                            owner object =
+                                case object of
+                                    Just (Object.Planet item) ->
+                                        ( "planet", item.owner )
+
+                                    Just (Object.Fleet fleet) ->
+                                        ( "fleet", Just fleet.owner )
+
+                                    _ ->
+                                        ( "nothing", Nothing )
+                        in
+                        ( owner planet, owner (Object.first planet turn) )
+                            |> Expect.equal ( ( "planet", Just 0 ), ( "fleet", Just 0 ) )
+                    )
         , test "the moved image is where a new one would be" <|
             \() ->
                 let
@@ -81,7 +141,7 @@ suite =
                             fleet :: _ ->
                                 let
                                     objects =
-                                        Object.near viewport (Viewport.toScreen viewport fleet.position) turn
+                                        Object.near 14 viewport (Viewport.toScreen viewport fleet.position) turn
 
                                     step _ selected =
                                         Object.next selected objects
@@ -97,5 +157,5 @@ suite =
                                 Expect.fail "no fleet in orbit in the example"
                     )
         , test "a click far from everything selects nothing" <|
-            \() -> withTurn (Object.near viewport ( -5000, 0 ) >> Expect.equal [])
+            \() -> withTurn (Object.near 14 viewport ( -5000, 0 ) >> Expect.equal [])
         ]

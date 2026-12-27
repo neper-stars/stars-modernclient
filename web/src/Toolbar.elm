@@ -7,33 +7,42 @@ import Format
 import Html exposing (Html, button, div, label, option, select, text)
 import Html.Attributes exposing (attribute, class, classList, selected, title, value)
 import Html.Events exposing (onClick, onInput)
-import Settings exposing (Settings, View(..))
+import Settings exposing (Settings, Switch(..), View(..))
 
 
+{-| The keys are those of the module Keyboard. On small screens it is a single line that scrolls.
+-}
 view : Settings -> Html Settings
 view settings =
-    div [ class "flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1 bg-base-200", attribute "role" "toolbar", attribute "aria-label" "Map" ]
+    div
+        [ class "flex items-center gap-x-4 gap-y-1 px-4 py-1 bg-base-200 *:shrink-0 max-md:overflow-x-auto md:flex-wrap"
+        , attribute "role" "toolbar"
+        , attribute "aria-label" "Map"
+        ]
         [ div [ class "join" ]
             (List.map (viewButton settings)
-                [ ( Normal, "Normal", "Who owns the planets" )
-                , ( Surface, "Minerals", "Minerals on the surface" )
-                , ( Concentration, "Concentrations", "Mineral concentrations" )
-                , ( Value, "Value", "What the planets are worth for your race" )
-                , ( Population, "Population", "How many people live on the planets" )
+                [ ( Normal, "Normal", "Who owns the planets (1)" )
+                , ( Surface, "Minerals", "Minerals on the surface (2)" )
+                , ( Concentration, "Concentrations", "Mineral concentrations (3)" )
+                , ( Value, "Value", "What the planets are worth for your race (4)" )
+                , ( Population, "Population", "How many people live on the planets (5)" )
+                , ( NoPlayers, "No players", "Only the planets (6)" )
                 ]
             )
-        , div [ class "flex flex-wrap gap-1" ]
-            [ toggle "Names" "Names of the planets" settings.names { settings | names = not settings.names }
-            , toggle "Ships" "Numbers of ships" settings.ships { settings | ships = not settings.ships }
-            , toggle "Routes" "Where your fleets go" settings.routes { settings | routes = not settings.routes }
-            , toggle "Scanners" "What your scanners cover" settings.scanners { settings | scanners = not settings.scanners }
-            , toggle "Minefields" "Minefields" settings.minefields { settings | minefields = not settings.minefields }
-            , toggle "Idle only" "Hide your fleets that are going somewhere" settings.idleOnly { settings | idleOnly = not settings.idleOnly }
-            ]
+        , div [ class "flex gap-1" ]
+            (List.map (switchButton settings)
+                [ ( Names, "Names", "Names of the planets (0)" )
+                , ( Ships, "Ships", "Numbers of ships (Shift+0)" )
+                , ( Routes, "Routes", "Where your fleets go (9)" )
+                , ( Scanners, "Scanners", "What your scanners cover (7)" )
+                , ( Minefields, "Minefields", "Minefields (8)" )
+                , ( IdleOnly, "Idle only", "Hide your fleets that are going somewhere" )
+                ]
+            )
         , label [ class "flex items-center gap-2 text-sm" ]
             [ text "Mineral scale"
             , select
-                [ class "select select-xs w-28"
+                [ class "select select-xs w-28 pointer-coarse:select-md"
                 , onInput (\text -> { settings | mineralScale = String.toInt text |> Maybe.withDefault settings.mineralScale })
                 ]
                 (List.map (scale settings) Settings.mineralScales)
@@ -46,15 +55,15 @@ viewButton settings ( wanted, name, description ) =
     pressable "join-item" name description (settings.view == wanted) { settings | view = wanted }
 
 
-toggle : String -> String -> Bool -> Settings -> Html Settings
-toggle =
-    pressable ""
+switchButton : Settings -> ( Switch, String, String ) -> Html Settings
+switchButton settings ( switch, name, description ) =
+    pressable "" name description (Settings.isOn switch settings) (Settings.flip switch settings)
 
 
 pressable : String -> String -> String -> Bool -> Settings -> Html Settings
 pressable classes name description pressed settings =
     button
-        [ class "btn btn-xs"
+        [ class "btn btn-xs pointer-coarse:btn-md"
         , class classes
         , classList [ ( "btn-primary", pressed ), ( "btn-secondary", not pressed ) ]
         , title description
