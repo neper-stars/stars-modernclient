@@ -29,7 +29,8 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   first page, tests in browsers, in WebKitGTK and with the original game, benchmark of the map (results in
   assessment.md). Files
   separated from the rest (`engine/game`, `engine/legacy`). Phase 1 started on the
-  branch `map`: the map shows everything, moves, zooms and selects.
+  branch `map`: the map shows everything, moves, zooms and selects, with the views of
+  the original and summaries. It needs the unreleased `master` of houston (request H6).
 
 ## Decisions
 
@@ -78,7 +79,10 @@ Decided by the user:
   fields of research. What exists is named (`"weapons"`), not numbered, and comes with the game.
 
 - **Do not modify neper, astrum, houston, stars, stars-bot or craig-stars from here.** Add what is needed to
-  requests.md and ask the user.
+  requests.md and ask the user. The user asked for the terraforming in houston (H6) and
+  two fixes found with it, nothing else.
+- **To use a local houston**: `go work init . ../../houston`. `go.work` is ignored by git, so `go.mod` must get the
+  released version before merging.
 - **Never guess the rules or the interface of the original game.** Look in houston's
   `reversing_notes/`, craig-stars, or ask for a screenshot. When craig-stars and the original
   differ (`craig-stars/docs/changes.md`), the original wins: its engine generates the turns.

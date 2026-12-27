@@ -25,10 +25,15 @@ The files of the original game were then separated from the rest, before writing
 - [x] JSON of all that is on the map, with an example shared by the Go and Elm tests.
 - [x] Map with all objects, moving, zooming, selection. Compared with a screen of the original game.
 - [x] First summaries of the selected object.
-- [ ] Toolbar: views (minerals, concentrations, value, population), names, numbers of ships, filters.
-- [ ] Summaries like the original: environment with its units and what the race tolerates, bars of minerals.
+- [x] Toolbar: views (minerals, concentrations, value, population) drawn by the rules of `scan.c`, names, numbers of
+      ships, routes, scanners, minefields, idle fleets, mineral scale.
+- [x] Summaries like the original: environment with its units, what the race tolerates and how far it can terraform,
+      bars of minerals. Checked with Sparta and LGM 3 on screens of the original game.
+- [x] Friends in their own color. Not seen yet in a game where the player has friends.
+- [ ] Filters by ship design and by enemy: need the designs in the JSON.
+- [ ] Percentage of the scanner ranges. Icons in the toolbar (game-icons.net). Keep the settings between two sessions.
+- [ ] Summaries: age of the report, minerals mined next year.
 - [ ] Mineral packets: what the game shows of their speed, destination and content, for ours and for others.
-- [ ] Friends in their own color: needs the relations in the JSON.
 - [ ] Keyboard, two fingers on touch screens, phones.
 - [ ] Speed with the largest game we have, in WebKitGTK.
 
