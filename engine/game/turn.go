@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 9
+const Schema = 10
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -206,6 +206,8 @@ type Fleet struct {
 	Ships  int    `json:"ships"`
 	// Composition has one entry for each design of the fleet.
 	Composition []Squadron `json:"composition"`
+	// Primary is the design that stands for the fleet: the one with the most ships. -1 without ships.
+	Primary int `json:"primary"`
 	// Busy is true for a fleet of the player that works where it is: it mines, lays
 	// mines, patrols, or is being scrapped.
 	Busy bool `json:"busy"`
@@ -221,7 +223,8 @@ type Fleet struct {
 
 // Squadron is the ships of the same design in a fleet.
 type Squadron struct {
-	Design int `json:"design"` // an ID of Designs, for the fleets of the player
+	Design int    `json:"design"` // an ID of Designs, for the fleets of the player
+	Name   string `json:"name"`   // of the design, empty when the player does not know it
 	// Class is nil when the player does not know the design.
 	Class *ShipClass `json:"class"`
 	Ships int        `json:"ships"`

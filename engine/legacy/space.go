@@ -129,7 +129,7 @@ func (r reader) fleets() []game.Fleet {
 	for _, f := range r.store.AllFleets() {
 		fleet := game.Fleet{
 			Point: game.Point{X: f.X, Y: f.Y}, Owner: f.Owner, Number: f.FleetNumber,
-			Name: f.Name(), Ships: f.TotalShips(), Composition: r.composition(f), Route: []game.Waypoint{},
+			Name: f.Name(), Ships: f.TotalShips(), Composition: r.composition(f), Primary: r.primary(f), Route: []game.Waypoint{},
 		}
 		if r.mine(f.Owner) {
 			fleet.Busy = busy(f)

@@ -64,6 +64,7 @@ func (r reader) composition(f *store.FleetEntity) []game.Squadron {
 		}
 		squadron := game.Squadron{Design: number, Ships: ships}
 		if d, ok := r.store.Design(f.Owner, number); ok {
+			squadron.Name = d.Name
 			if class, known := classes[d.HullId]; known {
 				squadron.Class = &class
 			}
@@ -71,6 +72,16 @@ func (r reader) composition(f *store.FleetEntity) []game.Squadron {
 		list = append(list, squadron)
 	}
 	return list
+}
+
+func (r reader) primary(f *store.FleetEntity) int {
+	slot, _ := blocks.PrimaryDesignSlot(f.ShipCounts, func(slot int) int {
+		if d, ok := r.store.Design(f.Owner, slot); ok {
+			return d.HullId
+		}
+		return -1
+	})
+	return slot
 }
 
 // busy follows CShipsScanVis in scan.c of the original: the other tasks are done at once.

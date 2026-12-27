@@ -42,7 +42,7 @@ type alias Model =
 
 type Page
     = MapPage
-    | PlanetsPage
+    | ReportPage Report.Kind
 
 
 {-| `shown` is the turn without what the settings hide. It is kept because the map is drawn again when it is
@@ -228,7 +228,7 @@ view model =
                 text ""
 
               else
-                nav [ class "join" ] [ viewTab model.page MapPage "Scanner", viewTab model.page PlanetsPage "Planets" ]
+                nav [ class "join" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets" ]
             , button [ class "btn btn-primary btn-sm ml-auto", onClick OpenTurn, disabled model.loading ] [ text "Open..." ]
             ]
         , model.problem
@@ -243,8 +243,8 @@ view model =
                         MapPage ->
                             text ""
 
-                        PlanetsPage ->
-                            div [ class "absolute inset-0 z-10" ] [ Report.view SortReport SelectInReport game.turn model.report ]
+                        ReportPage kind ->
+                            div [ class "absolute inset-0 z-10" ] [ Report.view SortReport SelectInReport game.turn model.report kind ]
                     ]
 
             Nothing ->

@@ -28,6 +28,32 @@ test("the report of planets sorts, and selects on the map", async ({ page }) => 
   await expect(page.getByText("Def Coverage")).toBeVisible();
 });
 
+test("the reports of fleets, ours and those of others", async ({ page }) => {
+  await page.goto("/");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Open..." }).click();
+  await (await chooser).setFiles([file("map/game.xy"), file("map/game.m1")]);
+
+  const cells = (name) => page.getByRole("row", { name }).locator("th, td").allInnerTexts();
+  await page.getByRole("button", { name: "Others' Fleets", exact: true }).click();
+  await expect(page.getByRole("rowheader")).toHaveCount(7);
+  expect(await cells("Halflings Mini-Miner #6")).toEqual(["Halflings Mini-Miner #6", "6", "Woody", "--", "574", "Mini-Miner 1", "1", "1", "0", "0", "0", "0"]);
+
+  await page.getByRole("button", { name: "Fleets", exact: true }).click();
+  await expect(page.getByRole("columnheader", { name: "Battle Plan" })).toBeVisible();
+  await expect(page.getByRole("rowheader")).toHaveCount(7);
+  const freighter = await cells("Medium Freighter #2");
+  expect(freighter.slice(0, 7)).toEqual(["Medium Freighter #2", "2", "Space (1051, 1323)", "Status", "1y", "Unload All", "79mg"]);
+  expect(freighter.slice(8)).toEqual(["Medium Freighter 1", "--", "Default", "279"]);
+
+  await page.getByRole("button", { name: "Medium Freighter #2" }).click();
+  await expect(page.getByRole("table")).toBeHidden();
+  const summary = page.getByRole("complementary");
+  await expect(summary.getByRole("heading", { name: "Medium Freighter #2" })).toBeVisible();
+  await expect(summary.getByRole("heading", { name: "Fleet Waypoints" })).toBeVisible();
+  await expect(summary.getByText("Unload All")).toBeVisible();
+});
+
 test("the titles of the report stay above their columns on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");

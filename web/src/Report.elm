@@ -1,185 +1,220 @@
-module Report exposing (State, init, view)
+module Report exposing (Kind(..), State, init, view)
 
-{-| The table of the planets of the player, as the planet report of the original. A click on the name of a column
-sorts by it, another click reverses the order.
+{-| The reports of the original: tables that sort, where a name selects on the map.
 -}
 
 import Format exposing (number)
-import Html exposing (Html, button, div, span, table, tbody, td, text, th, thead, tr)
-import Html.Attributes exposing (attribute, class, classList, scope, title)
-import Html.Events exposing (onClick)
+import Html exposing (Html, span, text)
+import Html.Attributes exposing (class, title)
 import Map.Object as Object exposing (Object)
-import Turn exposing (Economy, Installations, Minerals, Planet, PlanetId, Turn)
+import Orders
+import Table exposing (Column)
+import Turn exposing (Economy, Fleet, Installations, Minerals, Planet, PlanetId, ShipClass(..), Turn)
 
 
-{-| `column` is the name of the column that sorts the table.
+type Kind
+    = Planets
+    | Fleets
+    | OthersFleets
+
+
+{-| How each report is sorted.
 -}
 type alias State =
-    { column : String
-    , descending : Bool
+    { planets : Table.State
+    , fleets : Table.State
+    , othersFleets : Table.State
     }
 
 
 init : State
 init =
-    { column = "Planet Name", descending = False }
+    { planets = Table.sortedBy "Planet Name", fleets = Table.sortedBy "Fleet Name", othersFleets = Table.sortedBy "Fleet Name" }
+
+
+view : (State -> msg) -> (Object -> msg) -> Turn -> State -> Kind -> Html msg
+view sort select turn state kind =
+    let
+        own fleet =
+            fleet.owner == turn.player
+    in
+    case kind of
+        Planets ->
+            Table.view (\planets -> sort { state | planets = planets })
+                (.planet >> Object.Planet >> select)
+                (planetColumns turn)
+                (turn.planets
+                    |> List.filter (\planet -> planet.owner == Just turn.player)
+                    |> List.filterMap (\planet -> Maybe.map2 (PlanetRow planet) planet.installations planet.economy)
+                )
+                state.planets
+
+        Fleets ->
+            Table.view (\fleets -> sort { state | fleets = fleets })
+                (Object.Fleet >> select)
+                (fleetColumns turn)
+                (List.filter own turn.fleets)
+                state.fleets
+
+        OthersFleets ->
+            Table.view (\othersFleets -> sort { state | othersFleets = othersFleets })
+                (Object.Fleet >> select)
+                (othersFleetColumns turn)
+                (List.filter (own >> not) turn.fleets)
+                state.othersFleets
 
 
 {-| The planets of the player always have these.
 -}
-type alias Row =
+type alias PlanetRow =
     { planet : Planet
     , installations : Installations
     , economy : Economy
     }
 
 
-type alias Column =
-    { name : String
-    , description : String
-    , numeric : Bool
-    , key : Row -> Key
-    , cell : Row -> List (Html Never)
-    }
+fleetColumns : Turn -> List (Column Fleet)
+fleetColumns turn =
+    [ Table.words "Fleet Name" "" .name
+    , Table.amount "ID" "" (\fleet -> fleet.number + 1) String.fromInt
+    , Table.words "Location" "" (location turn)
+    , Table.words "Destination" "" (Orders.destination turn)
+    , { name = "ETA"
+      , description = ""
+      , numeric = True
+      , key = Orders.years turn >> Table.Amount
+      , cell = \fleet -> [ text (Orders.eta turn fleet) ]
+      }
+    , Table.words "Task" "" (Orders.task turn)
+    , Table.amount "Fuel" "" (.cargo >> Maybe.map .fuel >> Maybe.withDefault 0) (\fuel -> number fuel ++ "mg")
+    , { name = "Cargo"
+      , description = ""
+      , numeric = True
+      , key = .cargo >> Maybe.map (\cargo -> cargo.minerals.ironium + cargo.minerals.boranium + cargo.minerals.germanium + cargo.colonists // 100) >> Maybe.withDefault 0 >> Table.Amount
+      , cell =
+            \fleet ->
+                case fleet.cargo of
+                    Just cargo ->
+                        mineralParts cargo.minerals ++ [ cargoPart "Colonists" "" (cargo.colonists // 100) ]
+
+                    Nothing ->
+                        []
+      }
+    , composition
+    , { name = "Cloak"
+      , description = ""
+      , numeric = True
+      , key = .orders >> Maybe.map .cloak >> Maybe.withDefault 0 >> Table.Amount
+      , cell =
+            \{ orders } ->
+                case Maybe.withDefault 0 (Maybe.map .cloak orders) of
+                    0 ->
+                        [ text "--" ]
+
+                    cloak ->
+                        [ text (percent cloak) ]
+      }
+    , Table.words "Battle Plan" "" (.orders >> Maybe.map .battlePlan >> Maybe.withDefault "")
+    , Table.amount "Mass" "" (.orders >> Maybe.map .mass >> Maybe.withDefault 0) number
+    ]
 
 
-type Key
-    = Amount Int
-    | Word String
-
-
-view : (State -> msg) -> (Object -> msg) -> Turn -> State -> Html msg
-view sort select turn state =
+othersFleetColumns : Turn -> List (Column Fleet)
+othersFleetColumns turn =
     let
-        list =
-            columns turn
-
-        rows =
-            turn.planets
-                |> List.filter (\planet -> planet.owner == Just turn.player)
-                |> List.filterMap (\planet -> Maybe.map2 (Row planet) planet.installations planet.economy)
-
-        sorted =
-            case list |> List.filter (\column -> column.name == state.column) |> List.head of
-                Just column ->
-                    List.sortWith (\a b -> compareKeys (column.key a) (column.key b)) rows
-
-                Nothing ->
-                    rows
+        ships name classes =
+            Table.amount name "" (shipsOf classes) number
     in
-    div [ class "h-full overflow-auto bg-base-100" ]
-        [ table [ class "table table-sm table-pin-rows whitespace-nowrap" ]
-            [ thead [ class "relative z-20" ] [ tr [] (List.indexedMap (heading sort state) list) ]
-            , tbody []
-                (List.map (viewRow select list)
-                    (if state.descending then
-                        List.reverse sorted
-
-                     else
-                        sorted
-                    )
-                )
-            ]
-        ]
-
-
-compareKeys : Key -> Key -> Order
-compareKeys a b =
-    case ( a, b ) of
-        ( Amount x, Amount y ) ->
-            compare x y
-
-        ( Word x, Word y ) ->
-            compare (String.toLower x) (String.toLower y)
-
-        ( Amount _, Word _ ) ->
-            LT
-
-        ( Word _, Amount _ ) ->
-            GT
-
-
-heading : (State -> msg) -> State -> Int -> Column -> Html msg
-heading sort state index column =
-    let
-        ( order, sign, next ) =
-            if state.column /= column.name then
-                ( "none", "", False )
-
-            else if state.descending then
-                ( "descending", " ▼", False )
+    [ Table.words "Fleet Name" "" (Object.Fleet >> Object.name turn)
+    , Table.amount "ID" "" (\fleet -> fleet.number + 1) String.fromInt
+    , Table.words "Location" "" (location turn)
+    , Table.amount "Warp"
+        ""
+        (.seen >> Maybe.map .warp >> Maybe.withDefault 0)
+        (\warp ->
+            if warp == 0 then
+                "--"
 
             else
-                ( "ascending", " ▲", True )
-    in
-    th
-        [ scope "col"
-        , attribute "aria-sort" order
-        , class (alignment column)
-        , classList [ ( pinned, index == 0 ) ]
-        ]
-        [ button [ class "cursor-pointer", title column.description, onClick (sort { column = column.name, descending = next }) ]
-            [ text column.name, span [ attribute "aria-hidden" "true" ] [ text sign ] ]
-        ]
+                String.fromInt warp
+        )
+    , Table.amount "Mass" "" (.seen >> Maybe.map .mass >> Maybe.withDefault 0) number
+    , composition
+    , Table.amount "# of Ships" "" .ships number
+    , ships "Unarmed" [ Colony, Freighter, Miner, FuelTransport ]
+    , ships "Scout" [ Scout ]
+    , ships "Warship" [ Warship ]
+    , ships "Bomber" [ Bomber ]
+    , ships "Utility" [ Utility ]
+    ]
 
 
-{-| The first column stays when the table scrolls. The class of daisyUI for it pins all the titles.
+shipsOf : List ShipClass -> Fleet -> Int
+shipsOf classes fleet =
+    fleet.composition
+        |> List.filter (\{ class } -> class |> Maybe.map (\known -> List.member known classes) |> Maybe.withDefault False)
+        |> List.map .ships
+        |> List.sum
+
+
+location : Turn -> Fleet -> String
+location turn fleet =
+    Turn.planetAt fleet.position turn |> Maybe.map .name |> Maybe.withDefault (Format.space fleet.position)
+
+
+{-| The design with the most ships, and + when there are others.
 -}
-pinned : String
-pinned =
-    "sticky left-0 z-10 bg-base-100"
+composition : Column Fleet
+composition =
+    Table.words "Composition"
+        ""
+        (\fleet ->
+            case List.partition (\{ design } -> design == fleet.primary) fleet.composition of
+                ( primary :: _, others ) ->
+                    primary.name
+                        ++ " "
+                        ++ number primary.ships
+                        ++ (if List.isEmpty others then
+                                ""
 
+                            else
+                                "+"
+                           )
 
-alignment : Column -> String
-alignment { numeric } =
-    if numeric then
-        "text-right"
-
-    else
-        "text-left"
-
-
-{-| The name selects the planet on the map.
--}
-viewRow : (Object -> msg) -> List Column -> Row -> Html msg
-viewRow select list row =
-    tr [ class "hover:bg-base-300" ]
-        (th [ scope "row", class pinned ] [ button [ class "link link-hover", onClick (select (Object.Planet row.planet)) ] [ text row.planet.name ] ]
-            :: List.map (\column -> td [ class (alignment column) ] (List.map (Html.map never) (column.cell row))) (List.drop 1 list)
+                _ ->
+                    ""
         )
 
 
-{-| The first one is the name, that viewRow writes.
--}
-columns : Turn -> List Column
-columns turn =
-    [ words "Planet Name" "" (.planet >> .name)
-    , words "Starbase" "" (.planet >> .starbaseDesign)
-    , amount "Population" "Current population." (.planet >> .population) number
-    , amount "Cap" "Percentage of planetary population capacity." (\{ planet, economy } -> Turn.capacity planet economy) percent
+planetColumns : Turn -> List (Column PlanetRow)
+planetColumns turn =
+    [ Table.words "Planet Name" "" (.planet >> .name)
+    , Table.words "Starbase" "" (.planet >> .starbaseDesign)
+    , Table.amount "Population" "Current population." (.planet >> .population) number
+    , Table.amount "Cap" "Percentage of planetary population capacity." (\{ planet, economy } -> Turn.capacity planet economy) percent
     , { name = "Value"
       , description = "Shows the maximum population percentage relative to maximum growth under optimal conditions (100%). An accompanying number in parentheses indicates the value after terraforming using your current technology."
       , numeric = True
-      , key = \{ planet } -> Amount (Maybe.withDefault 0 planet.value)
+      , key = \{ planet } -> Table.Amount (Maybe.withDefault 0 planet.value)
       , cell = \{ planet } -> [ text (Format.value (Maybe.withDefault 0 planet.value) planet.terraformed) ]
       }
-    , words "Production" "The item at the top of that planet's production queue." (.economy >> .queue >> List.head >> Maybe.map Format.production >> Maybe.withDefault "")
-    , amount "Mine" "Number of mines in existence." (.installations >> .mines) number
-    , amount "Fact" "Number of factories in existence." (.installations >> .factories) number
+    , Table.words "Production" "The item at the top of that planet's production queue." (.economy >> .queue >> List.head >> Maybe.map Format.production >> Maybe.withDefault "")
+    , Table.amount "Mine" "Number of mines in existence." (.installations >> .mines) number
+    , Table.amount "Fact" "Number of factories in existence." (.installations >> .factories) number
     , { name = "Defense"
       , description = "Def Coverage"
       , numeric = True
-      , key = \{ economy } -> Amount (round (economy.coverage * 10000))
+      , key = \{ economy } -> Table.Amount (round (economy.coverage * 10000))
       , cell = \{ economy } -> [ text (Format.coverage economy.coverage) ]
       }
     , minerals "Minerals" "Number in kT of each type of Mineral on the planet surface." (.planet >> .surface)
     , minerals "Mining Rate" "Mining rate of each mineral in kT/year." (.planet >> .mined)
     , minerals "Min Conc" "Mineral concentration for each type of mineral." (.planet >> .concentration)
-    , amount "Resources" "Total resources generated by the planet." (.economy >> .resources) number
-    , words "Driver Dest"
+    , Table.amount "Resources" "Total resources generated by the planet." (.economy >> .resources) number
+    , Table.words "Driver Dest"
         "Destination for the starbase's mass driver."
         (.economy >> .packets >> Maybe.map (\{ planet, warp } -> planetName turn planet ++ " Warp " ++ String.fromInt warp) >> Maybe.withDefault "")
-    , words "Routing Dest" "Destination planet for ships routed from production." (.economy >> .route >> Maybe.map (planetName turn) >> Maybe.withDefault "")
+    , Table.words "Routing Dest" "Destination planet for ships routed from production." (.economy >> .route >> Maybe.map (planetName turn) >> Maybe.withDefault "")
     ]
 
 
@@ -193,36 +228,28 @@ planetName turn id =
     Turn.planetWith id turn |> Maybe.map .name |> Maybe.withDefault "Unknown"
 
 
-words : String -> String -> (Row -> String) -> Column
-words name description get =
-    { name = name, description = description, numeric = False, key = get >> Word, cell = \row -> [ text (get row) ] }
-
-
-amount : String -> String -> (Row -> Int) -> (Int -> String) -> Column
-amount name description get format =
-    { name = name, description = description, numeric = True, key = get >> Amount, cell = \row -> [ text (format (get row)) ] }
-
-
-minerals : String -> String -> (Row -> Maybe Minerals) -> Column
+minerals : String -> String -> (PlanetRow -> Maybe Minerals) -> Column PlanetRow
 minerals name description get =
     let
         known =
             get >> Maybe.withDefault { ironium = 0, boranium = 0, germanium = 0 }
-
-        part label color value =
-            span [ class "inline-block min-w-12 text-right", class color, title label ] [ text (number value) ]
     in
     { name = name
     , description = description
     , numeric = True
-    , key = \row -> known row |> (\{ ironium, boranium, germanium } -> Amount (ironium + boranium + germanium))
-    , cell =
-        \row ->
-            known row
-                |> (\{ ironium, boranium, germanium } ->
-                        [ part "Ironium" "text-blue-400" ironium
-                        , part "Boranium" "text-green-400" boranium
-                        , part "Germanium" "text-yellow-300" germanium
-                        ]
-                   )
+    , key = \row -> known row |> (\{ ironium, boranium, germanium } -> Table.Amount (ironium + boranium + germanium))
+    , cell = known >> mineralParts
     }
+
+
+mineralParts : Minerals -> List (Html msg)
+mineralParts { ironium, boranium, germanium } =
+    [ cargoPart "Ironium" "text-blue-400" ironium
+    , cargoPart "Boranium" "text-green-400" boranium
+    , cargoPart "Germanium" "text-yellow-300" germanium
+    ]
+
+
+cargoPart : String -> String -> Int -> Html msg
+cargoPart label color value =
+    span [ class "inline-block min-w-12 text-right", class color, title label ] [ text (number value) ]

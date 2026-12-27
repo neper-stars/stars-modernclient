@@ -1,4 +1,4 @@
-module Format exposing (age, coverage, gravity, number, production, radiation, temperature, value)
+module Format exposing (age, coverage, gravity, number, production, radiation, space, temperature, value, waypoint)
 
 {-| Numbers as the original game writes them.
 -}
@@ -109,3 +109,17 @@ value present terraformed =
                 Nothing ->
                     ""
            )
+
+
+space : { x : Int, y : Int } -> String
+space { x, y } =
+    "Space (" ++ String.fromInt x ++ ", " ++ String.fromInt y ++ ")"
+
+
+waypoint : { a | name : String, position : { x : Int, y : Int } } -> String
+waypoint { name, position } =
+    if name == "" then
+        space position
+
+    else
+        name

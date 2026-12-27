@@ -36,6 +36,7 @@ module Turn exposing
     , capacity
     , courseTo
     , decoder
+    , planetAt
     , planetWith
     , playerName
     , relation
@@ -107,6 +108,7 @@ type ShipClass
 -}
 type alias Squadron =
     { design : Int
+    , name : String
     , class : Maybe ShipClass
     , ships : Int
     }
@@ -238,6 +240,7 @@ type alias Fleet =
     , name : String
     , ships : Int
     , composition : List Squadron
+    , primary : Int
     , busy : Bool
     , cargo : Maybe Cargo
     , route : List Waypoint
@@ -372,6 +375,11 @@ type alias Scanner =
     }
 
 
+planetAt : Point -> Turn -> Maybe Planet
+planetAt place turn =
+    turn.planets |> List.filter (.position >> (==) place) |> List.head
+
+
 playerName : Turn -> Int -> String
 playerName turn id =
     turn.players
@@ -435,7 +443,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    9
+    10
 
 
 decoder : Decoder Turn
@@ -603,6 +611,7 @@ fleet =
         |> field "name" Decode.string
         |> field "ships" Decode.int
         |> field "composition" (Decode.list squadron)
+        |> field "primary" Decode.int
         |> field "busy" Decode.bool
         |> field "cargo" (Decode.nullable cargo)
         |> field "route" (Decode.list waypoint)
@@ -619,8 +628,9 @@ design =
 
 squadron : Decoder Squadron
 squadron =
-    Decode.map3 Squadron
+    Decode.map4 Squadron
         (Decode.field "design" Decode.int)
+        (Decode.field "name" Decode.string)
         (Decode.field "class" (Decode.nullable (Decode.andThen classNamed Decode.string)))
         (Decode.field "ships" Decode.int)
 

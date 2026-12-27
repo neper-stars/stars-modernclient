@@ -8,7 +8,8 @@ import Html exposing (Html, button, dd, div, dl, dt, h2, h3, li, span, text, ul)
 import Html.Attributes exposing (class, style, title)
 import Html.Events exposing (onClick)
 import Map.Object as Object exposing (Object)
-import Turn exposing (Cargo, Economy, Environment, Fleet, Installations, Minerals, Planet, PlanetId(..), Point, Race, Range, Terraformed, Turn, Waypoint)
+import Orders
+import Turn exposing (Cargo, Economy, Environment, Fleet, Installations, Minerals, Orders, Planet, PlanetId(..), Point, Race, Range, Terraformed, Turn, Waypoint)
 
 
 {-| `scale` is the amount of minerals that fills a bar, in kT.
@@ -333,14 +334,47 @@ fleetDetails turn fleet =
                         Nothing ->
                             []
                    )
+                ++ (fleet.orders |> Maybe.map ordersRows |> Maybe.withDefault [])
             )
+        , section "Fleet Composition" (ul [] (List.map (\{ name, ships } -> li [] [ text (name ++ " " ++ number ships) ]) fleet.composition))
         , section "Fuel & Cargo" (fleet.cargo |> Maybe.map (cargoRows >> rows) |> Maybe.withDefault (text "Unknown"))
         , if List.isEmpty fleet.route then
             text ""
 
           else
             section "Fleet Waypoints"
-                (ul [] (List.map (\waypoint -> li [] [ text (placeName turn waypoint.position ++ ", " ++ warpFactor waypoint) ]) fleet.route))
+                (div []
+                    [ ul [] (List.map viewWaypoint fleet.route)
+                    , if fleet.orders |> Maybe.map .repeat |> Maybe.withDefault False then
+                        div [ class "opacity-70" ] [ text "Repeat Orders" ]
+
+                      else
+                        text ""
+                    ]
+                )
+        ]
+
+
+ordersRows : Orders -> List ( String, String )
+ordersRows { mass, cloak, battlePlan, here } =
+    [ ( "Fleet Mass", number mass ++ " kT" ), ( "Percent Cloaked", percent (toFloat cloak) ), ( "Battle Plan", battlePlan ) ]
+        ++ (here |> Maybe.map (\task -> [ ( "Waypoint Task", Orders.describe task ) ]) |> Maybe.withDefault [])
+
+
+viewWaypoint : Waypoint -> Html msg
+viewWaypoint waypoint =
+    li []
+        [ div [ class "flex justify-between gap-2" ]
+            [ span [] [ text (Format.waypoint waypoint) ]
+            , span [] [ text (warpFactor waypoint) ]
+            , span [ title "Travel Time" ] [ text (Orders.travelTime waypoint) ]
+            ]
+        , case waypoint.task of
+            Just task ->
+                div [ class "opacity-70 pl-4" ] [ text (Orders.describe task) ]
+
+            Nothing ->
+                text ""
         ]
 
 
@@ -369,15 +403,6 @@ cargoRows : Cargo -> List ( String, String )
 cargoRows cargo =
     mineralRows "kT" cargo.minerals
         ++ [ ( "Colonists", number cargo.colonists ), ( "Fuel", number cargo.fuel ++ " mg" ) ]
-
-
-placeName : Turn -> Point -> String
-placeName turn place =
-    turn.planets
-        |> List.filter (\planet -> planet.position == place)
-        |> List.head
-        |> Maybe.map .name
-        |> Maybe.withDefault (point place)
 
 
 point : Point -> String
