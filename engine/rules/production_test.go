@@ -26,9 +26,10 @@ func TestForecast(t *testing.T) {
 		queue []rules.Item
 		want  []rules.Schedule
 	}{
-		"nothing":                 {nil, []rules.Schedule{}},
-		"one a year":              {[]rules.Item{ship(3, 0, 100)}, []rules.Schedule{{First: 1, Last: 3}}},
-		"the second waits":        {[]rules.Item{ship(1, 0, 150), ship(1, 0, 150)}, []rules.Schedule{{First: 2, Last: 2}, {First: 3, Last: 3}}},
+		"nothing":    {nil, []rules.Schedule{}},
+		"one a year": {[]rules.Item{ship(3, 0, 100)}, []rules.Schedule{{First: 1, Last: 3}}},
+		// Whole percents are paid, so a little is lost each year: 300 resources need more than 3 years
+		"the second waits":        {[]rules.Item{ship(1, 0, 150), ship(1, 0, 150)}, []rules.Schedule{{First: 2, Last: 2}, {First: 4, Last: 4}}},
 		"without minerals, never": {[]rules.Item{ship(1, 20, 10)}, []rules.Schedule{{First: rules.Unscheduled, Last: rules.Unscheduled}}},
 		"some of them":            {[]rules.Item{ship(2, 10, 10)}, []rules.Schedule{{First: 1, Last: rules.Unscheduled}}},
 		"alchemy for the next":    {[]rules.Item{alchemy, ship(1, 12, 0)}, []rules.Schedule{{First: rules.AsNeeded, Last: rules.AsNeeded}, {First: 2, Last: 2}}},
