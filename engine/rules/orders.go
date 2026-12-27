@@ -161,6 +161,9 @@ func (w *world) transfer(t *game.CargoTransfer) error {
 		}
 		with := &w.Fleets[i]
 		other = with.Cargo
+		if with.Owner != f.Owner && load.Colonists != 0 {
+			return errors.New("transfer of colonists with the fleet of another player")
+		}
 		if with.Orders != nil {
 			w.complete(with)
 			if err := fits(with.Cargo, negative(load), with.Orders); err != nil {

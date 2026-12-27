@@ -1,9 +1,11 @@
 module CargoTest exposing (suite)
 
 import Cargo exposing (Msg(..), State)
+import Example
 import Expect
 import Json.Decode as Decode
 import Json.Encode as Encode
+import Map.Object as Object
 import Order
 import Test exposing (Test, describe, test)
 import Turn exposing (Cargo, CargoKind(..), TargetKind(..))
@@ -16,12 +18,12 @@ amounts ironium colonists fuel =
 
 {-| A fleet with 20kT in a hold of 50kT, and 10mg of 100mg.
 -}
-state : { has : Cargo, room : Maybe { cargo : Int, fuel : Int }, takeable : Bool } -> State
+state : { has : Cargo, room : Maybe { cargo : Int, fuel : Int } } -> State
 state right =
     { fleet = 1
     , with = { kind = ToFleet, owner = 0, number = 2, position = { x = 1, y = 1 } }
-    , left = { name = "Left", has = amounts 10 1000 10, room = Just { cargo = 50, fuel = 100 }, takeable = True }
-    , right = { name = "Right", has = right.has, room = right.room, takeable = right.takeable }
+    , left = { name = "Left", has = amounts 10 1000 10, room = Just { cargo = 50, fuel = 100 } }
+    , right = { name = "Right", has = right.has, room = right.room }
     , kinds = []
     , load = amounts 0 0 0
     }
@@ -29,7 +31,7 @@ state right =
 
 planet : State
 planet =
-    state { has = amounts 1000 500000 0, room = Nothing, takeable = True }
+    state { has = amounts 1000 500000 0, room = Nothing }
 
 
 suite : Test
@@ -43,7 +45,7 @@ suite =
             \() -> planet |> Cargo.update (Set Ironium -10) |> Cargo.limits Colonists |> Expect.equal { least = -10, most = 40 }
         , test "the hold of the other fleet has a limit too" <|
             \() ->
-                state { has = amounts 5 0 95, room = Just { cargo = 8, fuel = 100 }, takeable = True }
+                state { has = amounts 5 0 95, room = Just { cargo = 8, fuel = 100 } }
                     |> (\with -> [ Cargo.limits Ironium with, Cargo.limits Fuel with ])
                     |> Expect.equal [ { least = -3, most = 5 }, { least = -5, most = 90 } ]
         , test "a fleet with too much can only give" <|
@@ -53,8 +55,14 @@ suite =
                         planet.left
                 in
                 { planet | left = { left | room = Just { cargo = 5, fuel = 100 } } } |> Cargo.limits Ironium |> Expect.equal { least = -10, most = 0 }
-        , test "nobody takes the cargo of others" <|
-            \() -> state { has = amounts 100 0 0, room = Nothing, takeable = False } |> Cargo.limits Ironium |> Expect.equal { least = -10, most = 0 }
+        , test "with the fleets of others: gives anything, and only takes what the player sees" <|
+            \() ->
+                withOther (Just (amounts 4 0 0))
+                    |> List.map (Maybe.map (\with -> ( with.kinds, Cargo.limits Ironium with, Cargo.limits Fuel with )))
+                    |> Expect.equal
+                        [ Just ( [ Fuel, Ironium, Boranium, Germanium ], { least = -10, most = 4 }, { least = -10, most = 0 } ) ]
+        , test "nothing to take when the player does not see the cargo" <|
+            \() -> withOther Nothing |> List.map (Maybe.map (Cargo.limits Ironium)) |> Expect.equal [ Just { least = -10, most = 0 } ]
         , test "a step too large goes to the limit" <|
             \() -> planet |> Cargo.update (Set Ironium 1000) |> Cargo.update (Set Colonists -3) |> .load |> Expect.equal (amounts 30 -300 0)
         , test "nothing to move, no order" <|
@@ -68,3 +76,18 @@ suite =
                 List.map (Order.encode >> Encode.encode 0 >> Decode.decodeString Order.decoder) orders
                     |> Expect.equal [ Ok (Order.TransferCargo { fleet = 1, with = planet.with, load = amounts 0 -400 0 }) ]
         ]
+
+
+{-| A fleet of the example that has 10kT and 10mg, and one of another player.
+-}
+withOther : Maybe Cargo -> List (Maybe State)
+withOther cargo =
+    case Decode.decodeString Turn.decoder Example.turn of
+        Ok turn ->
+            turn.fleets
+                |> List.filter (\fleet -> fleet.owner == turn.player && (fleet.orders |> Maybe.map (.cargoCapacity >> (<) 20) |> Maybe.withDefault False))
+                |> List.take 1
+                |> List.map (\fleet -> Cargo.init turn { fleet | cargo = Just (amounts 10 0 10) } (Object.Fleet { fleet | owner = turn.player + 1, cargo = cargo, orders = Nothing }))
+
+        Err _ ->
+            []

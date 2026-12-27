@@ -86,10 +86,7 @@ func (r reader) planet(p *store.PlanetEntity) game.Planet {
 		planet.Environment = &present
 		planet.Concentration = &game.Minerals{Ironium: p.IroniumConc, Boranium: p.BoraniumConc, Germanium: p.GermaniumConc}
 	}
-	// The file leaves out the minerals when there are none
-	if block != nil && block.DetectionLevel >= blocks.DetFull {
-		planet.Surface = &game.Minerals{Ironium: int(p.Ironium), Boranium: int(p.Boranium), Germanium: int(p.Germanium)}
-	}
+	planet.Surface = surface(p)
 	switch {
 	case r.mine(p.Owner):
 		planet.Population = int(p.Population)
@@ -104,6 +101,27 @@ func (r reader) planet(p *store.PlanetEntity) game.Planet {
 		}
 	}
 	return planet
+}
+
+// surface returns nil for what the player does not see. The file leaves out the minerals when there are none.
+func surface(p *store.PlanetEntity) *game.Minerals {
+	block := planetBlock(p)
+	if block == nil || block.DetectionLevel < blocks.DetFull {
+		return nil
+	}
+	return &game.Minerals{Ironium: int(p.Ironium), Boranium: int(p.Boranium), Germanium: int(p.Germanium)}
+}
+
+// cargo returns nil for what the player does not see.
+func cargo(f *store.FleetEntity) *game.Cargo {
+	if f.Meta().Quality < store.QualityPickPocket {
+		return nil
+	}
+	c := f.GetCargo()
+	return &game.Cargo{
+		Minerals:  game.Minerals{Ironium: int(c.Ironium), Boranium: int(c.Boranium), Germanium: int(c.Germanium)},
+		Colonists: int(c.Population), Fuel: int(c.Fuel),
+	}
 }
 
 func environment(e store.Environment) game.Environment {
@@ -126,6 +144,7 @@ func (r reader) fleets() []game.Fleet {
 		fleet := game.Fleet{
 			Point: game.Point{X: f.X, Y: f.Y}, Owner: f.Owner, Number: f.FleetNumber,
 			Name: f.Name(), Ships: f.TotalShips(), Composition: r.composition(f), Primary: r.primary(f), Route: []game.Waypoint{},
+			Cargo: cargo(f),
 		}
 		if r.mine(f.Owner) {
 			fleet.Named = f.HasCustomName
@@ -135,13 +154,6 @@ func (r reader) fleets() []game.Fleet {
 			fleet.Seen = &game.SeenFleet{Mass: int(f.Mass), Warp: f.Warp}
 			if f.Warp > 0 { // the direction has no meaning otherwise
 				fleet.Seen.Course = course(f.DeltaX, f.DeltaY)
-			}
-		}
-		if r.mine(f.Owner) || f.Meta().Quality >= store.QualityPickPocket {
-			c := f.GetCargo()
-			fleet.Cargo = &game.Cargo{
-				Minerals:  game.Minerals{Ironium: int(c.Ironium), Boranium: int(c.Boranium), Germanium: int(c.Germanium)},
-				Colonists: int(c.Population), Fuel: int(c.Fuel),
 			}
 		}
 		list = append(list, fleet)

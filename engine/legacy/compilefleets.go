@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	"github.com/neper-stars/houston/blocks"
-	"github.com/neper-stars/houston/data"
 	"github.com/neper-stars/houston/orders"
 	"github.com/neper-stars/houston/store"
 
@@ -310,15 +309,15 @@ func (c *compiler) transfer(t *game.CargoTransfer) error {
 		Ironium: t.Load.Ironium, Boranium: t.Load.Boranium, Germanium: t.Load.Germanium,
 		Colonists: t.Load.Colonists / peoplePerKT, Fuel: t.Load.Fuel,
 	}
-	if err := c.takeOnlyWhatIsAllowed(fleet, t.With, cargo); err != nil {
+	if err := c.takeOnlyWhatIsAllowed(t.With, cargo); err != nil {
 		return err
 	}
 	return c.file.TransferCargo(t.Fleet, with, cargo)
 }
 
 // takeOnlyWhatIsAllowed refuses to load what belongs to somebody else: the host would do it. The player can take back
-// what they just gave, and the scanners of thieves allow to take minerals.
-func (c *compiler) takeOnlyWhatIsAllowed(fleet *squad, with game.Target, cargo orders.Cargo) error {
+// what they just gave, and the minerals that the scanners of a thief show them this year.
+func (c *compiler) takeOnlyWhatIsAllowed(with game.Target, cargo orders.Cargo) error {
 	owner := with.Owner
 	if with.Kind == game.TargetPlanet {
 		p, _ := c.store.Planet(with.Number)
@@ -332,30 +331,34 @@ func (c *compiler) takeOnlyWhatIsAllowed(fleet *squad, with game.Target, cargo o
 	if c.mine(owner) {
 		return nil
 	}
-	thief := c.steals(fleet, with.Kind)
+	seen := c.minerals(with)
 	for i, amount := range []int{cargo.Ironium, cargo.Boranium, cargo.Germanium, cargo.Colonists, cargo.Fuel} {
+		if i == blocks.CargoColonists && with.Kind == game.TargetFleet && amount < 0 {
+			return errors.New("colonists given to the fleet of another player")
+		}
 		key := gift{to: with, cargo: i}
 		c.given[key] -= amount
-		if stolen := thief && i < blocks.CargoColonists; c.given[key] < 0 && amount > 0 && !stolen {
+		if amount > 0 && c.given[key]+seen[i] < 0 {
 			return fmt.Errorf("the %s belongs to another player", cargoNames[i])
 		}
 	}
 	return nil
 }
 
-func (c *compiler) steals(fleet *squad, from game.TargetKind) bool {
-	for design, count := range fleet.ships {
-		d, ok := c.store.Design(c.player.PlayerNumber, design)
-		if !ok || count == 0 {
-			continue
+// minerals are those that the player sees at somebody else's.
+func (c *compiler) minerals(of game.Target) [blocks.TransportCargoTypeCount]int {
+	var m game.Minerals
+	if of.Kind == game.TargetPlanet {
+		p, _ := c.store.Planet(of.Number)
+		if seen := surface(p); seen != nil {
+			m = *seen
 		}
-		for _, item := range d.ItemsByCategory(blocks.ItemCategoryScanner) {
-			if item.ItemID == data.ScannerRobberBaron || item.ItemID == data.ScannerPickPocket && from == game.TargetFleet {
-				return true
-			}
+	} else if f, ok := c.store.Fleet(of.Owner, of.Number); ok {
+		if seen := cargo(f); seen != nil {
+			m = seen.Minerals
 		}
 	}
-	return false
+	return [blocks.TransportCargoTypeCount]int{m.Ironium, m.Boranium, m.Germanium}
 }
 
 func (c *compiler) moveShips(t *game.ShipTransfer) error {

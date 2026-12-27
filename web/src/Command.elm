@@ -541,7 +541,7 @@ fleetsHere config title turn object =
                         [ action "Merge" other (actions.ships fleet (Just present)), action "Cargo" other (actions.cargo fleet other) ]
 
                     else
-                        []
+                        [ action "Cargo" other (actions.cargo fleet other) ]
 
                 _ ->
                     []

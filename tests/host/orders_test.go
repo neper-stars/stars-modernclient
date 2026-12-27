@@ -5,6 +5,7 @@ package host_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -59,22 +60,33 @@ func (p party) read(t *testing.T, name string) []byte {
 
 func (p party) turn(t *testing.T) *game.Turn {
 	t.Helper()
-	turn, err := legacy.Load(p.read(t, "game.xy"), p.read(t, "game.m1"), nil)
+	return p.turnOf(t, me)
+}
+
+func (p party) turnOf(t *testing.T, player int) *game.Turn {
+	t.Helper()
+	turn, err := legacy.Load(p.read(t, "game.xy"), p.read(t, fmt.Sprintf("game.m%d", player+1)), nil)
 	require.NoError(t, err)
 	return turn
 }
 
-// play gives orders to the host, as JSON like the interface does, and returns the next turn.
-func (p party) play(t *testing.T, orders ...game.Order) *game.Turn {
+// give writes the orders of a player, as JSON like the interface does.
+func (p party) give(t *testing.T, player int, orders []game.Order) {
 	t.Helper()
-	before := p.turn(t)
 	text, err := json.Marshal(orders)
 	require.NoError(t, err)
 	var list []game.Order
 	require.NoError(t, json.Unmarshal(text, &list))
-	file, err := legacy.Compile(p.read(t, "game.xy"), p.read(t, "game.m1"), list)
+	file, err := legacy.Compile(p.read(t, "game.xy"), p.read(t, fmt.Sprintf("game.m%d", player+1)), list)
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(filepath.Join(p.dir, "game.x1"), file, 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(p.dir, fmt.Sprintf("game.x%d", player+1)), file, 0o600))
+}
+
+// play gives orders to the host, and returns the next turn.
+func (p party) play(t *testing.T, orders ...game.Order) *game.Turn {
+	t.Helper()
+	before := p.turn(t)
+	p.give(t, me, orders)
 
 	cmd := exec.Command(os.Getenv("STARS_HOST"), "-s1234", "-g1", "game.hst") //nolint:gosec // the program of the tests
 	cmd.Dir = p.dir
@@ -99,7 +111,7 @@ func planet(t *testing.T, turn *game.Turn, id int) game.Planet {
 
 func fleet(turn *game.Turn, number int) *game.Fleet {
 	for i, f := range turn.Fleets {
-		if f.Owner == me && f.Number == number {
+		if f.Owner == turn.Player && f.Number == number {
 			return &turn.Fleets[i]
 		}
 	}
@@ -260,4 +272,55 @@ func TestFleetsAtTheSamePlace(t *testing.T) {
 	assert.Nil(t, fleet(after, miner))
 	assert.Equal(t, 1, fleet(after, armedProbe).Ships)
 	assert.Equal(t, 2, fleet(after, scout).Ships)
+}
+
+// Two fleets meet in space. What the second one cannot hold comes back.
+func TestCargoGivenToAnotherPlayer(t *testing.T) {
+	const them = 1
+	p := newParty(t)
+	mine, theirs := fleet(p.turn(t), freighter), smallestHold(t, p.turnOf(t, them))
+	meeting := game.Target{Kind: game.TargetSpace, Point: game.Point{X: (mine.X + theirs.X) / 2, Y: (mine.Y + theirs.Y) / 2}}
+	fly := func(fleet int) game.Order {
+		return game.Order{Route: &game.Route{Fleet: fleet, Legs: []game.Leg{{To: meeting, Warp: 5}}}}
+	}
+	arrived := func() bool {
+		return fleet(p.turn(t), freighter).Point == meeting.Point && fleet(p.turnOf(t, them), theirs.Number).Point == meeting.Point
+	}
+
+	home := game.Target{Kind: game.TargetPlanet, Number: homeworld}
+	load := game.Order{Transfer: &game.CargoTransfer{Fleet: freighter, With: home, Load: game.Cargo{Minerals: game.Minerals{Ironium: 100}}}}
+	p.give(t, them, []game.Order{fly(theirs.Number)})
+	p.play(t, load, fly(freighter))
+	for range 30 {
+		if arrived() {
+			break
+		}
+		p.give(t, them, nil)
+		p.play(t)
+	}
+	require.True(t, arrived())
+	before := fleet(p.turnOf(t, them), theirs.Number)
+	hold := before.Orders.CargoCapacity
+	require.Less(t, hold, 100)
+
+	with := game.Target{Kind: game.TargetFleet, Owner: them, Number: theirs.Number}
+	p.give(t, them, nil)
+	after := p.play(t, game.Order{Transfer: &game.CargoTransfer{Fleet: freighter, With: with, Load: game.Cargo{Minerals: game.Minerals{Ironium: -100}, Fuel: -20}}})
+	received := fleet(p.turnOf(t, them), theirs.Number).Cargo
+	assert.Equal(t, hold, received.Ironium)
+	assert.Equal(t, before.Cargo.Fuel+20, received.Fuel)
+	assert.Equal(t, 100-hold, fleet(after, freighter).Cargo.Ironium)
+}
+
+// smallestHold is the fleet that can carry the least, but something.
+func smallestHold(t *testing.T, turn *game.Turn) game.Fleet {
+	t.Helper()
+	var found *game.Fleet
+	for i, f := range turn.Fleets {
+		if f.Owner == turn.Player && f.Orders.CargoCapacity > 0 && (found == nil || f.Orders.CargoCapacity < found.Orders.CargoCapacity) {
+			found = &turn.Fleets[i]
+		}
+	}
+	require.NotNil(t, found)
+	return *found
 }

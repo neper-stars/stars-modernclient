@@ -29,14 +29,14 @@ type alias State =
     }
 
 
-{-| Before the transfer. `room` is what a fleet can carry, nothing for a planet: it has no limit. Nobody takes the cargo of
-another player.
+{-| Before the transfer. `has` is only what the player sees, so what they can take. `room` is what a fleet can carry. It is
+nothing for a planet, that has no limit, and for a fleet of another player, whose limit nobody knows: what is too much comes
+back.
 -}
 type alias Side =
     { name : String
     , has : Cargo
     , room : Maybe { cargo : Int, fuel : Int }
-    , takeable : Bool
     }
 
 
@@ -58,6 +58,9 @@ init turn fleet object =
             let
                 isMine =
                     planet.owner == Just turn.player
+
+                isOfOthers =
+                    planet.owner /= Nothing && not isMine
             in
             if (fleet.orders |> Maybe.map .cargoCapacity |> Maybe.withDefault 0) == 0 then
                 Nothing
@@ -67,7 +70,12 @@ init turn fleet object =
                     { name = planet.name
                     , has =
                         { none
-                            | minerals = planet.surface |> Maybe.withDefault none.minerals
+                            | minerals =
+                                if isOfOthers && planet.reported /= Just turn.year then
+                                    none.minerals
+
+                                else
+                                    planet.surface |> Maybe.withDefault none.minerals
                             , colonists =
                                 if isMine then
                                     planet.population
@@ -76,17 +84,20 @@ init turn fleet object =
                                     0
                         }
                     , room = Nothing
-                    , takeable = isMine || planet.owner == Nothing
                     }
-                    (if isMine then
-                        [ Ironium, Boranium, Germanium, Colonists ]
+                    -- Colonists given to a planet of another player invade it
+                    (if planet.owner == Nothing then
+                        [ Ironium, Boranium, Germanium ]
 
                      else
-                        [ Ironium, Boranium, Germanium ]
+                        [ Ironium, Boranium, Germanium, Colonists ]
                     )
 
         Object.Fleet other ->
-            if other.owner == turn.player && other.number /= fleet.number then
+            if other.owner /= turn.player then
+                state { name = other.name, has = other.cargo |> Maybe.withDefault none, room = Nothing } [ Fuel, Ironium, Boranium, Germanium ]
+
+            else if other.number /= fleet.number then
                 fleetSide other |> Maybe.andThen (\right -> state right [ Fuel, Ironium, Boranium, Germanium, Colonists ])
 
             else
@@ -103,7 +114,7 @@ none =
 
 fleetSide : Fleet -> Maybe Side
 fleetSide fleet =
-    Maybe.map2 (\cargo { cargoCapacity, fuelCapacity } -> { name = fleet.name, has = cargo, room = Just { cargo = cargoCapacity, fuel = fuelCapacity }, takeable = True })
+    Maybe.map2 (\cargo { cargoCapacity, fuelCapacity } -> { name = fleet.name, has = cargo, room = Just { cargo = cargoCapacity, fuel = fuelCapacity } })
         fleet.cargo
         fleet.orders
 
@@ -187,11 +198,7 @@ limits kind { left, right, load } =
             Nothing ->
                 -(amountOf kind left.has)
     , most =
-        if right.takeable then
-            min (amountOf kind right.has) (now + (free left (used load) |> Maybe.withDefault 0))
-
-        else
-            0
+        min (amountOf kind right.has) (now + (free left (used load) |> Maybe.withDefault 0))
     }
 
 
