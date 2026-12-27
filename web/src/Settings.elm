@@ -1,11 +1,28 @@
-module Settings exposing (Settings, Switch(..), View(..), flip, init, isOn, mineralScales, shown)
+module Settings exposing
+    ( Settings
+    , Switch(..)
+    , View(..)
+    , chooseClasses
+    , chooseDesigns
+    , chooseMinefields
+    , flip
+    , init
+    , isOn
+    , mineralScales
+    , setScannerPercent
+    , shipsShown
+    , shown
+    )
 
 {-| What the player wants to see on the map.
 -}
 
-import Turn exposing (Turn)
+import Choice exposing (Choice)
+import Turn exposing (Fleet, Relation(..), ShipClass, Turn)
 
 
+{-| The choices of designs and classes only count when their filter is on.
+-}
 type alias Settings =
     { view : View
     , names : Bool
@@ -13,7 +30,13 @@ type alias Settings =
     , routes : Bool
     , scanners : Bool
     , minefields : Bool
+    , minefieldsOf : Choice Relation
+    , scannerPercent : Int
     , idleOnly : Bool
+    , designFilter : Bool
+    , designs : Choice Int
+    , classFilter : Bool
+    , classes : Choice ShipClass
     , mineralScale : Int
     }
 
@@ -36,6 +59,8 @@ type Switch
     | Scanners
     | Minefields
     | IdleOnly
+    | DesignFilter
+    | ClassFilter
 
 
 init : Settings
@@ -46,7 +71,13 @@ init =
     , routes = True
     , scanners = True
     , minefields = True
+    , minefieldsOf = Choice.all
+    , scannerPercent = 100
     , idleOnly = False
+    , designFilter = False
+    , designs = Choice.none
+    , classFilter = False
+    , classes = Choice.none
     , mineralScale = 5000
     }
 
@@ -72,6 +103,12 @@ isOn switch settings =
         IdleOnly ->
             settings.idleOnly
 
+        DesignFilter ->
+            settings.designFilter
+
+        ClassFilter ->
+            settings.classFilter
+
 
 flip : Switch -> Settings -> Settings
 flip switch settings =
@@ -89,10 +126,79 @@ flip switch settings =
             { settings | scanners = not settings.scanners }
 
         Minefields ->
-            { settings | minefields = not settings.minefields }
+            if settings.minefields || anyMinefield settings.minefieldsOf then
+                { settings | minefields = not settings.minefields }
+
+            else
+                -- After choosing none of them
+                { settings | minefields = True, minefieldsOf = Choice.all }
 
         IdleOnly ->
             { settings | idleOnly = not settings.idleOnly }
+
+        DesignFilter ->
+            { settings | designFilter = not settings.designFilter }
+
+        ClassFilter ->
+            { settings | classFilter = not settings.classFilter }
+
+
+anyMinefield : Choice Relation -> Bool
+anyMinefield choice =
+    List.any (\relation -> Choice.has relation choice) [ Self, Friend, Neutral, Enemy ]
+
+
+{-| As in the original, choosing turns the minefields on, or off when none is left.
+-}
+chooseMinefields : (Choice Relation -> Choice Relation) -> Settings -> Settings
+chooseMinefields change settings =
+    let
+        choice =
+            change
+                (if settings.minefields then
+                    settings.minefieldsOf
+
+                 else
+                    Choice.none
+                )
+    in
+    { settings | minefields = anyMinefield choice, minefieldsOf = choice }
+
+
+{-| As in the original, showing something turns the filter on, and hiding never turns it off.
+-}
+chooseDesigns : List Int -> (Choice Int -> Choice Int) -> Settings -> Settings
+chooseDesigns ids change settings =
+    let
+        choice =
+            change settings.designs
+    in
+    { settings | designs = choice, designFilter = settings.designFilter || addsTo settings.designs choice ids }
+
+
+chooseClasses : List ShipClass -> (Choice ShipClass -> Choice ShipClass) -> Settings -> Settings
+chooseClasses classes change settings =
+    let
+        choice =
+            change settings.classes
+    in
+    { settings | classes = choice, classFilter = settings.classFilter || addsTo settings.classes choice classes }
+
+
+addsTo : Choice a -> Choice a -> List a -> Bool
+addsTo before after items =
+    after == Choice.all || List.any (\item -> Choice.has item after && not (Choice.has item before)) items
+
+
+{-| Between 2 and 100, as in the original. Changing it turns the scanners on.
+-}
+setScannerPercent : Int -> Settings -> Settings
+setScannerPercent percent settings =
+    let
+        value =
+            clamp 2 100 percent
+    in
+    { settings | scannerPercent = value, scanners = settings.scanners || value /= settings.scannerPercent }
 
 
 {-| In kT, the amounts that fill a bar.
@@ -109,24 +215,67 @@ shown settings turn =
     let
         players =
             settings.view /= NoPlayers
+
+        part range =
+            if settings.scannerPercent == 100 then
+                range
+
+            else
+                round (toFloat (range * settings.scannerPercent) / 100)
     in
     { turn
-        | scanners = keep settings.scanners turn.scanners
-        , minefields = keep settings.minefields turn.minefields
+        | scanners =
+            turn.scanners
+                |> keep settings.scanners
+                |> List.map (\scanner -> { scanner | range = part scanner.range, penetrating = part scanner.penetrating })
+        , minefields =
+            turn.minefields
+                |> keep settings.minefields
+                |> List.filter (\{ owner } -> Choice.has (Turn.relation turn owner) settings.minefieldsOf)
         , packets = keep players turn.packets
         , salvages = keep players turn.salvages
         , wormholes = keep players turn.wormholes
         , traders = keep players turn.traders
         , fleets =
-            if not players then
-                []
-
-            else if settings.idleOnly then
-                List.filter (\fleet -> fleet.owner /= turn.player || List.isEmpty fleet.route) turn.fleets
+            if players then
+                List.filter (\fleet -> shipsShown settings turn fleet > 0) turn.fleets
 
             else
-                turn.fleets
+                []
     }
+
+
+{-| How many ships of a fleet pass the filters: CShipsScanVis in scan.c of the original. Ships whose class is not
+known always do.
+-}
+shipsShown : Settings -> Turn -> Fleet -> Int
+shipsShown settings turn fleet =
+    let
+        mine =
+            fleet.owner == turn.player
+
+        idle =
+            if mine then
+                List.isEmpty fleet.route && not fleet.busy
+
+            else
+                -- The fleets of others that do not move are the ones it hides
+                Maybe.withDefault 0 (Maybe.map .warp fleet.seen) > 0
+
+        count wanted =
+            fleet.composition |> List.filter wanted |> List.map .ships |> List.sum
+    in
+    if settings.idleOnly && not idle then
+        0
+
+    else if mine && settings.designFilter then
+        count (\{ design } -> Choice.has design settings.designs)
+
+    else if not mine && settings.classFilter then
+        count (\{ class } -> class |> Maybe.map (\known -> Choice.has known settings.classes) |> Maybe.withDefault True)
+
+    else
+        fleet.ships
 
 
 keep : Bool -> List a -> List a

@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { mapImage } from "./image.js";
+
 const file = (name) => new URL(`../../testdata/${name}`, import.meta.url).pathname;
 
 async function open(page, names) {
@@ -33,7 +35,7 @@ test("selects on the map, moves and zooms", async ({ page }) => {
   for (const text of ["69% (76%)", "4.88g", "64°C", "23mR"]) await expect(page.getByText(text, { exact: true })).toBeVisible();
 
   // The toolbar draws another image
-  const image = () => map.locator("canvas").evaluate((canvas) => canvas.toDataURL());
+  const image = () => mapImage(page);
   const normal = await image();
   const value = page.getByRole("button", { name: "Value" });
   await expect(value).toHaveAttribute("aria-pressed", "false");

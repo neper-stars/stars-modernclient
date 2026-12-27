@@ -55,7 +55,7 @@ draw settings size viewport selected turn =
             turn.planets |> List.map (\planet -> key planet.position) |> Set.fromList
 
         fleets =
-            List.filter (\fleet -> visible 80 fleet.position) turn.fleets
+            List.filter (\fleet -> visible 80 fleet.position) (withSelected settings selected turn.fleets)
 
         ( inOrbit, inSpace ) =
             fleets
@@ -63,7 +63,8 @@ draw settings size viewport selected turn =
 
         -- All the ships of a place together
         ships =
-            List.foldl (\fleet -> Dict.update (key fleet.position) (Maybe.withDefault 0 >> (+) fleet.ships >> Just)) Dict.empty fleets
+            List.foldl (\fleet -> Dict.update (key fleet.position) (Maybe.withDefault 0 >> (+) (Settings.shipsShown settings turn fleet) >> Just)) Dict.empty fleets
+                |> Dict.filter (\_ count -> count > 0)
 
         mine owner =
             owner == turn.player
@@ -88,7 +89,8 @@ draw settings size viewport selected turn =
                 |> Canvas.shapes [ fill color ]
     in
     List.concat
-        [ [ Canvas.shapes [ fill Color.black ] [ Canvas.rect ( 0, 0 ) size.width size.height ]
+        [ -- Whole pixels, or the last ones keep something of the previous image
+          [ Canvas.shapes [ fill Color.black ] [ Canvas.rect ( 0, 0 ) (toFloat (ceiling size.width)) (toFloat (ceiling size.height)) ]
           , area [ fill (Color.rgb255 60 0 0) ] .range turn.scanners
           , area [ fill (Color.rgb255 56 56 0) ] .penetrating turn.scanners
           , minefields (Color.rgb255 60 60 255) [ Self ]
@@ -122,6 +124,25 @@ draw settings size viewport selected turn =
             []
         , drawSelected project selected
         ]
+
+
+{-| The filters do not hide the selected fleet, as in the original.
+-}
+withSelected : Settings -> Maybe Object -> List Fleet -> List Fleet
+withSelected settings selected fleets =
+    case ( settings.view, selected ) of
+        ( NoPlayers, _ ) ->
+            fleets
+
+        ( _, Just (Object.Fleet fleet) ) ->
+            if List.any (\other -> other.owner == fleet.owner && other.number == fleet.number) fleets then
+                fleets
+
+            else
+                fleet :: fleets
+
+        _ ->
+            fleets
 
 
 key : Point -> ( Int, Int )

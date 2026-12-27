@@ -30,8 +30,10 @@ The files of the original game were then separated from the rest, before writing
 - [x] Summaries like the original: environment with its units, what the race tolerates and how far it can terraform,
       bars of minerals. Checked with Sparta and LGM 3 on screens of the original game.
 - [x] Friends in their own color. Not seen yet in a game where the player has friends.
-- [ ] Filters by ship design and by enemy: need the designs in the JSON.
-- [ ] Percentage of the scanner ranges. Icons in the toolbar (game-icons.net). Keep the settings between two sessions.
+- [x] Filters as in the original (`tb.c`, and `CShipsScanVis` in `scan.c`): our ships by design, those of others by
+      class, minefields by relation, idle fleets. Ship counts only count what passes them.
+- [x] Percentage of the scanner ranges.
+- [ ] Icons in the toolbar (game-icons.net). Keep the settings between two sessions.
 - [ ] Summaries: age of the report, minerals mined next year.
 - [ ] Mineral packets: what the game shows of their speed, destination and content, for ours and for others.
 - [x] Keys of the original for what exists: views (1 to 6), switches (7, 8, 9, 0, Shift+0), zoom (+ and -), V, F.

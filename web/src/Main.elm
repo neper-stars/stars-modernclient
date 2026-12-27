@@ -5,6 +5,7 @@ import Browser
 import Html exposing (Html, aside, button, div, h1, header, main_, p, text)
 import Html.Attributes exposing (attribute, class, disabled)
 import Html.Events exposing (onClick)
+import Html.Lazy
 import Keyboard
 import Map
 import Map.Object as Object exposing (Object)
@@ -195,7 +196,8 @@ viewGame : Settings -> Game -> Html Msg
 viewGame settings { turn, shown, map } =
     main_ [ class "grow min-h-0 flex max-md:flex-col" ]
         [ div [ class "grow min-w-0 min-h-0 flex flex-col" ]
-            [ Html.map SetSettings (Toolbar.view settings)
+            [ -- Lazy, or a movement of the mouse on the map erases what the player types in a field
+              Html.map SetSettings (Html.Lazy.lazy2 Toolbar.view turn.designs settings)
             , div [ class "grow min-h-0" ] [ Html.map MapMsg (Map.view settings shown map) ]
             ]
         , aside [ class "md:w-80 max-md:h-2/5 shrink-0 overflow-y-auto bg-base-200 p-4" ]
