@@ -1,0 +1,27 @@
+mise.local.toml
+
+# task cache files should not be versionned ever
+.task/
+
+# tools are fetched from tasks on every work station
+tools/bin
+
+# build and deps are locally generated and fetched
+build
+dist
+dependencies
+node_modules
+elm-stuff
+
+# order files contain the registration of a player
+*.x[0-9]
+*.x1[0-6]
+
+tests-coverage.*
+
+# special editor cruft
+.idea
+*.swp
+
+# personal settings of Claude Code
+.claude/settings.local.json

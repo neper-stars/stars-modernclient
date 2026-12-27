@@ -1,0 +1,30 @@
+[env]
+_.path = ["./node_modules/.bin", "./tools/bin"]
+
+[tools]
+go = "1.27.5"
+node = "26.13.0"
+elm = "0.19.3"
+"npm:elm-test" = "0.19.3-0"
+"npm:elm-review" = "2.13.5"
+"github:avh4/elm-format" = "0.8.8"
+golangci-lint = "2.15.0"
+"asdf:pdemagny/asdf-changie" = "1.27.0"
+
+# The tasks to build, test and lint come with the code: see AGENT/architecture.md
+
+# ===========================================================================
+# CHANGELOG
+# ===========================================================================
+
+[tasks.changelog]
+description = "Create a new changelog entry"
+run = "changie new"
+
+[tasks."changelog:add"]
+description = "Create a new changelog entry non-interactively: mise r changelog:add Changed 'Description'"
+usage = '''
+arg "<kind>" help="Added, Changed, Deprecated, Removed, Fixed or Security"
+arg "<body>" help="Description of the change"
+'''
+run = 'changie new -k "$usage_kind" -b "$usage_body"'
