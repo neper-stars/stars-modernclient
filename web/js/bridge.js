@@ -24,6 +24,7 @@ export function start({ node, host, engine }) {
       return { turn, draft: loadDraft(open) };
     },
     preview: ({ orders }) => engine.preview(orders),
+    plot: ({ orders, route, leg, hurry }) => engine.plot(orders, route, leg, hurry),
     async saveDraft({ draft }) {
       try {
         saveDraft(open, draft);

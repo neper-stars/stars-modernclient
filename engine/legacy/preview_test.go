@@ -43,10 +43,22 @@ func TestPreviewOfTheSame(t *testing.T) {
 					game.Order{Production: &game.Queue{Planet: p.ID, Items: items(e.Queue)}})
 			}
 		}
+		for _, f := range turn.Fleets {
+			if f.Orders == nil {
+				continue
+			}
+			legs := []game.Leg{}
+			for _, w := range f.Route {
+				legs = append(legs, w.Leg)
+			}
+			orders = append(orders, game.Order{Route: &game.Route{Fleet: f.Number, Here: f.Orders.Here, Legs: legs, Repeat: f.Orders.Repeat}})
+		}
 		for _, list := range [][]game.Order{nil, orders} {
 			changes, err := rules.Preview(turn, list)
 			require.NoError(t, err)
 			assert.Empty(t, changes.Planets, directory)
+			assert.Empty(t, changes.Fleets, directory)
+			assert.Empty(t, changes.Gone, directory)
 			assert.Equal(t, turn.Research, changes.Research, directory)
 		}
 	}
@@ -71,7 +83,7 @@ func TestPreview(t *testing.T) {
 	changes, err := rules.Preview(turn, []game.Order{{Production: &game.Queue{Planet: planet.ID, Items: moved}}})
 	require.NoError(t, err)
 	require.Len(t, changes.Planets, 1)
-	last := changes.Planets[0].Queue[len(queue)-1]
+	last := changes.Planets[0].Economy.Queue[len(queue)-1]
 	assert.Equal(t, queue[0].Percent, last.Percent)
 	assert.Equal(t, queue[0].Name, last.Name)
 	assert.Equal(t, queue[0].Cost, last.Cost)
@@ -83,7 +95,7 @@ func TestPreview(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Len(t, changes.Planets, 1)
-	assert.Empty(t, changes.Planets[0].Queue)
+	assert.Empty(t, changes.Planets[0].Economy.Queue)
 	assert.Greater(t, changes.Research.Budget, turn.Research.Budget)
 
 	// Research can take everything
@@ -92,8 +104,8 @@ func TestPreview(t *testing.T) {
 	assert.Equal(t, 100, changes.Research.Percent)
 	assert.Equal(t, game.Weapons, changes.Research.Current)
 	for _, p := range changes.Planets {
-		if !p.ResearchGetsLeftovers {
-			assert.Zero(t, p.Available)
+		if !p.Economy.ResearchGetsLeftovers {
+			assert.Zero(t, p.Economy.Available)
 		}
 	}
 

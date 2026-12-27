@@ -1,0 +1,340 @@
+package rules
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/neper-stars/stars-modernclient/engine/game"
+)
+
+// follow gives a copy of the turn where the orders are done, without what Forecast calculates.
+func follow(turn *game.Turn, list []game.Order) (*game.Turn, error) {
+	after := clone(turn)
+	for i, order := range list {
+		// A new fleet moves the others in the list
+		if err := newWorld(after).apply(order); err != nil {
+			return nil, fmt.Errorf("%w: order %d: %w", game.ErrInvalidOrder, i+1, err)
+		}
+	}
+	return after, nil
+}
+
+// clone copies what orders and Forecast can change. The rest is shared.
+func clone(turn *game.Turn) *game.Turn {
+	after := *turn
+	after.Research.Fields = slices.Clone(turn.Research.Fields)
+	after.Planets = slices.Clone(turn.Planets)
+	for i := range after.Planets {
+		p := &after.Planets[i]
+		p.Surface = copied(p.Surface)
+		if p.Economy = copied(p.Economy); p.Economy != nil {
+			p.Economy.Queue = slices.Clone(p.Economy.Queue)
+		}
+	}
+	after.Fleets = slices.Clone(turn.Fleets)
+	for i := range after.Fleets {
+		f := &after.Fleets[i]
+		f.Composition, f.Route = slices.Clone(f.Composition), slices.Clone(f.Route)
+		f.Cargo, f.Orders = copied(f.Cargo), copied(f.Orders)
+	}
+	return &after
+}
+
+func copied[T any](from *T) *T {
+	if from == nil {
+		return nil
+	}
+	to := *from
+	return &to
+}
+
+func (w *world) apply(order game.Order) error {
+	switch {
+	case order.Research != nil:
+		w.Research.Percent, w.Research.Current, w.Research.Next = order.Research.Percent, order.Research.Current, order.Research.Next
+		return nil
+	case order.Settings != nil:
+		wanted := order.Settings
+		p, err := w.planet(wanted.Planet)
+		if err == nil {
+			p.Economy.ResearchGetsLeftovers, p.Economy.Route, p.Economy.Packets = wanted.ResearchGetsLeftovers, wanted.Route, wanted.Packets
+		}
+		return err
+	case order.Production != nil:
+		p, err := w.planet(order.Production.Planet)
+		if err == nil {
+			p.Economy.Queue, err = queueOf(p.Economy, order.Production.Items)
+		}
+		return err
+	case order.Route != nil:
+		return w.route(order.Route)
+	case order.Rename != nil:
+		f, err := w.fleet(order.Rename.Fleet)
+		if err == nil {
+			f.Name, f.Named = order.Rename.Name, order.Rename.Name != ""
+		}
+		return err
+	case order.Transfer != nil:
+		return w.transfer(order.Transfer)
+	case order.Ships != nil:
+		return w.moveShips(order.Ships)
+	case order.Merge != nil:
+		return w.merge(order.Merge)
+	default:
+		return errors.New("no preview for this order")
+	}
+}
+
+func (w *world) planet(id int) (*game.Planet, error) {
+	if p, ok := w.owned[id]; ok {
+		return p, nil
+	}
+	return nil, fmt.Errorf("planet %d is not one of the player", id)
+}
+
+func (w *world) fleet(number int) (*game.Fleet, error) {
+	if f, ok := w.fleets[number]; ok {
+		return f, nil
+	}
+	return nil, fmt.Errorf("fleet %d is not one of the player", number)
+}
+
+func (w *world) route(r *game.Route) error {
+	f, err := w.fleet(r.Fleet)
+	if err != nil {
+		return err
+	}
+	old := f.Route
+	f.Orders.Here, f.Orders.Repeat = r.Here, r.Repeat
+	f.Route = make([]game.Waypoint, 0, len(r.Legs))
+	for _, leg := range r.Legs {
+		if leg.Warp < 0 || leg.Warp > MaxWarp {
+			return fmt.Errorf("warp %d", leg.Warp)
+		}
+		waypoint := game.Waypoint{Point: leg.To.Point, Leg: leg}
+		// The player may not see any more what the fleet already follows
+		if i := slices.IndexFunc(old, func(w game.Waypoint) bool { return w.To == leg.To }); i >= 0 {
+			waypoint.Name = old[i].Name
+		}
+		f.Route = append(f.Route, waypoint)
+	}
+	return nil
+}
+
+func (w *world) transfer(t *game.CargoTransfer) error {
+	f, err := w.fleet(t.Fleet)
+	if err != nil {
+		return err
+	}
+	w.complete(f)
+	load := t.Load
+	other := &game.Cargo{} // of somebody whose cargo the player does not know
+	switch t.With.Kind {
+	case game.TargetPlanet:
+		i := slices.IndexFunc(w.Planets, func(p game.Planet) bool { return p.ID == t.With.Number })
+		if i < 0 || w.Planets[i].Point != f.Point {
+			return errors.New("transfer of cargo with something far away")
+		}
+		p := &w.Planets[i]
+		if load.Fuel != 0 {
+			return errors.New("planets have no fuel")
+		}
+		if p.Surface != nil {
+			other.Minerals = *p.Surface
+			defer func() { *p.Surface = other.Minerals }()
+		}
+		if p.Economy != nil {
+			other.Colonists = p.Population
+			defer func() { p.Population = other.Colonists }()
+		}
+		if p.Surface == nil {
+			other = nil
+		}
+	case game.TargetFleet:
+		i := slices.IndexFunc(w.Fleets, func(o game.Fleet) bool { return o.Owner == t.With.Owner && o.Number == t.With.Number })
+		if i < 0 || w.Fleets[i].Point != f.Point || &w.Fleets[i] == f {
+			return errors.New("transfer of cargo with something far away")
+		}
+		with := &w.Fleets[i]
+		other = with.Cargo
+		if with.Orders != nil {
+			w.complete(with)
+			if err := fits(with.Cargo, negative(load), with.Orders); err != nil {
+				return err
+			}
+		}
+	default:
+		return fmt.Errorf("transfer of cargo with %q", t.With.Kind)
+	}
+	if err := fits(f.Cargo, load, f.Orders); err != nil {
+		return err
+	}
+	if other != nil {
+		less := plus(*other, negative(load))
+		if lowest(less) < 0 {
+			return errors.New("more cargo than there is")
+		}
+		*other = less
+	}
+	*f.Cargo = plus(*f.Cargo, load)
+	return nil
+}
+
+// fits checks what a fleet has after a transfer.
+func fits(has *game.Cargo, load game.Cargo, o *game.Orders) error {
+	after := plus(*has, load)
+	if lowest(after) < 0 {
+		return errors.New("more cargo than the fleet has")
+	}
+	if after.Fuel > max(o.FuelCapacity, has.Fuel) || weight(&after) > max(o.CargoCapacity, weight(has)) {
+		return errors.New("more cargo than the fleet can carry")
+	}
+	return nil
+}
+
+func plus(a, b game.Cargo) game.Cargo {
+	return game.Cargo{
+		Minerals: game.Minerals{
+			Ironium: a.Ironium + b.Ironium, Boranium: a.Boranium + b.Boranium, Germanium: a.Germanium + b.Germanium,
+		},
+		Colonists: a.Colonists + b.Colonists, Fuel: a.Fuel + b.Fuel,
+	}
+}
+
+func negative(c game.Cargo) game.Cargo {
+	return game.Cargo{
+		Minerals:  game.Minerals{Ironium: -c.Ironium, Boranium: -c.Boranium, Germanium: -c.Germanium},
+		Colonists: -c.Colonists, Fuel: -c.Fuel,
+	}
+}
+
+func lowest(c game.Cargo) int {
+	return min(c.Ironium, c.Boranium, c.Germanium, c.Colonists, c.Fuel)
+}
+
+func (w *world) moveShips(t *game.ShipTransfer) error {
+	from, err := w.fleet(t.From)
+	if err != nil {
+		return err
+	}
+	w.complete(from)
+	moved := game.Fleet{Orders: &game.Orders{}, Cargo: &game.Cargo{}}
+	for _, m := range t.Ships {
+		i := slices.IndexFunc(from.Composition, func(s game.Squadron) bool { return s.Design == m.Design })
+		if i < 0 || m.Ships < 1 || from.Composition[i].Ships < m.Ships {
+			return fmt.Errorf("fleet %d does not have %d ships of the design %d", t.From, m.Ships, m.Design)
+		}
+		squadron := from.Composition[i]
+		squadron.Ships = m.Ships
+		moved.Composition = join(moved.Composition, squadron)
+		if from.Composition[i].Ships -= m.Ships; from.Composition[i].Ships == 0 {
+			from.Composition = slices.Delete(from.Composition, i, i+1)
+		}
+	}
+	if len(moved.Composition) == 0 {
+		return errors.New("no ship to move")
+	}
+	w.complete(&moved)
+	share := shareOf(*from.Cargo, moved.Orders, from.Orders)
+	*from.Cargo = plus(*from.Cargo, negative(share))
+
+	if to, ok := w.fleets[t.To]; ok {
+		if to == from || to.Point != from.Point {
+			return errors.New("ships moved to a fleet far away")
+		}
+		*to.Cargo = plus(*to.Cargo, share)
+		for _, s := range moved.Composition {
+			to.Composition = join(to.Composition, s)
+		}
+		if len(from.Composition) == 0 {
+			w.remove(t.From)
+		}
+		return nil
+	}
+	if len(from.Composition) == 0 {
+		return errors.New("all the ships of a fleet moved to a new one")
+	}
+	*moved.Orders = *from.Orders
+	*moved.Cargo = share
+	moved.Point, moved.Owner, moved.Number = from.Point, from.Owner, t.To
+	moved.Route = slices.Clone(from.Route)
+	i := slices.IndexFunc(w.Fleets, func(f game.Fleet) bool {
+		return f.Owner > moved.Owner || f.Owner == moved.Owner && f.Number > moved.Number
+	})
+	if i < 0 {
+		i = len(w.Fleets)
+	}
+	w.Fleets = slices.Insert(w.Fleets, i, moved)
+	return nil
+}
+
+// join adds ships to those of the same design. The designs stay in their order.
+func join(list []game.Squadron, s game.Squadron) []game.Squadron {
+	i := slices.IndexFunc(list, func(other game.Squadron) bool { return other.Design >= s.Design })
+	switch {
+	case i < 0:
+		return append(list, s)
+	case list[i].Design == s.Design:
+		list[i].Ships += s.Ships
+		return list
+	default:
+		return slices.Insert(list, i, s)
+	}
+}
+
+// shareOf is the cargo that goes with ships that leave their fleet (FleetTransferCargoBalance in ship.c). `whole` is
+// the fleet before that.
+func shareOf(cargo game.Cargo, moved, whole *game.Orders) game.Cargo {
+	share := game.Cargo{}
+	if whole.FuelCapacity > 0 {
+		share.Fuel = cargo.Fuel * moved.FuelCapacity / whole.FuelCapacity
+	}
+	total := weight(&cargo)
+	if whole.CargoCapacity == 0 || total == 0 {
+		return share
+	}
+	leaving := total * moved.CargoCapacity / whole.CargoCapacity
+	has := [4]int{cargo.Ironium, cargo.Boranium, cargo.Germanium, cargo.Colonists / hundred}
+	var goes [4]int
+	left := leaving
+	for i := range has {
+		goes[i] = min(has[i]*leaving/total, left)
+		left -= goes[i]
+	}
+	for i := range has {
+		if left > 0 && has[i] > goes[i] {
+			goes[i]++
+			left--
+		}
+	}
+	share.Minerals = game.Minerals{Ironium: goes[0], Boranium: goes[1], Germanium: goes[2]}
+	share.Colonists = goes[3] * hundred
+	return share
+}
+
+func (w *world) remove(numbers ...int) {
+	w.Fleets = slices.DeleteFunc(w.Fleets, func(f game.Fleet) bool { return f.Orders != nil && slices.Contains(numbers, f.Number) })
+}
+
+func (w *world) merge(m *game.Merge) error {
+	into, err := w.fleet(m.Into)
+	if err != nil {
+		return err
+	}
+	for i, number := range m.Fleets {
+		other, err := w.fleet(number)
+		if err != nil {
+			return err
+		}
+		if other == into || slices.Contains(m.Fleets[:i], number) || other.Point != into.Point {
+			return fmt.Errorf("fleet %d cannot be merged", number)
+		}
+		*into.Cargo = plus(*into.Cargo, *other.Cargo)
+		for _, s := range other.Composition {
+			into.Composition = join(into.Composition, s)
+		}
+	}
+	w.remove(m.Fleets...)
+	return nil
+}

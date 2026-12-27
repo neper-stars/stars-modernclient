@@ -43,17 +43,13 @@ const (
 	firstStarbase = 16
 )
 
+// economy is completed by rules.Forecast.
 func (r reader) economy(p *store.PlanetEntity) *game.Economy {
 	e := &game.Economy{
-		Resources:      r.store.CResourcesAtPlanet(p, r.player),
-		Orbital:        r.player.PRT == blocks.PRTAlternateReality,
-		OperatingMines: r.operatingMines(p),
-		MaxPopulation:  p.MaxPopulation(r.store, r.player),
-		MaxMines:       r.maxOperableMines(p),
-		MaxFactories:   r.store.CMaxOperableFactories(p, r.player),
-		MaxDefenses:    p.MaxOperableDefenses(r.store, r.player),
-		Products:       r.products(p),
-		OrbitingMines:  r.orbitingMines(p),
+		Orbital:       r.player.PRT == blocks.PRTAlternateReality,
+		MaxPopulation: p.MaxPopulation(r.store, r.player),
+		MaxDefenses:   p.MaxOperableDefenses(r.store, r.player),
+		Products:      r.products(p),
 		Fractions: game.Fractions{
 			Population:    p.DeltaPop,
 			Concentration: game.Minerals{Ironium: p.IroniumFraction, Boranium: p.BoraniumFraction, Germanium: p.GermaniumFraction},
@@ -138,7 +134,24 @@ func (r reader) starbase(p *store.PlanetEntity) *game.Starbase {
 		s.Damage = max(p.StarbaseDamage, damageUnits) / damageUnits
 	}
 	s.Driver, s.Drivers = d.MassDriver()
+	s.Gate = stargate(d)
 	return s
+}
+
+// stargate is the first one of a starbase, nil without any.
+func stargate(d *store.DesignEntity) *game.Stargate {
+	limit := func(value int) *int {
+		if value < 0 {
+			return nil
+		}
+		return &value
+	}
+	for _, item := range d.ItemsByCategory(blocks.ItemCategoryOrbital) {
+		if gate := data.GetOrbital(item.ItemID); gate != nil && gate.IsStargate {
+			return &game.Stargate{Mass: limit(gate.MassLimit), Range: limit(gate.RangeLimit)}
+		}
+	}
+	return nil
 }
 
 func (r reader) queue(p *store.PlanetEntity) []game.Production {

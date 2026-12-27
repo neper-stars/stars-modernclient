@@ -525,20 +525,14 @@ type alias Buildable =
     }
 
 
-{-| What the orders of the player change in the turn. A plan is the part of the economy that depends on them.
+{-| What the orders of the player change in the turn: the planets and the fleets that are not as they were, or new. `gone`
+are the numbers of the fleets of the player that do not exist any more.
 -}
 type alias Changes =
-    { plans : List ( PlanetId, Plan )
+    { planets : List Planet
+    , fleets : List Fleet
+    , gone : List Int
     , research : ResearchStatus
-    }
-
-
-type alias Plan =
-    { available : Int
-    , packets : Maybe PacketTarget
-    , route : Maybe PlanetId
-    , researchGetsLeftovers : Bool
-    , queue : List Production
     }
 
 
@@ -695,23 +689,29 @@ type alias Scanner =
 apply : Changes -> Turn -> Turn
 apply new turn =
     let
-        planned id present =
-            case List.filter (Tuple.first >> (==) id) new.plans of
-                ( _, plan ) :: _ ->
-                    { present
-                        | available = plan.available
-                        , packets = plan.packets
-                        , route = plan.route
-                        , researchGetsLeftovers = plan.researchGetsLeftovers
-                        , queue = plan.queue
-                    }
+        planets =
+            new.planets |> List.map (\one -> ( idOf one, one )) |> Dict.fromList
 
-                [] ->
-                    present
+        idOf one =
+            let
+                (PlanetId id) =
+                    one.id
+            in
+            id
+
+        fleets =
+            new.fleets |> List.map (\one -> ( ( one.owner, one.number ), one )) |> Dict.fromList
+
+        present =
+            turn.fleets
+                |> List.filter (\one -> one.owner /= turn.player || not (List.member one.number new.gone))
+                |> List.map (\one -> ( ( one.owner, one.number ), one ))
+                |> Dict.fromList
     in
     { turn
         | research = new.research
-        , planets = List.map (\one -> { one | economy = Maybe.map (planned one.id) one.economy }) turn.planets
+        , planets = List.map (\one -> Dict.get (idOf one) planets |> Maybe.withDefault one) turn.planets
+        , fleets = Dict.union fleets present |> Dict.values
     }
 
 
@@ -806,7 +806,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    20
+    21
 
 
 decoder : Decoder Turn
@@ -855,17 +855,10 @@ turnDecoder =
 
 changes : Decoder Changes
 changes =
-    let
-        plan =
-            Decode.map5 Plan
-                (Decode.field "available" Decode.int)
-                (Decode.field "packets" (Decode.nullable packetTarget))
-                (Decode.field "route" (Decode.nullable (Decode.map PlanetId Decode.int)))
-                (Decode.field "researchGetsLeftovers" Decode.bool)
-                (Decode.field "queue" (Decode.list production))
-    in
-    Decode.map2 Changes
-        (Decode.field "planets" (Decode.list (Decode.map2 Tuple.pair (Decode.field "planet" (Decode.map PlanetId Decode.int)) plan)))
+    Decode.map4 Changes
+        (Decode.field "planets" (Decode.list planet))
+        (Decode.field "fleets" (Decode.list fleet))
+        (Decode.field "gone" (Decode.list Decode.int))
         (Decode.field "research" research)
 
 

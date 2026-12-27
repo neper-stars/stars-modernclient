@@ -36,6 +36,10 @@ export function startEngine(url) {
     async preview(orders) {
       return JSON.parse(unwrap((await engine).preview(JSON.stringify(orders))));
     },
+    /** The route with the best warp for one of its legs, after the other orders. */
+    async plot(orders, route, leg, hurry) {
+      return JSON.parse(unwrap((await engine).plot(JSON.stringify(orders), JSON.stringify(route), leg, hurry)));
+    },
     /** The files of the original game. For the hosts that still have some, and nothing else: missing in neper. */
     legacy: {
       /** The history is null when there is none. */

@@ -111,15 +111,3 @@ func (r reader) gameCost(p *store.PlanetEntity, item store.ProductionItem) game.
 		Resources: cost.Resources,
 	}
 }
-
-// orbitingMines are those of the fleets that mine the planet of an Alternate Reality race.
-func (r reader) orbitingMines(p *store.PlanetEntity) []int {
-	mines := []int{}
-	for _, f := range r.store.FleetsByOwner(p.Owner) {
-		// A fleet that has another destination does not count
-		if f.X == p.X && f.Y == p.Y && len(f.Waypoints) == 1 && remoteMining(f) {
-			mines = append(mines, r.robots(f))
-		}
-	}
-	return mines
-}

@@ -1,8 +1,6 @@
 package legacy
 
 import (
-	"math"
-
 	"github.com/neper-stars/houston/blocks"
 	"github.com/neper-stars/houston/store"
 
@@ -44,39 +42,25 @@ var cargoNames = [blocks.TransportCargoTypeCount]string{
 // layMinesForever is the first time of mine laying that means until another order. 0 is one year.
 const layMinesForever = 5
 
+// orders are completed by rules.Forecast, like the route.
 func (r reader) orders(f *store.FleetEntity) *game.Orders {
-	o := &game.Orders{Mass: int(f.GetTotalMass(r.store)), Cloak: f.CloakPercent(r.store), Repeat: f.RepeatOrders}
+	o := &game.Orders{Repeat: f.RepeatOrders}
 	if plan, ok := r.store.BattlePlan(f.Owner, f.BattlePlan); ok {
 		o.BattlePlan = plan.Name
 	}
 	if len(f.Waypoints) > 0 {
 		o.Here = task(f.Waypoints[0])
 	}
-	for _, d := range f.GetDesigns(r.store) {
-		normal, heavy, speed := d.Design.GetMinelayingRate()
-		o.Mines += (normal + heavy + speed) * d.Count
-		o.Sweeps += d.Design.GetMinesweepRate() * d.Count
-		o.FuelCapacity += d.Design.GetFuelCapacity() * d.Count
-		o.CargoCapacity += d.Design.GetCargoCapacity() * d.Count
-	}
-	if distance, infinite := r.rulesFleet(f).Range(); !infinite {
-		o.Range = &distance
-	}
 	return o
 }
 
 func (r reader) route(f *store.FleetEntity) []game.Waypoint {
 	list := []game.Waypoint{}
-	fuel := r.rulesFleet(f).FuelUse(r.legs(f))
 	for i, w := range f.Waypoints {
 		if i == 0 { // where the fleet is
 			continue
 		}
-		waypoint := game.Waypoint{Point: game.Point{X: w.X, Y: w.Y}, Name: r.target(w), Leg: r.leg(w), Fuel: fuel[i-1]}
-		if !waypoint.Stargate {
-			previous := f.Waypoints[i-1]
-			waypoint.Years = flight(w.X-previous.X, w.Y-previous.Y, w.Warp)
-		}
+		waypoint := game.Waypoint{Point: game.Point{X: w.X, Y: w.Y}, Name: r.target(w), Leg: r.leg(w)}
 		list = append(list, waypoint)
 	}
 	return list
@@ -88,16 +72,6 @@ func (r reader) leg(w *store.WaypointEntity) game.Leg {
 		leg.Warp, leg.Stargate = 0, true
 	}
 	return leg
-}
-
-// flight is CchGetETA of the original: the fraction of a light-year does not count.
-func flight(dx, dy, warp int) *int {
-	if warp == 0 {
-		return nil
-	}
-	speed := warp * warp
-	years := max(1, (int(math.Hypot(float64(dx), float64(dy)))+speed-1)/speed)
-	return &years
 }
 
 // targetOf identifies what is at a waypoint.

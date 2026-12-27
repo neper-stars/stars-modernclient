@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 20
+const Schema = 21
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -274,10 +274,44 @@ const (
 	Enemy   Relation = "enemy"
 )
 
-// Design is a model of ship of the player.
+// Design is a model of ship of the player. The numbers are for one ship.
 type Design struct {
 	ID   int    `json:"id"`
 	Name string `json:"name"`
+	// Class is nil for the hulls that this version does not know.
+	Class *ShipClass `json:"class"`
+	Mass  int        `json:"mass"` // kT, empty
+	// FuelCapacity is in mg, and CargoCapacity in kT.
+	FuelCapacity  int `json:"fuelCapacity"`
+	CargoCapacity int `json:"cargoCapacity"`
+	// Robots is how much it mines, in the unit of a mine. Mines is how many it lays in a year, and Sweeps how many it
+	// can remove.
+	Robots int `json:"robots"`
+	Mines  int `json:"mines"`
+	Sweeps int `json:"sweeps"`
+	// Cloak is in the unit of the game: more units for each kT hide a fleet better.
+	Cloak int `json:"cloak"`
+	// Colonizes is true with a colonization module.
+	Colonizes bool `json:"colonizes"`
+	// Jumps is true for a ship that needs no stargate where it leaves.
+	Jumps bool `json:"jumps"`
+	// Tanker is true for the ships that make fuel while they fly.
+	Tanker bool `json:"tanker"`
+	// Engine is nil without any.
+	Engine *Engine `json:"engine"`
+}
+
+// Engine is what propels a ship.
+type Engine struct {
+	// Count is how many of them there are, out of the Needed ones.
+	Count  int `json:"count"`
+	Needed int `json:"needed"`
+	// Burns is the fuel for each warp, from 0, in percent of what the mass and the distance would need.
+	Burns []int `json:"burns"`
+	// Steady is true for the engines that are not slowed down to reach a warp that burns nothing.
+	Steady bool `json:"steady"`
+	// Safe is true for those that can fly at the fastest warp without danger.
+	Safe bool `json:"safe"`
 }
 
 // ShipClass is what a ship is for, according to its hull.
@@ -313,6 +347,11 @@ type Race struct {
 	Growth int `json:"growth"`
 	// TrueGrowth has the effect of the traits.
 	TrueGrowth int `json:"trueGrowth"`
+	// Thrifty is true when its engines burn less, CargoJumps when its cargo can go through stargates, and
+	// CargoHides when its cargo does not make a fleet easier to see.
+	Thrifty    bool `json:"thrifty"`
+	CargoJumps bool `json:"cargoJumps"`
+	CargoHides bool `json:"cargoHides"`
 
 	// AdvantagePoints are those that the player did not use, and LeftoverPoints is what they bought: "Mines".
 	AdvantagePoints int     `json:"advantagePoints"`
@@ -486,15 +525,13 @@ type Plan struct {
 	Queue                 []Production `json:"queue"`
 }
 
-// PlanetPlan is the plan of one planet.
-type PlanetPlan struct {
-	Planet int `json:"planet"` // an ID
-	Plan
-}
-
 // Changes are what the orders of the player change in their turn.
 type Changes struct {
-	Planets  []PlanetPlan   `json:"planets"`
+	// Planets and Fleets are those that are not as they were. Some fleets can be new.
+	Planets []Planet `json:"planets"`
+	Fleets  []Fleet  `json:"fleets"`
+	// Gone are the numbers of the fleets of the player that do not exist any more.
+	Gone     []int          `json:"gone"`
 	Research ResearchStatus `json:"research"`
 }
 
@@ -528,6 +565,14 @@ type Starbase struct {
 	// Driver is the warp of the mass driver, 0 without any, and Drivers is true with two of them.
 	Driver  int  `json:"driver"`
 	Drivers bool `json:"drivers"`
+	// Gate is nil without a stargate.
+	Gate *Stargate `json:"gate"`
+}
+
+// Stargate has the limits that ships can exceed, with damage. Nil is for no limit.
+type Stargate struct {
+	Mass  *int `json:"mass"`  // kT, of one ship
+	Range *int `json:"range"` // light-years
 }
 
 // PacketTarget is the destination of the packets that a planet throws.
@@ -555,7 +600,9 @@ type Fleet struct {
 	Owner  int    `json:"owner"`
 	Number int    `json:"number"` // from 0 for each owner, displayed as Number+1
 	Name   string `json:"name"`
-	Ships  int    `json:"ships"`
+	// Named is true when the player chose the name of their fleet. Otherwise it comes from its ships.
+	Named bool `json:"named"`
+	Ships int  `json:"ships"`
 	// Composition has one entry for each design of the fleet.
 	Composition []Squadron `json:"composition"`
 	// Primary is the design that stands for the fleet: the one with the most ships. -1 without ships.
@@ -614,12 +661,26 @@ type Waypoint struct {
 	// Name of the planet, fleet or object there, empty in deep space.
 	Name string `json:"name"`
 	Leg
-	// Years is how long the flight from the previous waypoint lasts. It is nil when the fleet does not move, and
-	// with a stargate.
+	// Years is how long the flight from the previous waypoint lasts. It is nil when the fleet never arrives, or when
+	// Gate is not empty.
 	Years *int `json:"years"`
+	// Gate is why the fleet could not go through a stargate, empty when it can.
+	Gate GateTrouble `json:"gate"`
 	// Fuel is the most that the fleet needs to get here from where it is now.
 	Fuel int `json:"fuel"`
 }
+
+// GateTrouble is why a jump between two stargates may go wrong.
+type GateTrouble string
+
+// The troubles.
+const (
+	GateFine      GateTrouble = ""
+	GateNever     GateTrouble = "never"     // no stargate, or too far, or too heavy
+	GateDanger    GateTrouble = "danger"    // some ships will be damaged
+	GateUnload    GateTrouble = "unload"    // the cargo cannot jump
+	GateUncertain GateTrouble = "uncertain" // the player does not know the stargates
+)
 
 // TaskKind is what a fleet does at a waypoint.
 type TaskKind string

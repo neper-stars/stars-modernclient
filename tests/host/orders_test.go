@@ -15,6 +15,7 @@ import (
 
 	"github.com/neper-stars/stars-modernclient/engine/game"
 	"github.com/neper-stars/stars-modernclient/engine/legacy"
+	"github.com/neper-stars/stars-modernclient/engine/rules"
 )
 
 const (
@@ -208,17 +209,30 @@ func TestFleetsAtTheSamePlace(t *testing.T) {
 	before := p.turn(t)
 	home := game.Target{Kind: game.TargetPlanet, Number: homeworld}
 	probe, mining := fleet(before, armedProbe).Primary, fleet(before, miner).Primary
-	after := p.play(t,
-		game.Order{Rename: &game.Rename{Fleet: destroyer, Name: "Bodyguard"}},
-		game.Order{Transfer: &game.CargoTransfer{Fleet: freighter, With: home, Load: game.Cargo{Minerals: game.Minerals{Ironium: 7}, Colonists: 3000}}},
-		game.Order{Transfer: &game.CargoTransfer{
+	list := []game.Order{
+		{Rename: &game.Rename{Fleet: destroyer, Name: "Bodyguard"}},
+		{Transfer: &game.CargoTransfer{Fleet: freighter, With: home, Load: game.Cargo{Minerals: game.Minerals{Ironium: 7}, Colonists: 3000}}},
+		{Transfer: &game.CargoTransfer{
 			Fleet: freighter, With: game.Target{Kind: game.TargetFleet, Owner: me, Number: colonyShip}, Load: game.Cargo{Minerals: game.Minerals{Ironium: -2}},
 		}},
-		game.Order{Merge: &game.Merge{Into: armedProbe, Fleets: []int{miner, scout}}},
+		{Merge: &game.Merge{Into: armedProbe, Fleets: []int{miner, scout}}},
 		// The first free number is the one of the scout, that was merged
-		game.Order{Ships: &game.ShipTransfer{From: armedProbe, To: scout, Ships: []game.Moved{{Design: mining, Ships: 1}}}},
-		game.Order{Ships: &game.ShipTransfer{From: armedProbe, To: scout, Ships: []game.Moved{{Design: probe, Ships: 1}}}},
-	)
+		{Ships: &game.ShipTransfer{From: armedProbe, To: scout, Ships: []game.Moved{{Design: mining, Ships: 1}}}},
+		{Ships: &game.ShipTransfer{From: armedProbe, To: scout, Ships: []game.Moved{{Design: probe, Ships: 1}}}},
+	}
+	promised, err := rules.Preview(before, list)
+	require.NoError(t, err)
+	after := p.play(t, list...)
+	assert.Equal(t, []int{miner}, promised.Gone)
+	assert.Len(t, promised.Fleets, 5)
+	for _, f := range promised.Fleets {
+		got := fleet(after, f.Number)
+		require.NotNil(t, got, f.Name)
+		assert.Equal(t, f.Name, got.Name)
+		assert.Equal(t, f.Composition, got.Composition, f.Name)
+		assert.Equal(t, f.Cargo.Minerals, got.Cargo.Minerals, f.Name)
+		assert.Equal(t, f.Cargo.Colonists, got.Cargo.Colonists, f.Name)
+	}
 	assert.Equal(t, "Bodyguard", fleet(after, destroyer).Name)
 	cargo := fleet(after, freighter).Cargo
 	assert.Equal(t, 5, cargo.Ironium)

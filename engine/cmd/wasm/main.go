@@ -52,6 +52,26 @@ var functions = map[string]any{
 		out, err := json.Marshal(changes)
 		return string(out), err
 	}),
+	// plot(orders as JSON, route as JSON, leg, in a hurry) gives this route with the best warp for one of its legs, as JSON
+	"plot": function(4, func(args []js.Value) (any, error) {
+		if opened == nil {
+			return nil, errNoTurn
+		}
+		list, err := orders(args[0])
+		if err != nil {
+			return nil, err
+		}
+		var route game.Route
+		if err := json.Unmarshal([]byte(args[1].String()), &route); err != nil {
+			return nil, fmt.Errorf("%w: %w", game.ErrInvalidOrder, err)
+		}
+		plotted, err := rules.Plot(opened, list, route, args[2].Int(), args[3].Bool())
+		if err != nil {
+			return nil, err
+		}
+		out, err := json.Marshal(plotted)
+		return string(out), err
+	}),
 }
 
 // errorCodes tell the page what an error is, or nothing.

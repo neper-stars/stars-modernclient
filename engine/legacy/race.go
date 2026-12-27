@@ -17,6 +17,9 @@ func (r reader) race() game.Race {
 		TerraformsAtOnce: r.player.PRT == blocks.PRTClaimAdjuster,
 		AdvantagePoints:  race.CalculatePoints(store.PlayerBlockToRace(&player)),
 		Growth:           r.player.GrowthRate,
+		Thrifty:          r.player.HasLRT(blocks.LRTImprovedFuelEfficiency),
+		CargoJumps:       r.player.PRT == blocks.PRTInterstellarTraveler,
+		CargoHides:       r.player.PRT == blocks.PRTSuperStealth,
 		LesserTraits:     []game.Trait{},
 		ResearchCosts:    map[game.TechField]game.ResearchCost{},
 	}

@@ -69,7 +69,7 @@ func (r reader) planet(p *store.PlanetEntity) game.Planet {
 	p, year := r.report(p)
 	planet := game.Planet{
 		Point: game.Point{X: p.X, Y: p.Y}, ID: p.PlanetNumber, Name: p.Name,
-		Homeworld: p.IsHomeworld, Starbase: p.HasStarbase, Reported: year, Mined: r.mined(p),
+		Homeworld: p.IsHomeworld, Starbase: p.HasStarbase, Reported: year,
 	}
 	block := planetBlock(p)
 	if p.Owner >= 0 {
@@ -128,7 +128,7 @@ func (r reader) fleets() []game.Fleet {
 			Name: f.Name(), Ships: f.TotalShips(), Composition: r.composition(f), Primary: r.primary(f), Route: []game.Waypoint{},
 		}
 		if r.mine(f.Owner) {
-			fleet.Busy = busy(f)
+			fleet.Named = f.HasCustomName
 			fleet.Route = r.route(f)
 			fleet.Orders = r.orders(f)
 		} else {
