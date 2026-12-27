@@ -120,11 +120,16 @@ func orders(where string, row map[string]string, f *game.Fleet) {
 				destination = fmt.Sprintf("Space (%d, %d)", next.X, next.Y)
 			}
 			years = "Never"
-			if next.Years != nil {
+			switch {
+			case next.Years != nil:
 				years = fmt.Sprintf("%dy", *next.Years)
+			case next.Gate != game.GateFine:
+				years = string(next.Gate)
 			}
 		}
-		if !next.Stargate { // the report knows if the gates are good enough
+		if next.Stargate {
+			check("orders: stargate", where, strings.ToLower(strings.TrimSpace(row["ETA"])), strings.ToLower(strings.TrimSpace(years)))
+		} else {
 			check("orders: years", where, strings.TrimSpace(row["ETA"]), strings.TrimSpace(years))
 		}
 	}

@@ -8,7 +8,7 @@ import Expect
 import Json.Decode as Decode
 import Orders
 import Test exposing (Test, describe, test)
-import Turn exposing (CargoKind(..), Fleet, Task(..), TransportAction(..), Turn, Waypoint)
+import Turn exposing (CargoKind(..), Fleet, GateTrouble(..), Task(..), TransportAction(..), Turn, Waypoint)
 
 
 suite : Test
@@ -38,7 +38,8 @@ suite =
             , shows "shows its route order" (Just Routed) flight [ "Status", "2y", "Route" ]
             , shows "never arrives" Nothing { flight | years = Nothing } [ "Status", "Never", "Colonize" ]
             , shows "goes into deep space" Nothing { flight | name = "", task = Nothing } [ "Space (10, 20)", "2y", "--" ]
-            , shows "uses a stargate" Nothing { flight | stargate = True, years = Nothing } [ "Status", "Use Stargate", "Colonize" ]
+            , shows "uses a stargate" Nothing { flight | stargate = True, years = Just 1 } [ "Status", "1y", "Colonize" ]
+            , shows "cannot use a stargate with its cargo" Nothing { flight | stargate = True, years = Nothing, gate = GateUnload } [ "Status", "Unload", "Colonize" ]
             , test "has no order" <|
                 \() -> withFleet (\turn fleet -> report turn { fleet | route = [], orders = here Nothing fleet }) |> Expect.equal (Just [ "--", "--", "--" ])
             ]

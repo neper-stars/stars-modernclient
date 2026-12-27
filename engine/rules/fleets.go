@@ -342,10 +342,12 @@ func gateDamage(in, out *game.Stargate, distance, mass int) (percent int, possib
 	if in.Range != nil {
 		reach = *in.Range
 	}
-	survive := whole
+	survive, possible := whole, true
 	exceed := func(value, limit int) {
 		if value > limit {
-			survive = survive * max(0, (limit*beyond-value)*(whole/(beyond-1))/limit) / whole
+			left := (limit*beyond - value) * (whole / (beyond - 1)) / limit
+			possible = possible && left > 0
+			survive = survive * left / whole
 		}
 	}
 	exceed(distance, reach)
@@ -354,7 +356,7 @@ func gateDamage(in, out *game.Stargate, distance, mass int) (percent int, possib
 			exceed(mass, *gate.Mass)
 		}
 	}
-	return (whole - survive) / 100, survive > 0
+	return (whole - survive) / 100, possible // the rounding can destroy all the ships of a jump that is possible
 }
 
 const (

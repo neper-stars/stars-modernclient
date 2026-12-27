@@ -76,19 +76,28 @@ eta : Turn -> Fleet -> String
 eta turn fleet =
     case next turn fleet of
         Goes waypoint ->
-            if waypoint.stargate then
-                "Use Stargate"
-
-            else
-                travelTime waypoint
+            waypoint.years |> Maybe.map (\time -> String.fromInt time ++ "y") |> Maybe.withDefault (never waypoint)
 
         _ ->
             none
 
 
-travelTime : Waypoint -> String
-travelTime waypoint =
-    waypoint.years |> Maybe.map (\time -> String.fromInt time ++ "y") |> Maybe.withDefault "Never"
+{-| Why a leg may never end.
+-}
+never : Waypoint -> String
+never { gate } =
+    case gate of
+        GateDanger ->
+            "Danger"
+
+        GateUnload ->
+            "Unload"
+
+        GateUncertain ->
+            "Uncertain"
+
+        _ ->
+            "Never"
 
 
 {-| From where the fleet is to its nth waypoint, or the first reason why it may never be there.
@@ -101,18 +110,7 @@ timeTo count fleet =
     in
     case ( List.filter (\leg -> leg.years == Nothing) legs, legs |> List.filterMap .years |> List.sum ) of
         ( leg :: _, _ ) ->
-            case leg.gate of
-                GateDanger ->
-                    "Danger"
-
-                GateUnload ->
-                    "Unload"
-
-                GateUncertain ->
-                    "Uncertain"
-
-                _ ->
-                    "Never"
+            never leg
 
         ( [], 1 ) ->
             "1 year"
@@ -139,11 +137,7 @@ years : Turn -> Fleet -> Int
 years turn fleet =
     case next turn fleet of
         Goes waypoint ->
-            if waypoint.stargate then
-                1
-
-            else
-                Maybe.withDefault 32000 waypoint.years
+            Maybe.withDefault 32000 waypoint.years
 
         _ ->
             0

@@ -70,7 +70,6 @@ planets, fleets and scanners. Minefields, packets, salvage, wormholes and trader
       what is selected. A second click on a place gives it the orders, as in the original. Fuel, range, scanners,
       defenses and starbases are those of the original engine for 340 turns. No test turn has a damaged
       starbase, two mass drivers, or a dock with a limit.
-      Missing: whether a stargate is safe for a fleet (its time is left empty).
 - [x] Scores, victory conditions and progress timeline (2026-12-27). Checked with a screenshot of the original for one
       player, and looked at with games of 3 and 7 players, with winners and dead players.
 - [x] Research (2026-12-27): levels, costs, budget and "Expected Research Benefits" are those of the original engine for
@@ -100,7 +99,8 @@ Exit: a player can follow a complete game without opening the original, except t
 - [x] List of orders, undo, drafts, `preview`.
 - [x] Forecast of the queues that the player changes.
 - [ ] Forecast of the population.
-- [x] Fuel and time of the routes that the player changes. Not compared with the original for stargates.
+- [x] Fuel and time of the routes that the player changes.
+      Stargates: the same forecast as the original for each fleet and planet of 324 turns.
 - [x] Production and research.
 - [x] Templates of production (the blue diamond of the original), kept in the browser for each game. The default
       one is an order, because the host gives it to new colonies.
