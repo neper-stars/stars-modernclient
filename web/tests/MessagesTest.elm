@@ -1,5 +1,6 @@
 module MessagesTest exposing (suite)
 
+import Dict
 import Example
 import Expect
 import Json.Decode as Decode
@@ -13,18 +14,18 @@ import Turn exposing (Goto(..), Message, PlanetId(..))
 -}
 messages : List Message
 messages =
-    [ message False, message True, message False, message False, message True ]
+    [ message 1 False, message 2 True, message 1 False, message 3 False, message 2 True ]
 
 
-message : Bool -> Message
-message filtered =
-    { text = "", from = Nothing, to = Nothing, goto = Nothing, filtered = filtered }
+message : Int -> Bool -> Message
+message topic filtered =
+    { text = "", from = Nothing, to = Nothing, goto = Nothing, topic = topic, filtered = filtered }
 
 
 places : List Message -> List (Messages.State -> Messages.State) -> List (Maybe Int)
 places list steps =
     steps
-        |> List.foldl (\step ( state, seen ) -> ( step state, (step state).shown :: seen )) ( Messages.init list, [] )
+        |> List.foldl (\step ( state, seen ) -> ( step state, (step state).shown :: seen )) ( Messages.init Dict.empty list, [] )
         |> Tuple.second
         |> List.reverse
 
@@ -39,22 +40,26 @@ suite =
         , test "shows the filtered messages on demand" <|
             \() ->
                 places messages [ Messages.showAll messages True, move Next, Messages.showAll messages False, Messages.showAll messages True, move Last ]
-                    |> Expect.equal [ Just 0, Just 1, Just 0, Just 0, Just 4 ]
+                    |> Expect.equal [ Just 0, Just 1, Just 2, Just 2, Just 4 ]
         , test "with only filtered messages, there is one to show after the glass" <|
             \() ->
                 let
                     hidden =
-                        [ message True, message True ]
+                        [ message 1 True, message 1 True ]
                 in
                 places hidden [ identity, Messages.showAll hidden True, Messages.showAll hidden False ]
                     |> Expect.equal [ Nothing, Just 0, Nothing ]
+        , test "the filter of a topic hides the others of the same topic, but not the one on the screen" <|
+            \() ->
+                places messages [ Messages.filter (message 1 False) True, move Next, move First, Messages.filter (message 2 True) False, move First ]
+                    |> Expect.equal [ Just 0, Just 3, Just 3, Just 3, Just 1 ]
         , test "finds what a message is about" <|
             \() ->
                 Decode.decodeString Turn.decoder Example.turn
                     |> Result.map
                         (\turn ->
                             [ GotoPlanet (PlanetId 12), GotoFleet 0 2, GotoFleet 0 500, GotoPlace { x = 1201, y = 1307 }, GotoPlace { x = 1, y = 1 } ]
-                                |> List.map (\goto -> { text = "", from = Nothing, to = Nothing, goto = Just goto, filtered = False } |> Messages.target turn |> Maybe.map (Object.name turn))
+                                |> List.map (\goto -> { text = "", from = Nothing, to = Nothing, goto = Just goto, topic = 1, filtered = False } |> Messages.target turn |> Maybe.map (Object.name turn))
                         )
                     |> Expect.equal (Ok [ Just "Sparta", Just "Little Hen #3", Nothing, Just "Sparta", Nothing ])
         ]

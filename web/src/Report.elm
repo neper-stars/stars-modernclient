@@ -198,7 +198,7 @@ planetColumns turn =
       , key = \{ planet } -> Table.Amount (Maybe.withDefault 0 planet.value)
       , cell = \{ planet } -> [ text (Format.value (Maybe.withDefault 0 planet.value) planet.terraformed) ]
       }
-    , Table.words "Production" "The item at the top of that planet's production queue." (.economy >> .queue >> List.head >> Maybe.map Format.production >> Maybe.withDefault "")
+    , Table.words "Production" "The item at the top of that planet's production queue." (.economy >> .queue >> List.filter (\item -> item.last > 0) >> List.head >> Maybe.map Format.production >> Maybe.withDefault "--- Queue is Empty ---")
     , Table.amount "Mine" "Number of mines in existence." (.installations >> .mines) number
     , Table.amount "Fact" "Number of factories in existence." (.installations >> .factories) number
     , { name = "Defense"

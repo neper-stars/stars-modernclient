@@ -9,6 +9,7 @@ good for the rest.
 -}
 
 import Choice exposing (Choice)
+import Dict exposing (Dict)
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
 import Map.Viewport exposing (Place)
@@ -22,13 +23,14 @@ type alias Saved =
     }
 
 
-{-| `place` is Nothing for the whole map.
+{-| `place` is Nothing for the whole map. `filters` are the topics of messages that the player hides or shows again.
 -}
 type alias Game =
     { key : String
     , designFilter : Bool
     , designs : Choice Int
     , place : Maybe Place
+    , filters : Dict Int Bool
     }
 
 
@@ -39,25 +41,29 @@ keyOf turn =
     turn.id ++ "/" ++ String.fromInt turn.player
 
 
-{-| The settings for a game, and where its map was.
+{-| The settings for a game, where its map was, and the filters of its messages.
 -}
-open : Turn -> Saved -> ( Settings, Maybe Place )
+open : Turn -> Saved -> { settings : Settings, place : Maybe Place, filters : Dict Int Bool }
 open turn { settings, games } =
     case List.filter (\game -> game.key == keyOf turn) games of
         game :: _ ->
-            ( { settings | designFilter = game.designFilter, designs = game.designs }, game.place )
+            { settings = { settings | designFilter = game.designFilter, designs = game.designs }, place = game.place, filters = game.filters }
 
         [] ->
-            ( { settings | designFilter = Settings.init.designFilter, designs = Settings.init.designs }, Nothing )
+            { settings = { settings | designFilter = Settings.init.designFilter, designs = Settings.init.designs }, place = Nothing, filters = Dict.empty }
 
 
 {-| The last games come first.
 -}
-remember : Turn -> Settings -> Maybe Place -> Saved -> Saved
-remember turn settings where_ { games } =
+remember : Turn -> { settings : Settings, place : Maybe Place, filters : Dict Int Bool } -> Saved -> Saved
+remember turn state { games } =
+    let
+        settings =
+            state.settings
+    in
     { settings = settings
     , games =
-        { key = keyOf turn, designFilter = settings.designFilter, designs = settings.designs, place = where_ }
+        { key = keyOf turn, designFilter = settings.designFilter, designs = settings.designs, place = state.place, filters = state.filters }
             :: List.filter (\game -> game.key /= keyOf turn) games
             |> List.take mostGames
     }
@@ -94,6 +100,7 @@ encodeGame game =
         , ( "designFilter", Encode.bool game.designFilter )
         , ( "designs", Choice.encode Encode.int game.designs )
         , ( "place", game.place |> Maybe.map encodePlace |> Maybe.withDefault Encode.null )
+        , ( "filters", Dict.toList game.filters |> Encode.list (\( topic, filtered ) -> Encode.object [ ( "topic", Encode.int topic ), ( "filtered", Encode.bool filtered ) ]) )
         ]
 
 
@@ -112,13 +119,19 @@ decode value =
 decodeGame : Decode.Value -> Maybe Game
 decodeGame =
     Decode.decodeValue
-        (Decode.map4 Game
+        (Decode.map5 Game
             (Decode.field "key" Decode.string)
             (Decode.field "designFilter" Decode.bool)
             (Decode.field "designs" (Choice.decoder Decode.int))
             (Decode.field "place" (Decode.nullable place))
+            (Decode.oneOf [ Decode.field "filters" filters, Decode.succeed Dict.empty ])
         )
         >> Result.toMaybe
+
+
+filters : Decoder (Dict Int Bool)
+filters =
+    Decode.list (Decode.map2 Tuple.pair (Decode.field "topic" Decode.int) (Decode.field "filtered" Decode.bool)) |> Decode.map Dict.fromList
 
 
 place : Decoder Place

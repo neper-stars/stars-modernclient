@@ -68,6 +68,7 @@ type Msg
     | SortReport Report.State
     | MoveMessage Messages.Move
     | ShowAllMessages Bool
+    | FilterMessages Turn.Message Bool
     | SetSettings Settings
     | KeyPressed Keyboard.Action
 
@@ -109,13 +110,13 @@ update msg model =
                 case result of
                     Ok turn ->
                         let
-                            ( settings, place ) =
+                            { settings, place, filters } =
                                 Settings.Storage.open turn model.saved
 
                             ( map, cmd ) =
                                 Map.init place
                         in
-                        ( { model | loading = False, settings = settings, game = Just { turn = turn, shown = Settings.shown settings turn, map = map, messages = Messages.init turn.messages } }, Cmd.map MapMsg cmd )
+                        ( { model | loading = False, settings = settings, game = Just { turn = turn, shown = Settings.shown settings turn, map = map, messages = Messages.init filters turn.messages } }, Cmd.map MapMsg cmd )
 
                     Err error ->
                         if error.code == "cancelled" then
@@ -162,6 +163,9 @@ update msg model =
         ShowAllMessages all ->
             ( { model | game = Maybe.map (\game -> { game | messages = Messages.showAll game.turn.messages all game.messages }) model.game }, Cmd.none )
 
+        FilterMessages message filtered ->
+            save { model | game = Maybe.map (\game -> { game | messages = Messages.filter message filtered game.messages }) model.game }
+
         SetSettings settings ->
             save
                 { model
@@ -178,10 +182,10 @@ update msg model =
 save : Model -> ( Model, Cmd Msg )
 save model =
     case model.game of
-        Just { turn, map } ->
+        Just { turn, map, messages } ->
             let
                 saved =
-                    Settings.Storage.remember turn model.settings (Map.place map) model.saved
+                    Settings.Storage.remember turn { settings = model.settings, place = Map.place map, filters = messages.filters } model.saved
             in
             ( { model | saved = saved }, Bridge.saveSettings (Settings.Storage.encode saved) )
 
@@ -307,7 +311,7 @@ viewGame settings { turn, shown, map, messages } =
             , div [ class "grow min-h-0" ] [ Html.map MapMsg (Map.view settings shown map) ]
             ]
         , aside [ class "md:w-80 max-md:h-2/5 shrink-0 overflow-y-auto bg-base-200 p-4" ]
-            [ Messages.view { move = MoveMessage, showAll = ShowAllMessages, select = SelectAndReveal } turn messages
+            [ Messages.view { move = MoveMessage, showAll = ShowAllMessages, filter = FilterMessages, select = SelectAndReveal } turn messages
             , case Map.selected map of
                 Just object ->
                     Summary.view Select settings.mineralScale turn object

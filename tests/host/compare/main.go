@@ -20,6 +20,7 @@ import (
 
 	"github.com/neper-stars/stars-modernclient/engine/game"
 	"github.com/neper-stars/stars-modernclient/engine/legacy"
+	"github.com/neper-stars/stars-modernclient/engine/rules"
 )
 
 var (
@@ -234,16 +235,36 @@ func economy(where string, row map[string]string, turn *game.Turn, p game.Planet
 	}
 	check("economy: driver", where, row["Driver"]+" "+row["Warp"], packets)
 	check("economy: route", where, row["Route"], name(e.Route))
-	// The report has the first line that can be built. After a mark, the number has 5 places, and its first
-	// character also tells how to draw the line.
-	first, found := row["Production Queue"], false
+	// The report has the first line that will be built. After the mark of its schedule, the number has 5 places,
+	// and its first character also tells how to draw the line.
+	first := row["Production Queue"]
 	if strings.Contains(first, "Queue is Empty") {
-		return
+		first = ""
 	}
 	for _, item := range e.Queue {
-		found = found || (strings.HasSuffix(first, item.Name) && strings.HasSuffix(strings.TrimRight(first[:len(first)-len(item.Name)], "*"), strconv.Itoa(item.Count)))
+		if item.Last <= 0 {
+			continue
+		}
+		count, named := strings.CutSuffix(first, item.Name)
+		found := named && strings.HasPrefix(count, mark(item)) && strings.HasSuffix(strings.TrimRight(count, "*"), strconv.Itoa(item.Count))
+		check("economy: queue", where+" "+first+fmt.Sprintf(", we have %+v", item), "true", strconv.FormatBool(found))
+		return
 	}
-	check("economy: queue", where+" "+first, "true", strconv.FormatBool(found))
+	check("economy: queue", where, first, "")
+}
+
+// mark is how the original draws a line of a queue (FProdItemLine in planet.c).
+func mark(item game.Production) string {
+	switch {
+	case item.First == rules.Unscheduled && !item.Auto:
+		return "!"
+	case item.First > 1:
+		return " "
+	case item.Last == 1:
+		return "*"
+	default:
+		return "#"
+	}
 }
 
 func compare(host, root, path string) {

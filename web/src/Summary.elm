@@ -9,7 +9,7 @@ import Html.Attributes exposing (class, style, title)
 import Html.Events exposing (onClick)
 import Map.Object as Object exposing (Object)
 import Orders
-import Turn exposing (Cargo, Economy, Environment, Fleet, Installations, Minerals, Orders, Planet, PlanetId(..), Point, Race, Range, Terraformed, Turn, Waypoint)
+import Turn exposing (Cargo, Economy, Environment, Fleet, Installations, Minerals, Orders, Planet, PlanetId(..), Point, Production, Race, Range, Terraformed, Turn, Waypoint)
 
 
 {-| `scale` is the amount of minerals that fills a bar, in kT.
@@ -150,7 +150,7 @@ viewQueue { queue, researchGetsLeftovers } =
                 text "--- Queue is Empty ---"
 
               else
-                ul [] (List.map (\item -> li [] [ text (Format.production item) ]) queue)
+                ul [] (List.map (\item -> li [ class ("flex justify-between gap-2 " ++ scheduleColor item) ] [ span [] [ text (Format.production item) ], span [ class "shrink-0" ] [ text (Format.schedule item) ] ]) queue)
             , if researchGetsLeftovers then
                 div [ class "opacity-70" ] [ text "Contribute only leftover resources to research" ]
 
@@ -158,6 +158,27 @@ viewQueue { queue, researchGetsLeftovers } =
                 text ""
             ]
         )
+
+
+{-| Those of the original: green for what is complete next year, blue for what is started, gray for what the planet does
+not need, and red for what will never be built.
+-}
+scheduleColor : Production -> String
+scheduleColor { auto, first, last } =
+    if first <= 0 && last <= 0 then
+        "opacity-50"
+
+    else if first == 1 && last == 1 then
+        "text-green-400"
+
+    else if first == 1 then
+        "text-blue-400"
+
+    else if first == 100 && not auto then
+        "text-red-400"
+
+    else
+        ""
 
 
 {-| Red after five years, as in the original.

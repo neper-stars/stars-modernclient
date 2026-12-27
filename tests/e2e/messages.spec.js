@@ -46,6 +46,14 @@ test("the messages that the player filters are only shown on demand", async ({ p
   await pane.getByRole("button", { name: "Show all messages" }).click();
   await expect(pane.getByText("FILTERED")).toBeVisible();
   await expect(pane.getByText("You have built 3 factories on Sparta.")).toBeVisible();
-  await pane.getByRole("button", { name: "Hide filtered messages" }).click();
+  // Shown again, also next time
+  const filter = pane.getByRole("checkbox", { name: "Filter these types of messages" });
+  await expect(filter).not.toBeChecked();
+  await filter.check();
+  await expect(pane.getByText("FILTERED")).toBeHidden();
+  await open(page, ["map/game.xy", "map/game.m1", "map/game.h1"]);
+  await expect(pane.getByText("You have built 3 factories on Sparta.")).toBeVisible();
+  await filter.uncheck();
+  await expect(pane.getByText("This message type has been filtered out and will not be shown by default anymore.")).toBeVisible();
   await expect(pane.getByText("You have built 3 factories on Sparta.")).toBeHidden();
 });

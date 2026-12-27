@@ -189,6 +189,25 @@ func TestMessages(t *testing.T) {
 	}
 }
 
+// The schedules are those of the original engine.
+func TestForecast(t *testing.T) {
+	turn, err := legacy.Load(read(t, "packets", "game.xy"), read(t, "packets", "game.m1"), nil)
+	require.NoError(t, err)
+	schedules := map[int][][2]int{}
+	for _, p := range turn.Planets {
+		if p.Economy != nil {
+			for _, item := range p.Economy.Queue {
+				schedules[p.ID] = append(schedules[p.ID], [2]int{item.First, item.Last})
+			}
+		}
+	}
+	// A starbase and what waits for it
+	assert.Equal(t, [][2]int{{5, 5}, {5, 5}, {5, 5}, {5, 5}, {5, 5}, {5, 5}, {5, 5}, {6, 10}, {10, 12}, {12, 16}, {17, 17}}, schedules[186])
+	// Alchemy before something else is only made when needed
+	require.Len(t, schedules[105], 18)
+	assert.Equal(t, [][2]int{{0, 0}, {1, 1}, {-1, -1}, {0, 0}, {0, 0}, {1, 1}, {1, 1}}, schedules[105][11:])
+}
+
 func TestFairPlay(t *testing.T) {
 	turn, err := legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"), nil)
 	require.NoError(t, err)

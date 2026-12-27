@@ -1,4 +1,4 @@
-module Format exposing (age, coverage, gravity, number, production, radiation, space, temperature, value, waypoint)
+module Format exposing (age, coverage, gravity, number, production, radiation, schedule, space, temperature, value, waypoint)
 
 {-| Numbers as the original game writes them.
 -}
@@ -41,6 +41,37 @@ production { name, auto, count } =
             else
                 ""
            )
+
+
+{-| When what is in a queue will be built, as PszProductionETA of the original: 100 is too far to know, -1 is for the
+alchemy made when another item needs minerals, and 0 for what the planet does not need.
+-}
+schedule : { a | auto : Bool, first : Int, last : Int } -> String
+schedule { auto, first, last } =
+    if first == 100 then
+        if auto then
+            "Unknown"
+
+        else
+            "Never"
+
+    else if last == 100 then
+        String.fromInt first ++ " - ??? years"
+
+    else if first /= last then
+        String.fromInt first ++ " - " ++ String.fromInt last ++ " years"
+
+    else if first == 0 then
+        "Skipped"
+
+    else if first == -1 then
+        "As Needed"
+
+    else if first == 1 then
+        "1 year"
+
+    else
+        String.fromInt first ++ " years"
 
 
 {-| Of a report, in years.

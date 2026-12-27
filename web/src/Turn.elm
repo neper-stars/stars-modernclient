@@ -146,13 +146,15 @@ type alias Point =
     { x : Int, y : Int }
 
 
-{-| `from` is nothing when the game sent it, and `to` when it was sent to everybody.
+{-| `from` is nothing when the game sent it, and `to` when it was sent to everybody. The messages of the same `topic`
+are filtered together.
 -}
 type alias Message =
     { text : String
     , from : Maybe Int
     , to : Maybe Int
     , goto : Maybe Goto
+    , topic : Int
     , filtered : Bool
     }
 
@@ -244,12 +246,15 @@ type alias PacketTarget =
     }
 
 
-{-| `auto` is what is built each year, as much as possible up to `count`.
+{-| `auto` is what is built each year, as much as possible up to `count`. `first` and `last` are the years, from 1 for
+the next one, when the first and the last will be built: see `Format.schedule` for the others.
 -}
 type alias Production =
     { name : String
     , auto : Bool
     , count : Int
+    , first : Int
+    , last : Int
     }
 
 
@@ -465,7 +470,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    11
+    12
 
 
 decoder : Decoder Turn
@@ -604,10 +609,12 @@ packetTarget =
 
 production : Decoder Production
 production =
-    Decode.map3 Production
+    Decode.map5 Production
         (Decode.field "name" Decode.string)
         (Decode.field "auto" Decode.bool)
         (Decode.field "count" Decode.int)
+        (Decode.field "first" Decode.int)
+        (Decode.field "last" Decode.int)
 
 
 terraformed : Decoder Terraformed
@@ -699,11 +706,12 @@ cargo =
 
 message : Decoder Message
 message =
-    Decode.map5 Message
+    Decode.map6 Message
         (Decode.field "text" Decode.string)
         (Decode.field "from" (Decode.nullable Decode.int))
         (Decode.field "to" (Decode.nullable Decode.int))
         (Decode.field "goto" (Decode.nullable goto))
+        (Decode.field "topic" Decode.int)
         (Decode.field "filtered" Decode.bool)
 
 

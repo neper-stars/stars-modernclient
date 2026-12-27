@@ -59,10 +59,11 @@ planets, fleets and scanners. Minefields, packets, salvage, wormholes and trader
 - [x] Orders of our fleets (route, tasks, flight times, battle plan, mass, cloak, mines laid and swept), compared with the
       reports of the original engine.
 - [x] Reports of our fleets and of the fleets of others.
-- [ ] Which lines of production can be built, and when: needs `forecast` (phase 3).
+- [x] Which lines of production can be built, and when (`engine/rules`): the same as the original engine for all the queues
+      of 324 turns.
 - [x] Messages of the game and of the other players, compared with the original engine (2026-12-27): the same texts for
-      11,978 messages of 324 turns. Missing: the one about starbases that complete their queue this year (a forecast), the
-      filter of a type of message, and Goto for what is not on the map (research, ship designs, battles).
+      11,978 messages of 324 turns. The player filters them by type.
+      Missing: Goto for what has no page yet (research, ship designs, relations).
 - [ ] Command pane (read-only), reports of battles, technologies, race, scores.
 - [x] Memory of old reports, from the history (`.h`) of the original: optional file, `engine/legacy/history.go`.
 - [ ] The same with neper, that has no `.h`: from the earlier turns, or given by neper with the turn (N5).
@@ -73,7 +74,7 @@ Exit: a player can follow a complete game without opening the original, except t
 ## Phase 3: play a turn (XL)
 
 - [ ] List of orders, undo, drafts, `preview`, `compile`.
-- [ ] `forecast` in the engine: production queue, population, fuel.
+- [ ] `forecast` in the engine: population, fuel (production is done), and for the queues that the player changes.
 - [ ] Waypoints and tasks, cargo, merge/split/rename, production, research, planet settings.
 - [ ] Submission, with the summary and the warnings. Needs neper to accept orders as JSON (request N5).
 

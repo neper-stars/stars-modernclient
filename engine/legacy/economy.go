@@ -86,8 +86,11 @@ func (r reader) queue(p *store.PlanetEntity) []game.Production {
 	if !ok {
 		return list
 	}
-	for _, item := range queue.Items {
-		list = append(list, game.Production{Name: r.production(item), Auto: item.IsAutoItem(), Count: item.Count})
+	schedules := r.forecast(p)
+	for i, item := range queue.Items {
+		list = append(list, game.Production{
+			Name: r.production(item), Auto: item.IsAutoItem(), Count: item.Count, First: schedules[i].First, Last: schedules[i].Last,
+		})
 	}
 	return list
 }

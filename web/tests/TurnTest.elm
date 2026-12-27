@@ -48,7 +48,7 @@ suite =
                             , .messages
                                 >> List.head
                                 >> Expect.equal
-                                    (Just { text = "You have built 3 factories on Sparta.", from = Nothing, to = Nothing, goto = Just (GotoPlanet (PlanetId 12)), filtered = False })
+                                    (Just { text = "You have built 3 factories on Sparta.", from = Nothing, to = Nothing, goto = Just (GotoPlanet (PlanetId 12)), topic = 53, filtered = False })
                             , .minefields >> List.map .radius >> Expect.equal [ 79, 54 ]
                             , \t -> Turn.playerName t 1 |> Expect.equal "Halflings"
                             , \t -> [ 0, 9 ] |> List.map (Turn.relation t) |> Expect.equal [ Turn.Self, Turn.Neutral ]

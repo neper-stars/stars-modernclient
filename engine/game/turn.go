@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 11
+const Schema = 12
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -45,7 +45,9 @@ type Message struct {
 	To   *int `json:"to"`
 	// Goto is nil when the message is about nothing on the map.
 	Goto *Goto `json:"goto"`
-	// Filtered is true when the player does not want to see messages of this type.
+	// Topic is the same for the messages that are filtered together, and 0 for those of the players.
+	Topic int `json:"topic"`
+	// Filtered is true when the player does not want to see the messages of this topic.
 	Filtered bool `json:"filtered"`
 }
 
@@ -227,6 +229,10 @@ type Production struct {
 	// Auto is true for what is built each year, as much as possible up to Count.
 	Auto  bool `json:"auto"`
 	Count int  `json:"count"`
+	// First and Last are the years, from 1 for the next one, when the first and the last will be built, by
+	// rules.Forecast.
+	First int `json:"first"`
+	Last  int `json:"last"`
 }
 
 // Fleet is a fleet of the player, or one the player sees.

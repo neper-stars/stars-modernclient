@@ -11,7 +11,6 @@ import (
 )
 
 // The messages that the original makes itself when it opens a turn (FLoadGame and FReadPlanet in file.c).
-// One more is missing, about the starbases that will complete their queue this year: it needs a forecast.
 const (
 	messageOccupied       = 0xAA
 	messageNotHabitable   = 0xAB
@@ -19,6 +18,7 @@ const (
 	messageUnknown        = 0xAD
 	messageTerraformable  = 0xAE
 	messagePacketDanger   = 0x151
+	messageLastItem       = 0x152
 	messageOneBattle      = 0x153
 	messageBattles        = 0x154
 	messageTerraformValue = 0x15D
@@ -27,12 +27,35 @@ const (
 // theyAre is the form of the name of a player: "the Humanoids".
 const theyAre = 0x30
 
+// filteredTogether are the first and the last of the messages that the original filters together
+// (SetFilteringGroups in msg.c).
+var filteredTogether = [][2]int{
+	{0x2B, 0x2E},                                                                       // loaded or beamed
+	{0x2F, 0x30},                                                                       // ships built
+	{0x35, 0x36},                                                                       // factories
+	{0x37, 0x38},                                                                       // mines
+	{0x39, 0x3A},                                                                       // defenses
+	{0x42, 0x43}, {0x44, 0x45}, {0x46, 0x47}, {0x48, 0x49}, {0x4A, 0x4B}, {0x4C, 0x4D}, // transfers between players
+	{0x60, 0x64}, {0x6A, 0x6E}, // bombings, by us and by others
+	{0x79, 0x7A}, // loaded from a fleet
+	{0x91, 0xA8}, // battles
+}
+
+func topic(id int) int {
+	for _, group := range filteredTogether {
+		if id >= group[0] && id <= group[1] {
+			return group[0]
+		}
+	}
+	return id
+}
+
 func (r reader) messages() []game.Message {
 	list := []game.Message{}
 	add := func(all ...blocks.TurnMessage) {
 		for _, m := range all {
 			list = append(list, game.Message{
-				Text: r.store.TurnMessageText(m, r.player.PlayerNumber), Goto: r.gotoTarget(m),
+				Text: r.store.TurnMessageText(m, r.player.PlayerNumber), Goto: r.gotoTarget(m), Topic: topic(m.ID),
 				Filtered: r.history.filter != nil && r.history.filter.IsFiltered(m.ID),
 			})
 		}
@@ -48,6 +71,7 @@ func (r reader) messages() []game.Message {
 	}
 	add(r.discoveries()...)
 	add(r.dangers()...)
+	add(r.lastItems()...)
 	for _, m := range r.store.AllMessages() {
 		from := m.SenderId
 		message := game.Message{Text: m.Message, From: &from}
@@ -94,9 +118,7 @@ func (r reader) gotoTarget(m blocks.TurnMessage) *game.Goto {
 // discoveries are about the planets that the player sees for the first time.
 func (r reader) discoveries() []blocks.TurnMessage {
 	list := []blocks.TurnMessage{}
-	planets := slices.Clone(r.store.AllPlanets()) // the list belongs to the store
-	slices.SortFunc(planets, func(a, b *store.PlanetEntity) int { return a.PlanetNumber - b.PlanetNumber })
-	for _, p := range planets {
+	for _, p := range r.sortedPlanets() {
 		block := planetBlock(p)
 		if block == nil || r.mine(p.Owner) {
 			continue
@@ -153,6 +175,42 @@ func (r reader) dangers() []blocks.TurnMessage {
 		list = append(list, blocks.TurnMessage{ID: messagePacketDanger, Goto: blocks.MessageGotoObject, Params: []int{object, p.PlanetNumber}})
 	}
 	return list
+}
+
+// lastItems are about the starbases that will have nothing left to build after this year.
+func (r reader) lastItems() []blocks.TurnMessage {
+	list := []blocks.TurnMessage{}
+	for _, p := range r.sortedPlanets() {
+		if !r.mine(p.Owner) || !p.HasStarbase {
+			continue
+		}
+		if d, ok := r.store.StarbaseDesign(p.Owner, p.StarbaseDesign); !ok || d.HullId == data.HullOrbitalFort {
+			continue
+		}
+		queue, ok := r.store.ProductionQueue(p.PlanetNumber)
+		if !ok {
+			continue
+		}
+		last := false
+		for i, s := range r.forecast(p) {
+			if s.Last > 1 {
+				last = false
+				break
+			}
+			last = last || s.Last == 1 && !queue.Items[i].IsAutoItem()
+		}
+		if last {
+			list = append(list, blocks.TurnMessage{ID: messageLastItem, Goto: p.PlanetNumber, Params: []int{p.PlanetNumber}})
+		}
+	}
+	return list
+}
+
+// sortedPlanets are in the order of the original.
+func (r reader) sortedPlanets() []*store.PlanetEntity {
+	planets := slices.Clone(r.store.AllPlanets()) // the list belongs to the store
+	slices.SortFunc(planets, func(a, b *store.PlanetEntity) int { return a.PlanetNumber - b.PlanetNumber })
+	return planets
 }
 
 // safeWarp is the speed of the packets that a planet can catch: that of its best mass driver, and one more with two.
