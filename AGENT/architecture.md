@@ -92,6 +92,7 @@ states and orders, never bytes.
 | `loadTurn()` | turn as JSON (request N5) |
 | `loadHistory(year)` | turn of another year as JSON (request N5) |
 | `loadDraft()` / `saveDraft(json)` | `localStorage` |
+| `loadSettings()` / `saveSettings(json)` | `localStorage`, with `host/settings.js`, the same for all games. Read at start, so not a promise |
 | `submit(orders)` | orders as JSON (request N5) |
 | `onChange(callback)` | WebSocket (request N2), polling before |
 

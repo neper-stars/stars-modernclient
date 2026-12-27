@@ -6,13 +6,15 @@
  *
  * The functions of the host are described in AGENT/architecture.md. Those used now:
  *   loadTurn(): Promise<Turn>
+ *   loadSettings(): what saveSettings(settings) got last time, or null
  */
 export function start({ node, host }) {
   const calls = {
     loadTurn: () => host.loadTurn(),
   };
 
-  const app = globalThis.Elm.Main.init({ node });
+  const app = globalThis.Elm.Main.init({ node, flags: host.loadSettings() });
+  app.ports.saveSettings.subscribe((settings) => host.saveSettings(settings));
   app.ports.request.subscribe(async ({ id, call }) => {
     try {
       app.ports.response.send({ id, ok: true, value: await calls[call]() });

@@ -1,5 +1,6 @@
 // Host for development and demonstrations: the player chooses files of the original game.
 import { BridgeError } from "../error.js";
+import { loadSettings, saveSettings } from "./settings.js";
 
 function chooseFiles() {
   return new Promise((resolve, reject) => {
@@ -30,6 +31,8 @@ async function read(files, pattern, description) {
 
 export function fileHost(engine) {
   return {
+    loadSettings,
+    saveSettings,
     async loadTurn() {
       const files = await chooseFiles();
       const map = await read(files, /\.xy$/i, "the map (.xy)");

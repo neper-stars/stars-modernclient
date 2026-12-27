@@ -6,19 +6,21 @@ import Html exposing (Html, aside, button, div, h1, header, main_, p, text)
 import Html.Attributes exposing (attribute, class, disabled)
 import Html.Events exposing (onClick)
 import Html.Lazy
+import Json.Decode as Decode
 import Keyboard
 import Map
 import Map.Object as Object exposing (Object)
 import Settings exposing (Settings)
+import Settings.Storage
 import Summary
 import Toolbar
 import Turn exposing (Turn)
 
 
-main : Program () Model Msg
+main : Program Decode.Value Model Msg
 main =
     Browser.element
-        { init = \() -> ( { lastRequest = Bridge.first, loading = False, problem = Nothing, settings = Settings.init, game = Nothing }, Cmd.none )
+        { init = \saved -> ( { lastRequest = Bridge.first, loading = False, problem = Nothing, settings = Settings.Storage.decode saved, game = Nothing }, Cmd.none )
         , update = update
         , subscriptions = subscriptions
         , view = view
@@ -86,8 +88,11 @@ update msg model =
                         let
                             ( map, cmd ) =
                                 Map.init
+
+                            settings =
+                                Settings.forGame turn.game model.settings
                         in
-                        ( { model | loading = False, game = Just { turn = turn, shown = Settings.shown model.settings turn, map = map } }, Cmd.map MapMsg cmd )
+                        ( { model | loading = False, settings = settings, game = Just { turn = turn, shown = Settings.shown settings turn, map = map } }, Cmd.map MapMsg cmd )
 
                     Err error ->
                         if error.code == "cancelled" then
@@ -119,7 +124,7 @@ update msg model =
                 | settings = settings
                 , game = Maybe.map (\game -> { game | shown = Settings.shown settings game.turn }) model.game
               }
-            , Cmd.none
+            , Bridge.saveSettings (Settings.Storage.encode settings)
             )
 
         KeyPressed action ->

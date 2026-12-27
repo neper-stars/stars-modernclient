@@ -1,4 +1,4 @@
-port module Bridge exposing (Error, RequestId, first, loadTurn, next, responses)
+port module Bridge exposing (Error, RequestId, first, loadTurn, next, responses, saveSettings)
 
 {-| Calls to the host and to the engine, through web/js/bridge.js.
 
@@ -13,6 +13,11 @@ import Turn exposing (Turn)
 
 
 port request : Encode.Value -> Cmd msg
+
+
+{-| No answer: when it fails, the player has nothing to do.
+-}
+port saveSettings : Encode.Value -> Cmd msg
 
 
 port response : (Decode.Value -> msg) -> Sub msg
