@@ -37,10 +37,14 @@ To check in neper: starting a game (`stars-host -a game.def`) and its bots, that
 
 N1 (registration added to a submitted `.x`) and H2 (read an `.x` back) are dropped: players no longer send files.
 
+To release these branches, in this order: houston, this client (its module has never been published), then remove the
+two `replace` of `go.mod` in neper, whose Docker image cannot be built with them. `mise run fetch-client` of neper must
+run before its build, or `/play/` answers 404. astrum does not depend on the others.
+
 ## astrum
 
 | # | Request | Why | Needed for |
 |---|---------|-----|-----------|
-| A1 | Open the client, connected to neper | Desktop application for neper (decision 12) | Phase 2 |
+| A1 | Open the client, connected to neper. **Done** on the branch `play` of astrum: button "Play" of a session | Desktop application for neper (decision 12) | Phase 2 |
 | A2 | Remove what only serves the original game: game directories, file monitor, Wine and ntvdm | Decision 13. In a new major version | When the client can play |
 | A4 | A flag at start for the browser host, that hides the list of servers, and until A2 what serves the original game | Use the same Elm code in neper (lobby.md) | Phase 5a |

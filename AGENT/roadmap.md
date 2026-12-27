@@ -85,8 +85,10 @@ planets, fleets and scanners. Minefields, packets, salvage, wormholes and trader
       original engine writes: the same for 82 years of two players (2026-12-27). The message filters are not in it: ours
       are kept with the settings.
 - [x] `neper.js` adapter, read-only (request N5, turns).
-- [ ] astrum opens it (request A1). To check on Windows: its web view is made with Chromium, that can refuse to show a server of the local network
-      in a frame (`ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS`).
+- [x] astrum opens it (request A1). Tried with its page, a simulated Go side and a real neper, in WebKitGTK with the
+      address of Wails (`wails://wails/`), Chromium and WebKit (2026-12-27).
+- [ ] The same with the application itself, by a player. On Windows, its web view is made with Chromium, that can refuse
+      to show a server of the local network in a frame (`ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS`).
 
 Exit: a player can follow a complete game without opening the original, except to give orders.
 
