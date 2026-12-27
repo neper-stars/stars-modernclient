@@ -84,4 +84,13 @@ test("the warp and the task of a waypoint", async ({ page }) => {
   await expect(dialog).toContainText("Medium Freighter #2");
   await expect(dialog).toContainText("Gates, Warp 5 - Patrol");
   await expect(dialog).toContainText("Repeat Orders");
+
+  // What will not work, before the player submits
+  await page.keyboard.press("Escape");
+  await task.selectOption("Lay Mine Field");
+  await expect(pane.getByText("Warning: This fleet has no mine laying pods.")).toBeVisible();
+  await page.getByRole("button", { name: "Orders (1)" }).click();
+  await expect(dialog.getByRole("list", { name: "Warnings" }).getByRole("listitem").filter({ hasText: "Medium Freighter #2" })).toContainText(
+    "Gates: Warning: This fleet has no mine laying pods.",
+  );
 });

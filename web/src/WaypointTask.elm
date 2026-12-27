@@ -310,7 +310,8 @@ notes turn fleet { position, target, task } =
             note "Note: All ships in the fleet will be dismantled. Some of the minerals can be recovered."
 
         Just Merge ->
-            if (target |> Maybe.map .kind) == Just ToFleet then
+            -- Where the fleet is, nobody chooses it: the fleet arrived with this task
+            if List.member (Maybe.map .kind target) [ Nothing, Just ToFleet ] then
                 []
 
             else
