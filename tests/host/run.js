@@ -61,7 +61,7 @@ try {
       const { year, planets } = JSON.parse(unwrap(load(map, file, null)));
       const research = { percent: 10 * player + i, current: fields[(i + player) % fields.length], next: "lowest" };
       wanted.push({ year: year + 1, research, planets });
-      await writeFile(join(dir, `game.x${player}`), unwrap(compile(file, JSON.stringify([{ research }]))));
+      await writeFile(join(dir, `game.x${player}`), unwrap(compile(map, file, JSON.stringify([{ research }]))));
     }
     await generate(["-g1", "game.hst"], seed + i);
     for (const player of [1, 2]) {

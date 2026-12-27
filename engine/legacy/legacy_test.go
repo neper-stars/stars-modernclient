@@ -481,8 +481,8 @@ func TestLoadErrors(t *testing.T) {
 }
 
 func TestCompile(t *testing.T) {
-	turn := read(t, "engine", "game.m1")
-	x, err := legacy.Compile(turn, []game.Order{{Research: &game.Research{Percent: 42, Current: game.Weapons, Next: game.LowestField}}})
+	universe, turn := read(t, "engine", "game.xy"), read(t, "engine", "game.m1")
+	x, err := legacy.Compile(universe, turn, []game.Order{{Research: &game.Research{Percent: 42, Current: game.Weapons, Next: game.LowestField}}})
 	require.NoError(t, err)
 
 	list, err := parser.FileData(x).BlockList()
@@ -503,15 +503,15 @@ func TestCompile(t *testing.T) {
 }
 
 func TestCompileErrors(t *testing.T) {
-	turn := read(t, "engine", "game.m1")
-	_, err := legacy.Compile(turn, []game.Order{{Research: &game.Research{Percent: 101, Current: game.Energy, Next: game.SameField}}})
+	universe, turn := read(t, "engine", "game.xy"), read(t, "engine", "game.m1")
+	_, err := legacy.Compile(universe, turn, []game.Order{{Research: &game.Research{Percent: 101, Current: game.Energy, Next: game.SameField}}})
 	assert.ErrorIs(t, err, game.ErrInvalidOrder)
-	_, err = legacy.Compile(turn, []game.Order{{}})
+	_, err = legacy.Compile(universe, turn, []game.Order{{}})
 	assert.ErrorIs(t, err, game.ErrInvalidOrder)
-	_, err = legacy.Compile(turn, []game.Order{{Research: &game.Research{Percent: 10, Current: game.LowestField, Next: game.SameField}}})
+	_, err = legacy.Compile(universe, turn, []game.Order{{Research: &game.Research{Percent: 10, Current: game.LowestField, Next: game.SameField}}})
 	assert.ErrorIs(t, err, game.ErrInvalidOrder)
-	_, err = legacy.Compile(turn, []game.Order{{Research: &game.Research{Percent: 10, Current: game.Energy, Next: "magic"}}})
+	_, err = legacy.Compile(universe, turn, []game.Order{{Research: &game.Research{Percent: 10, Current: game.Energy, Next: "magic"}}})
 	assert.ErrorIs(t, err, game.ErrInvalidOrder)
-	_, err = legacy.Compile(read(t, "engine", "game.xy"), nil)
+	_, err = legacy.Compile(universe, universe, nil)
 	assert.ErrorIs(t, err, legacy.ErrInvalidFile)
 }

@@ -50,35 +50,44 @@ func LoadAfter(universe, turn []byte, earlier [][]byte) (*game.Turn, error) {
 	})
 }
 
-func load(universe, turn []byte, past func(*blocks.FileHeader) (history, error)) (result *game.Turn, err error) {
-	defer recoverInvalid(&err)
-	mapHeader, err := header(universe, blocks.FileTypeXY, "map (.xy)")
+// open reads the map and the turn of a player, without what they remember.
+func open(universe, turn []byte) (r reader, mapHeader, turnHeader *blocks.FileHeader, err error) {
+	mapHeader, err = header(universe, blocks.FileTypeXY, "map (.xy)")
 	if err != nil {
-		return nil, err
+		return r, nil, nil, err
 	}
-	turnHeader, err := header(turn, blocks.FileTypeM, "turn (.m)")
+	turnHeader, err = header(turn, blocks.FileTypeM, "turn (.m)")
 	if err != nil {
-		return nil, err
+		return r, nil, nil, err
 	}
 	if mapHeader.GameID != turnHeader.GameID {
-		return nil, ErrOtherGame
+		return r, nil, nil, ErrOtherGame
 	}
 	player := turnHeader.PlayerIndex()
 
 	gs := store.New()
 	// The turn completes the planets of the map, so the map comes first.
 	if err := gs.AddFile("game.xy", universe); err != nil {
-		return nil, fmt.Errorf("%w: map: %w", ErrInvalidFile, err)
+		return r, nil, nil, fmt.Errorf("%w: map: %w", ErrInvalidFile, err)
 	}
 	if err := gs.AddFile(fmt.Sprintf("game.m%d", player+1), turn); err != nil {
-		return nil, fmt.Errorf("%w: turn: %w", ErrInvalidFile, err)
+		return r, nil, nil, fmt.Errorf("%w: turn: %w", ErrInvalidFile, err)
 	}
 
 	owner, ok := gs.Player(player)
 	if !ok {
-		return nil, fmt.Errorf("%w: the turn has no player", ErrInvalidFile)
+		return r, nil, nil, fmt.Errorf("%w: the turn has no player", ErrInvalidFile)
 	}
-	r := reader{store: gs, player: owner}
+	return reader{store: gs, player: owner}, mapHeader, turnHeader, nil
+}
+
+func load(universe, turn []byte, past func(*blocks.FileHeader) (history, error)) (result *game.Turn, err error) {
+	defer recoverInvalid(&err)
+	r, mapHeader, turnHeader, err := open(universe, turn)
+	if err != nil {
+		return nil, err
+	}
+	gs, player := r.store, turnHeader.PlayerIndex()
 	list, err := parser.FileData(turn).BlockList()
 	if err != nil {
 		return nil, fmt.Errorf("%w: turn: %w", ErrInvalidFile, err)

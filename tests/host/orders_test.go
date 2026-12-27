@@ -1,0 +1,230 @@
+// Package host_test gives orders of each kind to stars-host, and reads what became of them in the next turn.
+// Skipped unless STARS_HOST is the path of the program, see run.js.
+package host_test
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/neper-stars/stars-modernclient/engine/game"
+	"github.com/neper-stars/stars-modernclient/engine/legacy"
+)
+
+const (
+	me         = 0
+	homeworld  = 14
+	crazyHorse = 11 // 38 light-years from the homeworld
+)
+
+// The fleets of the player at the start, all at the homeworld.
+const (
+	armedProbe = iota
+	scout
+	colonyShip
+	freighter
+	destroyer
+	miner
+)
+
+type party struct{ dir string }
+
+func newParty(t *testing.T) party {
+	t.Helper()
+	if os.Getenv("STARS_HOST") == "" {
+		t.Skip("STARS_HOST is not set")
+	}
+	p := party{dir: t.TempDir()}
+	for _, name := range []string{"game.hst", "game.xy", "game.m1", "game.m2"} {
+		data, err := os.ReadFile(filepath.Join("../../testdata/engine", name))
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(p.dir, name), data, 0o600))
+	}
+	return p
+}
+
+func (p party) read(t *testing.T, name string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(p.dir, name))
+	require.NoError(t, err)
+	return data
+}
+
+func (p party) turn(t *testing.T) *game.Turn {
+	t.Helper()
+	turn, err := legacy.Load(p.read(t, "game.xy"), p.read(t, "game.m1"), nil)
+	require.NoError(t, err)
+	return turn
+}
+
+// play gives orders to the host, as JSON like the interface does, and returns the next turn.
+func (p party) play(t *testing.T, orders ...game.Order) *game.Turn {
+	t.Helper()
+	before := p.turn(t)
+	text, err := json.Marshal(orders)
+	require.NoError(t, err)
+	var list []game.Order
+	require.NoError(t, json.Unmarshal(text, &list))
+	file, err := legacy.Compile(p.read(t, "game.xy"), p.read(t, "game.m1"), list)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(p.dir, "game.x1"), file, 0o600))
+
+	cmd := exec.Command(os.Getenv("STARS_HOST"), "-s1234", "-g1", "game.hst") //nolint:gosec // the program of the tests
+	cmd.Dir = p.dir
+	out, err := cmd.CombinedOutput()
+	var status *exec.ExitError
+	require.True(t, errors.As(err, &status) && status.ExitCode() == 1, "the status is 1 when it succeeds: %v %s", err, out)
+	after := p.turn(t)
+	require.Equal(t, before.Year+1, after.Year)
+	return after
+}
+
+func planet(t *testing.T, turn *game.Turn, id int) game.Planet {
+	t.Helper()
+	for _, p := range turn.Planets {
+		if p.ID == id {
+			return p
+		}
+	}
+	require.Fail(t, "no such planet")
+	return game.Planet{}
+}
+
+func fleet(turn *game.Turn, number int) *game.Fleet {
+	for i, f := range turn.Fleets {
+		if f.Owner == me && f.Number == number {
+			return &turn.Fleets[i]
+		}
+	}
+	return nil
+}
+
+func legs(f *game.Fleet) []game.Leg {
+	list := []game.Leg{}
+	for _, w := range f.Route {
+		list = append(list, w.Leg)
+	}
+	return list
+}
+
+func to[T any](v T) *T { return &v }
+
+func TestPlanetOrders(t *testing.T) {
+	p := newParty(t)
+	queue := []game.QueueItem{
+		{Product: game.Product{Kind: game.ProductGenesisDevice}, Count: 1}, // too expensive: blocks the next ones
+		{Product: game.Product{Kind: game.ProductShip, Design: 1}, Count: 2},
+		{Product: game.Product{Kind: game.ProductMixedPacket}, Count: 3},
+		{Product: game.Product{Kind: game.ProductTerraforming}, Count: 4},
+		{Product: game.Product{Kind: game.ProductDefense}, Count: 5},
+	}
+	after := p.play(t,
+		game.Order{Research: &game.Research{Percent: 0, Current: game.Weapons, Next: game.Energy}},
+		game.Order{Settings: &game.PlanetSettings{Planet: homeworld, ResearchGetsLeftovers: true, Route: to(crazyHorse)}},
+		game.Order{Production: &game.Queue{Planet: homeworld, Items: queue}},
+	)
+	economy := planet(t, after, homeworld).Economy
+	require.NotNil(t, economy)
+	assert.True(t, economy.ResearchGetsLeftovers)
+	assert.Equal(t, to(crazyHorse), economy.Route)
+	kept := []game.QueueItem{}
+	for _, item := range economy.Queue {
+		kept = append(kept, item.QueueItem)
+	}
+	assert.Equal(t, queue, kept)
+	assert.Equal(t, game.Weapons, after.Research.Current)
+
+	mines := planet(t, after, homeworld).Installations.Mines
+	after = p.play(t, game.Order{Production: &game.Queue{Planet: homeworld, Items: []game.QueueItem{
+		{Product: game.Product{Kind: game.ProductMine}, Auto: true, Count: 2},
+	}}})
+	home := planet(t, after, homeworld)
+	assert.Equal(t, mines+2, home.Installations.Mines)
+	require.Len(t, home.Economy.Queue, 1, "automatic production stays")
+	assert.True(t, home.Economy.Queue[0].Auto)
+}
+
+func TestRoutes(t *testing.T) {
+	p := newParty(t)
+	start := planet(t, p.turn(t), homeworld).Point
+	crazy := planet(t, p.turn(t), crazyHorse).Point
+	atCrazy := game.Target{Kind: game.TargetPlanet, Number: crazyHorse, Point: crazy}
+	far := func(x int) game.Target {
+		return game.Target{Kind: game.TargetSpace, Point: game.Point{X: start.X + x, Y: start.Y + 100}}
+	}
+	transports := []game.Transport{
+		{Cargo: "ironium", Action: game.LoadAll}, {Cargo: "colonists", Action: game.SetAmountTo, Amount: 1500}, {Cargo: "fuel", Action: game.FillTo, Amount: 80},
+	}
+	route := []game.Leg{
+		{To: far(10), Warp: 5, Task: &game.Task{Kind: game.TaskLayMines, Years: to(3)}},
+		{To: far(20), Warp: 6, Task: &game.Task{Kind: game.TaskLayMines}},
+		{To: far(30), Warp: 7, Task: &game.Task{Kind: game.TaskPatrol, Range: to(150), Warp: to(8)}},
+		{To: far(40), Warp: 7, Task: &game.Task{Kind: game.TaskPatrol}},
+		{To: atCrazy, Stargate: true, Task: &game.Task{Kind: game.TaskTransfer, Player: to(1)}},
+		{To: atCrazy, Warp: 9, Task: &game.Task{Kind: game.TaskTransport, Transports: transports}},
+		{To: game.Target{Kind: game.TargetFleet, Owner: me, Number: destroyer, Point: start}, Warp: 4, Task: &game.Task{Kind: game.TaskMerge}},
+		{To: atCrazy, Warp: 4, Task: &game.Task{Kind: game.TaskRoute}},
+		{To: atCrazy, Warp: 4},
+	}
+	for i := range route {
+		if route[i].Task != nil && route[i].Task.Transports == nil {
+			route[i].Task.Transports = []game.Transport{} // as they are read
+		}
+	}
+	after := p.play(t,
+		game.Order{Route: &game.Route{Fleet: scout, Legs: route, Repeat: true}},
+		game.Order{Route: &game.Route{
+			Fleet: colonyShip,
+			Here:  &game.Task{Kind: game.TaskTransport, Transports: []game.Transport{{Cargo: "colonists", Action: game.LoadExactly, Amount: 20}}},
+			Legs:  []game.Leg{{To: atCrazy, Warp: 7, Task: &game.Task{Kind: game.TaskColonize}}},
+		}},
+		game.Order{Route: &game.Route{Fleet: destroyer, Here: &game.Task{Kind: game.TaskPatrol, Range: to(200), Warp: to(6)}}},
+	)
+	moving := fleet(after, scout)
+	require.NotNil(t, moving)
+	assert.NotEqual(t, start, moving.Point)
+	assert.True(t, moving.Orders.Repeat)
+	assert.Equal(t, route, legs(moving))
+	assert.Nil(t, fleet(after, colonyShip), "it becomes the colony")
+	assert.Equal(t, to(me), planet(t, after, crazyHorse).Owner)
+	assert.Equal(t, &game.Task{Kind: game.TaskPatrol, Transports: []game.Transport{}, Range: to(200), Warp: to(6)}, fleet(after, destroyer).Orders.Here)
+
+	// A shorter route, that keeps its first waypoint
+	short := []game.Leg{route[0], route[5]}
+	after = p.play(t, game.Order{Route: &game.Route{Fleet: scout, Legs: short}})
+	moving = fleet(after, scout)
+	assert.False(t, moving.Orders.Repeat)
+	assert.Equal(t, short, legs(moving))
+}
+
+func TestFleetsAtTheSamePlace(t *testing.T) {
+	p := newParty(t)
+	before := p.turn(t)
+	home := game.Target{Kind: game.TargetPlanet, Number: homeworld}
+	probe, mining := fleet(before, armedProbe).Primary, fleet(before, miner).Primary
+	after := p.play(t,
+		game.Order{Rename: &game.Rename{Fleet: destroyer, Name: "Bodyguard"}},
+		game.Order{Transfer: &game.CargoTransfer{Fleet: freighter, With: home, Load: game.Cargo{Minerals: game.Minerals{Ironium: 7}, Colonists: 3000}}},
+		game.Order{Transfer: &game.CargoTransfer{
+			Fleet: freighter, With: game.Target{Kind: game.TargetFleet, Owner: me, Number: colonyShip}, Load: game.Cargo{Minerals: game.Minerals{Ironium: -2}},
+		}},
+		game.Order{Merge: &game.Merge{Into: armedProbe, Fleets: []int{miner, scout}}},
+		// The first free number is the one of the scout, that was merged
+		game.Order{Ships: &game.ShipTransfer{From: armedProbe, To: scout, Ships: []game.Moved{{Design: mining, Ships: 1}}}},
+		game.Order{Ships: &game.ShipTransfer{From: armedProbe, To: scout, Ships: []game.Moved{{Design: probe, Ships: 1}}}},
+	)
+	assert.Equal(t, "Bodyguard", fleet(after, destroyer).Name)
+	cargo := fleet(after, freighter).Cargo
+	assert.Equal(t, 5, cargo.Ironium)
+	assert.Equal(t, 3000, cargo.Colonists)
+	assert.Equal(t, 2, fleet(after, colonyShip).Cargo.Ironium)
+	assert.Nil(t, fleet(after, miner))
+	assert.Equal(t, 1, fleet(after, armedProbe).Ships)
+	assert.Equal(t, 2, fleet(after, scout).Ships)
+}

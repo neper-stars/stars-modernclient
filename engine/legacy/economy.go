@@ -24,8 +24,8 @@ var productions = map[int]string{
 	blocks.ProductionItemMine:             "Mine",
 	blocks.ProductionItemDefense:          "Defenses",
 	blocks.ProductionItemMineralAlchemy:   "Mineral Alchemy",
-	12:                                    "Terraform Environment",
-	13:                                    "Genesis Device",
+	terraformEnvironment:                  "Terraform Environment",
+	genesisDevice:                         "Genesis Device",
 	blocks.ProductionItemPacketIronium:    "Ironium Mineral Packet",
 	blocks.ProductionItemPacketBoranium:   "Boranium Mineral Packet",
 	blocks.ProductionItemPacketGermanium:  "Germanium Mineral Packet",
@@ -36,6 +36,9 @@ var productions = map[int]string{
 const (
 	// firstScanner is the item of the first model of planetary scanner in a production queue.
 	firstScanner = 18
+	// terraformEnvironment and genesisDevice are the items that houston does not name.
+	terraformEnvironment = 12
+	genesisDevice        = 13
 	// firstStarbase is the item of the first design of starbase: those of ships come before.
 	firstStarbase = 16
 )
@@ -146,11 +149,51 @@ func (r reader) queue(p *store.PlanetEntity) []game.Production {
 	}
 	schedules := r.forecast(p)
 	for i, item := range queue.Items {
+		product, auto := productOf(item.ItemId, item.IsShipDesign())
 		list = append(list, game.Production{
-			Name: r.production(item), Auto: item.IsAutoItem(), Count: item.Count, First: schedules[i].First, Last: schedules[i].Last,
+			QueueItem: game.QueueItem{Product: product, Auto: auto, Count: item.Count},
+			Name:      r.production(item), First: schedules[i].First, Last: schedules[i].Last,
 		})
 	}
 	return list
+}
+
+// productKinds has the products that are not designs, by item of a queue. Those before the automatic limit are automatic.
+var productKinds = map[int]game.ProductKind{
+	blocks.ProductionItemAutoMines:        game.ProductMine,
+	blocks.ProductionItemAutoFactories:    game.ProductFactory,
+	blocks.ProductionItemAutoDefenses:     game.ProductDefense,
+	blocks.ProductionItemAutoAlchemy:      game.ProductAlchemy,
+	blocks.ProductionItemAutoMinTerraform: game.ProductMinTerraforming,
+	blocks.ProductionItemAutoMaxTerraform: game.ProductMaxTerraforming,
+	blocks.ProductionItemAutoPackets:      game.ProductMixedPacket,
+	blocks.ProductionItemFactory:          game.ProductFactory,
+	blocks.ProductionItemMine:             game.ProductMine,
+	blocks.ProductionItemDefense:          game.ProductDefense,
+	blocks.ProductionItemMineralAlchemy:   game.ProductAlchemy,
+	terraformEnvironment:                  game.ProductTerraforming,
+	genesisDevice:                         game.ProductGenesisDevice,
+	blocks.ProductionItemPacketIronium:    game.ProductIronium,
+	blocks.ProductionItemPacketBoranium:   game.ProductBoranium,
+	blocks.ProductionItemPacketGermanium:  game.ProductGermanium,
+	blocks.ProductionItemPacketMixed:      game.ProductMixedPacket,
+}
+
+// productOf tells what an item of a queue is, and whether it is automatic.
+func productOf(id int, design bool) (product game.Product, auto bool) {
+	if design {
+		if id >= firstStarbase {
+			return game.Product{Kind: game.ProductStarbase, Design: id - firstStarbase}, false
+		}
+		return game.Product{Kind: game.ProductShip, Design: id}, false
+	}
+	if kind, ok := productKinds[id]; ok {
+		return game.Product{Kind: kind}, id <= blocks.ProductionItemAutoPackets
+	}
+	if id >= firstScanner && id <= blocks.ProductionItemScanner {
+		return game.Product{Kind: game.ProductScanner}, false
+	}
+	return game.Product{Kind: game.ProductUnknown}, false
 }
 
 func (r reader) production(item store.ProductionItem) string {

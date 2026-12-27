@@ -172,19 +172,19 @@ func (r reader) objects(turn *game.Turn) {
 		switch {
 		case o.IsMinefield():
 			turn.Minefields = append(turn.Minefields, game.Minefield{
-				Point: place, Owner: o.Owner, Radius: int(math.Sqrt(float64(o.MineCount))),
+				Point: place, Owner: o.Owner, Number: o.Number, Radius: int(math.Sqrt(float64(o.MineCount))),
 			})
 		case o.IsPacket():
 			turn.Packets = append(turn.Packets, game.Packet{
-				Point: place, Owner: o.Owner, Warp: o.PacketWarp, Destination: o.DestinationPlanetID, Minerals: minerals(o),
+				Point: place, Owner: o.Owner, Number: o.Number, Warp: o.PacketWarp, Destination: o.DestinationPlanetID, Minerals: minerals(o),
 			})
 		case o.IsSalvage:
-			turn.Salvages = append(turn.Salvages, game.Salvage{Point: place, Owner: o.Owner, Minerals: minerals(o)})
+			turn.Salvages = append(turn.Salvages, game.Salvage{Point: place, Owner: o.Owner, Number: o.Number, Minerals: minerals(o)})
 		case o.IsWormhole():
-			turn.Wormholes = append(turn.Wormholes, game.Wormhole{Point: place, Destination: r.destination(o, all)})
+			turn.Wormholes = append(turn.Wormholes, game.Wormhole{Point: place, Owner: o.Owner, Number: o.Number, Destination: r.destination(o, all)})
 		case o.IsTrader():
 			// The game shows a course, but not where the trader stops
-			turn.Traders = append(turn.Traders, game.Trader{Point: place, Warp: o.Warp, Course: course(o.XDest-o.X, o.YDest-o.Y)})
+			turn.Traders = append(turn.Traders, game.Trader{Point: place, Owner: o.Owner, Number: o.Number, Warp: o.Warp, Course: course(o.XDest-o.X, o.YDest-o.Y)})
 		}
 	}
 }

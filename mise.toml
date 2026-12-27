@@ -119,7 +119,7 @@ run = "go run ./tests/host/compare \"$STARS_HOST\" ../houston/testdata"
 [tasks."test:host"]
 description = "Test our orders with stars-host: STARS_HOST is the path of the program (see tests/host)"
 depends = ["build:engine"]
-run = "node tests/host/run.js"
+run = ["node tests/host/run.js", "go test -count=1 ./tests/host"]
 
 # ===========================================================================
 # BENCHMARK OF THE MAP

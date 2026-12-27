@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 18
+const Schema = 19
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -495,10 +495,8 @@ type PacketTarget struct {
 
 // Production is one line of the production queue.
 type Production struct {
+	QueueItem
 	Name string `json:"name"`
-	// Auto is true for what is built each year, as much as possible up to Count.
-	Auto  bool `json:"auto"`
-	Count int  `json:"count"`
 	// First and Last are the years, from 1 for the next one, when the first and the last will be built, by
 	// rules.Forecast.
 	First int `json:"first"`
@@ -569,15 +567,12 @@ type Waypoint struct {
 	Point
 	// Name of the planet, fleet or object there, empty in deep space.
 	Name string `json:"name"`
-	Warp int    `json:"warp"` // 0 with a stargate
-	// Stargate is true when the fleet jumps instead of flying.
-	Stargate bool `json:"stargate"`
+	Leg
 	// Years is how long the flight from the previous waypoint lasts. It is nil when the fleet does not move, and
 	// with a stargate.
 	Years *int `json:"years"`
 	// Fuel is the most that the fleet needs to get here from where it is now.
-	Fuel int   `json:"fuel"`
-	Task *Task `json:"task"`
+	Fuel int `json:"fuel"`
 }
 
 // TaskKind is what a fleet does at a waypoint.
@@ -605,6 +600,10 @@ type Task struct {
 	Years *int `json:"years"`
 	// Range of a TaskPatrol is in light-years, nil for any enemy.
 	Range *int `json:"range"`
+	// Warp of a TaskPatrol is to intercept, nil when the fleet chooses.
+	Warp *int `json:"warp"`
+	// Player of a TaskTransfer is the ID of who gets the fleet.
+	Player *int `json:"player"`
 }
 
 // TransportAction is what to do with one kind of cargo.
@@ -641,6 +640,7 @@ type SeenFleet struct {
 type Minefield struct {
 	Point
 	Owner  int `json:"owner"`
+	Number int `json:"number"` // for each owner, like for the next ones
 	Radius int `json:"radius"`
 }
 
@@ -648,6 +648,7 @@ type Minefield struct {
 type Packet struct {
 	Point
 	Owner       int      `json:"owner"`
+	Number      int      `json:"number"`
 	Warp        int      `json:"warp"`
 	Destination int      `json:"destination"` // the ID of a planet
 	Minerals    Minerals `json:"minerals"`
@@ -657,12 +658,16 @@ type Packet struct {
 type Salvage struct {
 	Point
 	Owner    int      `json:"owner"` // of the fleet
+	Number   int      `json:"number"`
 	Minerals Minerals `json:"minerals"`
 }
 
 // Wormhole is one end of a wormhole.
 type Wormhole struct {
 	Point
+	// Owner and Number identify it in a Target. Nobody owns it.
+	Owner  int `json:"owner"`
+	Number int `json:"number"`
 	// Destination is nil until the player went through the wormhole.
 	Destination *Point `json:"destination"`
 }
@@ -670,6 +675,9 @@ type Wormhole struct {
 // Trader is a Mystery Trader.
 type Trader struct {
 	Point
+	// Owner and Number identify it in a Target. Nobody owns it.
+	Owner  int     `json:"owner"`
+	Number int     `json:"number"`
 	Warp   int     `json:"warp"`
 	Course *Course `json:"course"`
 }

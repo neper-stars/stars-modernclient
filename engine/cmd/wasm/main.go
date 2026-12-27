@@ -32,13 +32,13 @@ func main() {
 			out, err := json.Marshal(turn)
 			return string(out), err
 		}),
-		// compile(turn, orders as JSON) gives the order file
-		"compile": function(2, func(args []js.Value) (any, error) {
+		// compile(map, turn, orders as JSON) gives the order file
+		"compile": function(3, func(args []js.Value) (any, error) {
 			var list []game.Order
-			if err := json.Unmarshal([]byte(args[1].String()), &list); err != nil {
+			if err := json.Unmarshal([]byte(args[2].String()), &list); err != nil {
 				return nil, fmt.Errorf("%w: %w", game.ErrInvalidOrder, err)
 			}
-			file, err := legacy.Compile(goBytes(args[0]), list)
+			file, err := legacy.Compile(goBytes(args[0]), goBytes(args[1]), list)
 			if err != nil {
 				return nil, err
 			}

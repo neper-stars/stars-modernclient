@@ -72,16 +72,22 @@ func (r reader) route(f *store.FleetEntity) []game.Waypoint {
 		if i == 0 { // where the fleet is
 			continue
 		}
-		waypoint := game.Waypoint{Point: game.Point{X: w.X, Y: w.Y}, Name: r.target(w), Warp: w.Warp, Task: task(w), Fuel: fuel[i-1]}
-		if w.Warp == blocks.WarpStargate {
-			waypoint.Warp, waypoint.Stargate = 0, true
-		} else {
+		waypoint := game.Waypoint{Point: game.Point{X: w.X, Y: w.Y}, Name: r.target(w), Leg: r.leg(w), Fuel: fuel[i-1]}
+		if !waypoint.Stargate {
 			previous := f.Waypoints[i-1]
 			waypoint.Years = flight(w.X-previous.X, w.Y-previous.Y, w.Warp)
 		}
 		list = append(list, waypoint)
 	}
 	return list
+}
+
+func (r reader) leg(w *store.WaypointEntity) game.Leg {
+	leg := game.Leg{To: r.targetOf(w), Warp: w.Warp, Task: task(w)}
+	if w.Warp == blocks.WarpStargate {
+		leg.Warp, leg.Stargate = 0, true
+	}
+	return leg
 }
 
 // flight is CchGetETA of the original: the fraction of a light-year does not count.
@@ -92,6 +98,46 @@ func flight(dx, dy, warp int) *int {
 	speed := warp * warp
 	years := max(1, (int(math.Hypot(float64(dx), float64(dy)))+speed-1)/speed)
 	return &years
+}
+
+// targetOf identifies what is at a waypoint.
+func (r reader) targetOf(w *store.WaypointEntity) game.Target {
+	t := game.Target{Kind: game.TargetSpace, Point: game.Point{X: w.X, Y: w.Y}}
+	owner, number := w.PositionObject>>fleetNumberBits, w.PositionObject&(1<<fleetNumberBits-1)
+	switch w.PositionObjectType {
+	case blocks.WaypointTargetPlanet:
+		t.Kind, t.Number = game.TargetPlanet, w.PositionObject
+	case blocks.WaypointTargetFleet:
+		t.Kind, t.Owner, t.Number = game.TargetFleet, owner, number
+	case blocks.WaypointTargetWormhole:
+		kind := owner >> ownerBits & 0x7
+		owner &= 1<<ownerBits - 1
+		t.Owner, t.Number = owner, number
+		for name, k := range objectKinds {
+			if k == kind && name != game.TargetSalvage {
+				t.Kind = name
+			}
+		}
+		if o, ok := r.store.Object(kind, owner, number); ok {
+			t.Kind = objectKind(o)
+		}
+	}
+	return t
+}
+
+func objectKind(o *store.ObjectEntity) game.TargetKind {
+	switch {
+	case o.IsMinefield():
+		return game.TargetMinefield
+	case o.IsPacket():
+		return game.TargetPacket
+	case o.IsSalvage:
+		return game.TargetSalvage
+	case o.IsWormhole():
+		return game.TargetWormhole
+	default:
+		return game.TargetTrader
+	}
 }
 
 // target is the name of what is at a waypoint.
@@ -107,7 +153,7 @@ func (r reader) target(w *store.WaypointEntity) string {
 			return f.Name()
 		}
 	case blocks.WaypointTargetWormhole: // or another object: its number has the kind above the owner
-		number, owner, kind := w.PositionObject&(1<<fleetNumberBits-1), w.PositionObject>>fleetNumberBits&0xF, w.PositionObject>>(fleetNumberBits+4)&0x7
+		number, owner, kind := w.PositionObject&(1<<fleetNumberBits-1), w.PositionObject>>fleetNumberBits&0xF, w.PositionObject>>(fleetNumberBits+ownerBits)&0x7
 		if o, ok := r.store.Object(kind, owner, number); ok {
 			return objectName(o)
 		}
@@ -115,7 +161,11 @@ func (r reader) target(w *store.WaypointEntity) string {
 	return ""
 }
 
-const fleetNumberBits = 9
+// The numbers of fleets and objects have the owner above these bits, and those of objects their kind above.
+const (
+	fleetNumberBits = 9
+	ownerBits       = 4
+)
 
 // objectName gives the names of PszGetThingName in the original.
 func objectName(o *store.ObjectEntity) string {
@@ -155,6 +205,13 @@ func task(w *store.WaypointEntity) *game.Task {
 			distance := blocks.PatrolRangeLY(w.PatrolRange)
 			t.Range = &distance
 		}
+		if w.PatrolWarp > 0 {
+			warp := w.PatrolWarp
+			t.Warp = &warp
+		}
+	case game.TaskTransfer:
+		player := w.TransferTo
+		t.Player = &player
 	default:
 	}
 	return t

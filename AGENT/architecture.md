@@ -58,7 +58,7 @@ without a browser; one file with the build tag `js && wasm` exposes them. Two pa
 | `preview(orders)` | The turn as it will look with these orders, with problems for each order |
 | `forecast(planet, queue)` | Completion year of the queue items, population, minerals |
 | `designStats(design)` | Mass, cost, armor, fuel curve... |
-| `legacy.compile(turn, orders)` | The `.x` file, after `orders.Check` |
+| `legacy.compile(xy, m, orders)` | The `.x` file, after `orders.Check` |
 
 Rules:
 
@@ -73,6 +73,10 @@ Rules:
 Elm keeps an ordered `List Order`, a custom type with one variant for each kind of order. This list is
 the only state that the player changes:
 
+- the kinds of orders are in `engine/game/orders.go`. Most say the result (the whole queue, the whole route), so
+  the last one for the same planet or fleet is enough. Cargo, ships and merges are done in their order;
+- `legacy.Compile` checks them against the turn, because the host trusts what it reads: it would let a player take
+  the cargo of others, and it crashes with a route to a planet that does not exist;
 - the displayed game is always `preview (turn, orders)`, never modified in place;
 - undo removes the last order. Orders that replace each other (research, production of the same planet)
   are merged;
