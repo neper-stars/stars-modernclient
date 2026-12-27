@@ -20,6 +20,9 @@ Not to be made from this repository: ask the user. None has been asked or accept
 | N3 | Serve the client from a `go:embed` directory, fetched with vendir. Check the public paths, `application/wasm` and compression | Embedding | Phase 5 |
 | N4 | Optional: replace orders until the turn is generated | A mistake cannot be corrected today | Optional |
 
+N1 is required, not a comfort: the original game marks a player as a cheater when the registration is
+empty (tested in phase 0). Until then, neper must refuse such a file.
+
 About N1: neper has a serial key for each user (`userinfo`). houston's notes (`file-structure.md`)
 describe a 28-character registration that contains both the serial and the fingerprint, but it was not
 checked whether the keys of neper are complete ones. The fingerprint must stay the same for a player

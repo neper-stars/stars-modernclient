@@ -23,8 +23,9 @@ The original engine keeps generating the turns. This client reads `.xy` and `.m`
 
 ## Status
 
-- 2026-12-27: assessment and plan written. No application code yet. All decisions needed to
-  start are made. Next: phase 0 of the roadmap.
+- 2026-12-27: assessment and plan written. Phase 0 done, on the branch `phase-0`: engine in WebAssembly,
+  first page, tests in browsers, in WebKitGTK and with the original game, benchmark of the map (results in
+  assessment.md). Next: phase 1, the map.
 
 ## Decisions
 
@@ -34,7 +35,8 @@ Proposed in the plan, change them here if the user decides otherwise:
    Rewriting houston in Elm is rejected (see architecture.md).
 2. The same bundle goes in both hosts, in its own page (an iframe in astrum). Only a small
    JavaScript adapter differs.
-3. The map is drawn on a canvas from Elm (`joakin/elm-canvas`), subject to the benchmark of phase 0.
+3. The map is drawn on a canvas from Elm (`joakin/elm-canvas`). While the player moves or zooms, the last
+   image is moved instead of drawing again: the benchmark of phase 0 showed it is needed.
 
 Decided by the user:
 
@@ -65,6 +67,7 @@ Decided by the user:
 - **Registrations are secret**: order files contain the serial number and the hardware fingerprint of
   a player. Never log, commit or print them. Do not commit `.x` files of real players.
 - Code ported from craig-stars (MIT) keeps its copyright notice, in `THIRD_PARTY.md`.
+- **Tests never open a window on the user's desktop**: use `xvfb-run`, as `test:webkitgtk` does.
 - Everything runs through mise tasks. After each feature or fix, propose a changelog entry with
   `mise r changelog:add <Kind> '<text>'`, for the user to validate.
 - Go: compare errors with `errors.Is`, never `==`.

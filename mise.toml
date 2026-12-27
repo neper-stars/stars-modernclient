@@ -11,11 +11,172 @@ elm = "0.19.3"
 golangci-lint = "2.15.0"
 "asdf:pdemagny/asdf-changie" = "1.27.0"
 
-# The tasks to build, test and lint come with the code: see AGENT/architecture.md
+[tasks.default]
+depends = ["build"]
+
+[tasks.install]
+description = "Install the npm dependencies"
+sources = ["package.json", "package-lock.json"]
+outputs = ["node_modules/.package-lock.json"]
+run = "npm ci"
 
 # ===========================================================================
-# CHANGELOG
+# BUILDING
 # ===========================================================================
+
+[tasks.build]
+description = "Build the client in dist/"
+depends = ["build:elm", "build:engine", "build:styles", "build:static"]
+
+[tasks."build:elm"]
+description = "Build the interface"
+dir = "web"
+run = "elm make src/Main.elm --optimize --output=../dist/elm.js"
+
+[tasks."build:engine"]
+description = "Build the engine (WebAssembly)"
+env = { GOOS = "js", GOARCH = "wasm" }
+run = """
+go build -trimpath -ldflags='-s -w' -o dist/engine.wasm ./engine/cmd/wasm
+cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" dist/
+chmod u+w dist/wasm_exec.js
+"""
+
+[tasks."build:styles"]
+description = "Build the styles"
+depends = ["install"]
+run = "tailwindcss --input web/styles/main.css --output dist/styles.css --minify"
+
+[tasks."build:static"]
+description = "Copy the page and its scripts"
+run = """
+mkdir -p dist
+cp -r web/static/. web/js dist/
+"""
+
+[tasks.serve]
+description = "Build the client and open it at http://127.0.0.1:4170"
+depends = ["build"]
+run = "node tools/serve.js dist 4170"
+
+[tasks.clean]
+description = "Remove what was built"
+run = "rm -rf dist build web/elm-stuff"
+
+# ===========================================================================
+# TESTING
+# ===========================================================================
+
+[tasks.test]
+description = "Run the tests of the engine and of the interface"
+depends = ["test:go", "test:elm"]
+
+[tasks."test:go"]
+description = "Test the engine"
+run = "go test ./..."
+
+[tasks."test:elm"]
+description = "Test the interface"
+dir = "web"
+run = "elm-test"
+
+[tasks."test:e2e"]
+description = "Test the client in browsers (once: npx playwright install)"
+depends = ["build"]
+run = "playwright test"
+
+[tasks."test:webkitgtk"]
+description = "Test the client in the web view of astrum on Linux, on a virtual display (needs xvfb)"
+depends = ["build"]
+run = """
+node tools/serve.js dist 4174 & server=$!
+trap 'kill $server' EXIT
+env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a -s '-screen 0 1440x900x24' \
+  /usr/bin/python3 tests/webkitgtk.py http://127.0.0.1:4174/
+"""
+
+[tasks."test:example"]
+description = "Write again the example of the engine that the tests of the interface read"
+run = "go test ./engine -run TestExample -update"
+
+[tasks."test:original"]
+description = "Test our orders with the original game: STARS_ENGINE_DIR has stars.exe and Stars.ini (see tests/original)"
+depends = ["build:engine"]
+run = "node tests/original/run.js"
+
+# ===========================================================================
+# BENCHMARK OF THE MAP
+# ===========================================================================
+
+[tasks."bench:build"]
+description = "Build the benchmark of the map in build/bench"
+depends = ["install"]
+run = """
+mkdir -p build/bench
+(cd web && elm make bench/Bench.elm --optimize --output=../build/bench/bench.js)
+cp web/bench/bench.html node_modules/elm-canvas/elm-canvas.js build/bench/
+"""
+
+[tasks."bench:browsers"]
+description = "Benchmark of the map in the browsers of Playwright"
+depends = ["bench:build"]
+run = """
+node tools/serve.js build/bench 4171 & server=$!
+trap 'kill $server' EXIT
+node web/bench/browsers.js http://127.0.0.1:4171/bench.html
+"""
+
+[tasks."bench:webkitgtk"]
+description = "Benchmark of the map in the web view of astrum on Linux, on a virtual display (needs xvfb). ON_DESKTOP=1 opens a window instead, to measure with the graphics card"
+depends = ["bench:build"]
+run = """
+node tools/serve.js build/bench 4172 & server=$!
+trap 'kill $server' EXIT
+bench="/usr/bin/python3 web/bench/webkitgtk.py http://127.0.0.1:4172/bench.html"
+if [ -n "$ON_DESKTOP" ]; then
+  $bench
+else
+  env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a -s '-screen 0 1440x900x24' $bench
+fi
+"""
+
+# ===========================================================================
+# CODE QUALITY
+# ===========================================================================
+
+[tasks.format]
+description = "Format all the code"
+run = ["golangci-lint fmt", "elm-format --yes web/src web/bench web/tests"]
+
+[tasks.lint]
+description = "Check all the code"
+depends = ["lint:go", "lint:elm"]
+
+[tasks."lint:go"]
+description = "Check the engine"
+run = ["golangci-lint run", "GOOS=js GOARCH=wasm golangci-lint run ./engine/cmd/wasm"]
+
+[tasks."lint:elm"]
+description = "Check the interface"
+run = "elm-format --validate web/src web/bench web/tests"
+
+# ===========================================================================
+# CHANGELOG AND RELEASES
+# ===========================================================================
+
+[tasks.archive]
+description = "Put dist/ in the archive that neper and astrum fetch"
+depends = ["build"]
+run = "mkdir -p build && tar -czf build/stars-modernclient.tar.gz -C dist ."
+
+[tasks.build-release-tool]
+description = "Build the release tool"
+run = "go build -o tools/bin/release ./tools/release"
+
+[tasks.release]
+description = "Create a new release (batch changelog, commit, tag, push)"
+depends = ["build-release-tool"]
+run = "tools/bin/release"
 
 [tasks.changelog]
 description = "Create a new changelog entry"

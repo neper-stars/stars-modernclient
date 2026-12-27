@@ -6,12 +6,14 @@ are met, except where noted. Sizes are relative (S < M < L < XL).
 ## Phase 0: foundations and doubts (M)
 
 - [x] Settle the open decisions of content.md.
-- [ ] `git init`, CI, release tool copied from neper, tasks for build, test and lint.
-- [ ] Engine with `load`, Elm page that shows the year and the number of planets, `file.js` adapter.
-- [ ] **Benchmark of the map**: 1,000 planets and 2,000 fleets, moving and zooming, in Firefox, Chrome
-      and the web view of astrum on Linux.
-- [ ] **Test with the real engine**: a turn generated with a `.x` written by the engine in WebAssembly;
-      then the same with an empty registration, and with two players sharing one.
+- [x] `git init`, CI, release tool copied from neper, tasks for build, test and lint. CI and the release
+      have not run yet: there is no GitHub repository.
+- [x] Engine with `load`, Elm page that shows the year and the number of planets, `file.js` adapter.
+- [x] **Benchmark of the map**: 1,000 planets and 2,000 fleets, moving and zooming, in Firefox, Chrome
+      and the web view of astrum on Linux. Result: move the last image, do not draw at each frame.
+- [x] **Test with the real engine**: a turn generated with a `.x` written by the engine in WebAssembly;
+      then the same with an empty registration, and with two players sharing one. Result: a registration
+      is required.
 
 Exit: the page opens a real turn in a browser and in WebKitGTK; the map stays fluid (goal: 30 frames
 per second or more in WebKitGTK) or a fallback is chosen; we know which registration is needed.
@@ -78,6 +80,11 @@ the original client and of astrum. A manager creates and runs this game from a b
 
 - A game without a server: everything on the local machine, against bots. This would need a turn
   generator (the original engine) and stars-bot next to the client, not inside it.
+- **MCP in neper**, so that an LLM can play (wanted by the user, 2026-12-27). craig-stars has one at
+  `/api/mcp` (`server/mcp.go`), with tools generated from its API and the access token of the player.
+  neper only exchanges files, so its tools would read turns and write orders with the engine of this
+  repository, which must then be importable by neper. A server feature: to be added to requests.md when
+  its time comes, after phase 3. Each game should say whether LLM players are allowed.
 
 ## Tests
 

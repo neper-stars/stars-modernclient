@@ -104,6 +104,11 @@ the turn or the settings change. Redraw at most once per frame.
 
 elm-canvas needs its JavaScript custom element, which we bundle: no CDN.
 
+**Moving and zooming do not draw the map again** (measured in phase 0, see assessment.md). The canvas is
+larger than the window; while the player moves, its last image is moved and scaled with a CSS transform.
+It is drawn again when the movement stops, or when the border of the image gets close. Labels are only
+drawn when close enough to be read. `web/bench/Bench.elm` has a working example, with `Html.Lazy`.
+
 ## Elm
 
 - One `Browser.element`, routes given by the bridge. Hash routes: they work in an iframe and need

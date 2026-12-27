@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>running</title>
+    <style>body { margin: 0; background: black; color: white; }</style>
+</head>
+<body>
+    <div id="app"></div>
+    <script src="elm-canvas.js"></script>
+    <script src="bench.js"></script>
+    <script>
+        Elm.Bench.init({
+            node: document.getElementById("app"),
+            flags: { width: innerWidth, height: innerHeight },
+        });
+        // The title tells the programs that run this page that it is finished.
+        new MutationObserver((_, observer) => {
+            if (document.getElementById("results")) {
+                observer.disconnect();
+                document.title = "done";
+            }
+        }).observe(document.body, { childList: true, subtree: true });
+    </script>
+</body>
+</html>

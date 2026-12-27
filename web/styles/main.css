@@ -1,0 +1,39 @@
+@import "tailwindcss" source(none);
+@source "../src";
+
+@plugin "daisyui" {
+  themes: false;
+}
+
+/* The colors of astrum (frontend/styles/_variables.scss): the client opens inside it. */
+@plugin "daisyui/theme" {
+  name: "astrum";
+  default: true;
+  color-scheme: dark;
+  --color-base-100: #36393f;
+  --color-base-200: #2f3136;
+  --color-base-300: #202225;
+  --color-base-content: #dcddde;
+  --color-primary: #5865f2;
+  --color-primary-content: #ffffff;
+  --color-secondary: #42464d;
+  --color-secondary-content: #dcddde;
+  --color-accent: #00aff4;
+  --color-accent-content: #202225;
+  --color-neutral: #202225;
+  --color-neutral-content: #dcddde;
+  --color-info: #00aff4;
+  --color-info-content: #202225;
+  --color-success: #3ba55c;
+  --color-success-content: #ffffff;
+  --color-warning: #faa61a;
+  --color-warning-content: #202225;
+  --color-error: #ed4245;
+  --color-error-content: #ffffff;
+  --radius-selector: 0.25rem;
+  --radius-field: 0.25rem;
+  --radius-box: 0.5rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}

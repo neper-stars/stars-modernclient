@@ -1,0 +1,46 @@
+# Same linters as houston
+version: "2"
+
+run:
+  timeout: 2m
+
+formatters:
+  enable:
+    - gci
+  settings:
+    gci:
+      sections:
+        - standard
+        - default
+        - prefix(github.com/neper-stars/stars-modernclient)
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - asciicheck
+    - bidichk
+    - bodyclose
+    - dogsled
+    - durationcheck
+    - errchkjson
+    - errorlint
+    - gocritic
+    - gosec
+    - misspell
+    - revive
+    - thelper
+    - unconvert
+    - whitespace
+
+  exclusions:
+    rules:
+      # reading and writing the files of the tests
+      - path: '(.+)_test\.go|tests/'
+        linters:
+          - gosec
+        text: "G304:|G703:"

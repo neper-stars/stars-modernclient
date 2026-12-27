@@ -1,0 +1,32 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  archive:
+    name: Publish the archive
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install mise
+        uses: jdx/mise-action@v2
+
+      - name: Test
+        run: mise run test
+
+      - name: Build the archive
+        run: mise run archive
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          mv build/stars-modernclient.tar.gz "build/stars-modernclient-$TAG.tar.gz"
+          gh release create "$TAG" "build/stars-modernclient-$TAG.tar.gz" --notes-file ".changes/$TAG.md"
