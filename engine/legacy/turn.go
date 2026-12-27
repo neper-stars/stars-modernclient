@@ -93,6 +93,7 @@ func Load(universe, turn, past []byte) (result *game.Turn, err error) {
 		Traders:    []game.Trader{},
 		Scanners:   r.scanners(),
 		Messages:   r.messages(),
+		Battles:    r.battlesReport(),
 	}
 	r.objects(result)
 	result.ID = identifier(mapHeader.GameID, result.Planets)

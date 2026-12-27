@@ -64,6 +64,7 @@ type Msg
     | MapMsg Map.Msg
     | Select Object
     | SelectAndReveal Object
+    | GoTo Messages.Target
     | Show Page
     | SortReport Report.State
     | MoveMessage Messages.Move
@@ -151,6 +152,20 @@ update msg model =
         SelectAndReveal object ->
             update (Select object) { model | page = MapPage } |> Tuple.first |> update (MapMsg Map.reveal)
 
+        GoTo (Messages.OnMap object) ->
+            update (SelectAndReveal object) model
+
+        GoTo (Messages.Place place) ->
+            case model.game |> Maybe.andThen (\{ turn } -> Object.at place turn |> List.head) of
+                Just object ->
+                    update (SelectAndReveal object) model
+
+                Nothing ->
+                    update (MapMsg (Map.show place)) { model | page = MapPage }
+
+        GoTo Messages.BattlesReport ->
+            update (Show (ReportPage Report.Battles)) model
+
         Show page ->
             ( { model | page = page }, Cmd.none )
 
@@ -223,8 +238,8 @@ press action model =
 
         Keyboard.GotoMessage ->
             case model.game |> Maybe.andThen (\{ turn, messages } -> Messages.current turn.messages messages |> Maybe.andThen (Messages.target turn)) of
-                Just object ->
-                    update (SelectAndReveal object) model
+                Just target ->
+                    update (GoTo target) model
 
                 Nothing ->
                     ( model, Cmd.none )
@@ -253,7 +268,7 @@ view model =
                 text ""
 
               else
-                nav [ class "join" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets" ]
+                nav [ class "join max-md:order-last max-w-full overflow-x-auto" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets", viewTab model.page (ReportPage Report.Battles) "Battles" ]
             , button [ class "btn btn-primary btn-sm ml-auto", onClick OpenTurn, disabled model.loading ] [ text "Open..." ]
             ]
         , model.problem
@@ -269,7 +284,7 @@ view model =
                             text ""
 
                         ReportPage kind ->
-                            div [ class "absolute inset-0 z-10" ] [ Report.view SortReport SelectAndReveal game.turn model.report kind ]
+                            div [ class "absolute inset-0 z-10" ] [ Report.view { sort = SortReport, select = SelectAndReveal, show = Messages.Place >> GoTo } game.turn model.report kind ]
                     ]
 
             Nothing ->
@@ -311,7 +326,7 @@ viewGame settings { turn, shown, map, messages } =
             , div [ class "grow min-h-0" ] [ Html.map MapMsg (Map.view settings shown map) ]
             ]
         , aside [ class "md:w-80 max-md:h-2/5 shrink-0 overflow-y-auto bg-base-200 p-4" ]
-            [ Messages.view { move = MoveMessage, showAll = ShowAllMessages, filter = FilterMessages, select = SelectAndReveal } turn messages
+            [ Messages.view { move = MoveMessage, showAll = ShowAllMessages, filter = FilterMessages, goto = GoTo } turn messages
             , case Map.selected map of
                 Just object ->
                     Summary.view Select settings.mineralScale turn object

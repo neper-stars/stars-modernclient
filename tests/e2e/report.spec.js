@@ -70,3 +70,20 @@ test("the titles of the report stay above their columns on a phone", async ({ pa
   expect(scrolled).toEqual(await lefts("tbody tr:first-child > *"));
   expect(scrolled[0]).toBe(0);
 });
+
+test("the report of battles, from the message that announces it", async ({ page }) => {
+  await page.goto("/");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Open..." }).click();
+  await (await chooser).setFiles([file("battle/game.xy"), file("battle/game.m1"), file("battle/game.h1")]);
+  const pane = page.getByRole("region", { name: "Messages" });
+  await expect(pane.getByText("You have received one battle recording this year.")).toBeVisible();
+  await pane.getByRole("button", { name: "Goto" }).click();
+
+  const cells = await page.getByRole("row", { name: "Redmond" }).locator("th, td").allInnerTexts();
+  expect(cells.slice(0, 6)).toEqual(["Redmond", "", "2", "6", "4", "2"]);
+  expect(cells.slice(11)).toEqual(["1", "1", "3", "1"]);
+  await page.getByRole("button", { name: "Redmond" }).click();
+  await expect(page.getByRole("table")).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Redmond" })).toBeVisible();
+});

@@ -31,9 +31,8 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   separated from the rest (`engine/game`, `engine/legacy`). Phase 1 started on the
   branch `map`: the map shows everything, moves, zooms and selects, with the views of
   the original and summaries.
-- 2026-12-27: phase 1 done, except the try on a real phone. Phase 2 started: reports of planets and fleets, messages.
-- Texts that wait for a decision of the user, because neither the original nor craig-stars has them: which files to
-  open (`Main.elm`), the error messages of `engine/legacy`, and the names of the zoom buttons (`Map.elm`).
+- 2026-12-27: phase 1 done, except the try on a real phone. Phase 2 started: reports of planets, fleets and
+  battles, messages, forecast of the production.
 
 ## Decisions
 
@@ -78,6 +77,7 @@ Decided by the user:
 - **Only `engine/legacy` knows about files and houston**, and nothing depends on it except
   `cmd/wasm` and `tests/host` (checked by `mise r lint`). Elm, `bridge.js`, drafts and the host contract only see states and
   orders. Before adding a type to `engine/game`, ask: would it be the same without the original game?
+- `engine/rules` calculates what will happen (production, for now). It knows neither files nor houston.
 - **No limit of the original in `engine/game` or in Elm**: not the number of players, planets, designs or
   fields of research. What exists is named (`"weapons"`), not numbered, and comes with the game.
 
@@ -91,9 +91,10 @@ Decided by the user:
 - **Never guess the rules or the interface of the original game.** Look in houston's
   `reversing_notes/`, craig-stars, or ask for a screenshot. When craig-stars and the original
   differ (`craig-stars/docs/changes.md`), the original wins: its engine generates the turns.
-- **Never invent a text of the interface** (user, 2026-12-27). Labels, tooltips, titles and messages are those of the
+- **Do not invent a text of the interface that exists elsewhere** (user, 2026-12-27). Labels, tooltips, titles and messages are those of the
   original (`stars/text/strings.txt`, `stars/res/stars.rc`, and its help:
-  `python3 tools/readhelp.py "../stars/res/stars!.hlp"`), else those of craig-stars. When neither has one, ask the user.
+  `python3 tools/readhelp.py "../stars/res/stars!.hlp"`), else those of craig-stars. Write our own only for what is new
+  and that neither has: which files to open, the zoom buttons, the errors of `engine/legacy`.
 - **Fair play**: the `.m` file holds things the game does not show. The engine only gives Elm what a
   human sees. Before adding a field, find where the game shows it (`stars-bot/FAIRPLAY.md` already
   documents many of them: use it as notes, not as code).

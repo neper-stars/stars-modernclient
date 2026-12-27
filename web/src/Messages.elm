@@ -1,4 +1,4 @@
-module Messages exposing (Move(..), State, current, filter, init, move, showAll, target, view)
+module Messages exposing (Move(..), State, Target(..), current, filter, init, move, showAll, target, view)
 
 {-| What the game and the other players tell the player, one message at a time, as the messages pane of the original.
 -}
@@ -11,7 +11,7 @@ import Json.Decode as Decode
 import Map.Object as Object exposing (Object)
 import Svg exposing (svg)
 import Svg.Attributes as Attributes
-import Turn exposing (Goto(..), Message, Turn)
+import Turn exposing (Goto(..), Message, Point, Turn)
 
 
 {-| `shown` is the place of a message in the list, nothing when there is none to show. `all` is to show also the
@@ -119,31 +119,68 @@ current messages state =
     state.shown |> Maybe.andThen (\place -> messages |> List.drop place |> List.head)
 
 
-{-| What a message is about, when the map has it.
+{-| Where the button Goto goes.
 -}
-target : Turn -> Message -> Maybe Object
+type Target
+    = OnMap Object
+    | Place Point
+    | BattlesReport
+
+
+{-| Nothing when the message is about nothing, or about something that the map does not have.
+-}
+target : Turn -> Message -> Maybe Target
 target turn message =
     case message.goto of
         Just (GotoPlanet id) ->
-            Turn.planetWith id turn |> Maybe.map Object.Planet
+            Turn.planetWith id turn |> Maybe.map (Object.Planet >> OnMap)
 
         Just (GotoFleet owner number) ->
-            turn.fleets |> List.filter (\fleet -> fleet.owner == owner && fleet.number == number) |> List.head |> Maybe.map Object.Fleet
+            turn.fleets |> List.filter (\fleet -> fleet.owner == owner && fleet.number == number) |> List.head |> Maybe.map (Object.Fleet >> OnMap)
 
         Just (GotoPlace place) ->
-            Object.at place turn |> List.head
+            Object.at place turn |> List.head |> Maybe.map OnMap
+
+        Just (GotoBattle _ place) ->
+            Just (atBattle place turn)
+
+        Just GotoBattles ->
+            Just BattlesReport
 
         Nothing ->
             Nothing
 
 
-view : { move : Move -> msg, showAll : Bool -> msg, filter : Message -> Bool -> msg, select : Object -> msg } -> Turn -> State -> Html msg
+{-| What is left there: a fleet of the player, else the planet, else another fleet.
+-}
+atBattle : Point -> Turn -> Target
+atBattle place turn =
+    let
+        rank object =
+            case object of
+                Object.Fleet fleet ->
+                    if fleet.owner == turn.player then
+                        0
+
+                    else
+                        3
+
+                Object.Planet _ ->
+                    1
+
+                _ ->
+                    2
+    in
+    Object.at place turn |> List.sortBy rank |> List.head |> Maybe.map OnMap |> Maybe.withDefault (Place place)
+
+
+view : { move : Move -> msg, showAll : Bool -> msg, filter : Message -> Bool -> msg, goto : Target -> msg } -> Turn -> State -> Html msg
 view messages turn state =
     let
         shown =
             current turn.messages state
 
-        object =
+        found =
             if hidden then
                 Nothing
 
@@ -216,9 +253,9 @@ view messages turn state =
             [ viewMove "Prev" (can Previous) (messages.move Previous) (messages.move First)
             , button
                 (class "join-item grow btn btn-sm"
-                    :: (case object of
-                            Just found ->
-                                [ onClick (messages.select found) ]
+                    :: (case found of
+                            Just place ->
+                                [ onClick (messages.goto place) ]
 
                             Nothing ->
                                 [ disabled True ]

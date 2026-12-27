@@ -1,4 +1,4 @@
-module Map exposing (Model, Msg, init, locate, pan, place, reveal, select, selected, subscriptions, update, view, zoomIn, zoomOut)
+module Map exposing (Model, Msg, init, locate, pan, place, reveal, select, selected, show, subscriptions, update, view, zoomIn, zoomOut)
 
 {-| The map: moving, zooming, selecting.
 
@@ -23,7 +23,7 @@ import Map.Viewport as Viewport exposing (Place, Size, Viewport)
 import Process
 import Settings exposing (Settings)
 import Task
-import Turn exposing (Turn)
+import Turn exposing (Point, Turn)
 
 
 type Model
@@ -75,6 +75,7 @@ type Msg
     | MovementStopped Int
     | Pan Float Float
     | Reveal
+    | Show Point
     | Locate
     | FlashEnded
 
@@ -101,6 +102,13 @@ pan =
 reveal : Msg
 reveal =
     Reveal
+
+
+{-| Moves the map if this place is not on the screen.
+-}
+show : Point -> Msg
+show =
+    Show
 
 
 {-| The same, and shows the object with a cross, as V in the original.
@@ -291,6 +299,9 @@ updateReady turn msg state =
         Reveal ->
             revealSelected state
 
+        Show point ->
+            revealPoint point state
+
         Locate ->
             if state.selected == Nothing then
                 ( state, Cmd.none )
@@ -325,14 +336,19 @@ revealSelected : State -> ( State, Cmd Msg )
 revealSelected state =
     case Maybe.map Object.position state.selected of
         Just point ->
-            if Viewport.contains state.size state.now point then
-                ( state, Cmd.none )
-
-            else
-                moveTo (Viewport.center state.size point state.now) state
+            revealPoint point state
 
         Nothing ->
             ( state, Cmd.none )
+
+
+revealPoint : Point -> State -> ( State, Cmd Msg )
+revealPoint point state =
+    if Viewport.contains state.size state.now point then
+        ( state, Cmd.none )
+
+    else
+        moveTo (Viewport.center state.size point state.now) state
 
 
 release : Int -> State -> State

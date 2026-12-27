@@ -9,13 +9,14 @@ import Html.Attributes exposing (class, title)
 import Map.Object as Object exposing (Object)
 import Orders
 import Table exposing (Column)
-import Turn exposing (Economy, Fleet, Installations, Minerals, Planet, PlanetId, ShipClass(..), Turn)
+import Turn exposing (Battle, Economy, Fleet, Installations, Minerals, Planet, PlanetId, Point, ShipClass(..), Turn)
 
 
 type Kind
     = Planets
     | Fleets
     | OthersFleets
+    | Battles
 
 
 {-| How each report is sorted.
@@ -24,16 +25,19 @@ type alias State =
     { planets : Table.State
     , fleets : Table.State
     , othersFleets : Table.State
+    , battles : Table.State
     }
 
 
 init : State
 init =
-    { planets = Table.sortedBy "Planet Name", fleets = Table.sortedBy "Fleet Name", othersFleets = Table.sortedBy "Fleet Name" }
+    { planets = Table.sortedBy "Planet Name", fleets = Table.sortedBy "Fleet Name", othersFleets = Table.sortedBy "Fleet Name", battles = Table.sortedBy "Location" }
 
 
-view : (State -> msg) -> (Object -> msg) -> Turn -> State -> Kind -> Html msg
-view sort select turn state kind =
+{-| `select` is for something of the map, and `show` for a place.
+-}
+view : { sort : State -> msg, select : Object -> msg, show : Point -> msg } -> Turn -> State -> Kind -> Html msg
+view { sort, select, show } turn state kind =
     let
         own fleet =
             fleet.owner == turn.player
@@ -62,6 +66,13 @@ view sort select turn state kind =
                 (othersFleetColumns turn)
                 (List.filter (own >> not) turn.fleets)
                 state.othersFleets
+
+        Battles ->
+            Table.view (\battles -> sort { state | battles = battles })
+                (.position >> show)
+                (battleColumns turn)
+                turn.battles
+                state.battles
 
 
 {-| The planets of the player always have these.
@@ -141,12 +152,69 @@ othersFleetColumns turn =
     , Table.amount "Mass" "" (.seen >> Maybe.map .mass >> Maybe.withDefault 0) number
     , composition
     , Table.amount "# of Ships" "" .ships number
-    , ships "Unarmed" [ Colony, Freighter, Miner, FuelTransport ]
+    , ships "Unarmed" unarmed
     , ships "Scout" [ Scout ]
     , ships "Warship" [ Warship ]
     , ships "Bomber" [ Bomber ]
     , ships "Utility" [ Utility ]
     ]
+
+
+{-| The left ones are counted as in the original.
+-}
+battleColumns : Turn -> List (Column Battle)
+battleColumns turn =
+    let
+        count name description get =
+            Table.amount name description get number
+
+        ships name classes =
+            count name "" (.classes >> List.filter (\( class, _ ) -> List.member class classes) >> List.map Tuple.second >> List.sum)
+
+        left { units, dead } =
+            units - dead
+    in
+    [ Table.words "Location" "Coordinates or planet name where the battle took place" (battleLocation turn)
+    , Table.words "SB" "Starbase involved (O = ours, T = theirs)" battleStarbase
+    , count "Sides" "number of players that fought" .sides
+    , count "Units" "the total number of ships involved, including any starbase" (\{ ours, theirs } -> ours.units + theirs.units)
+    , count "Ours" "total number of our ships involved, including any starbase" (.ours >> .units)
+    , count "Theirs" "" (.theirs >> .units)
+    , ships "Unarmed" unarmed
+    , ships "Scout" [ Scout ]
+    , ships "Warship" [ Warship ]
+    , ships "Bomber" [ Bomber ]
+    , ships "Utility" [ Utility ]
+    , count "Our Dead" "total number of our ships that were destroyed" (.ours >> .dead)
+    , count "Their Dead" "total number of their ships that were destroyed" (.theirs >> .dead)
+    , count "Ours Left" "" (.ours >> left)
+    , count "Theirs Left" "" (.theirs >> left)
+    ]
+
+
+battleLocation : Turn -> Battle -> String
+battleLocation turn battle =
+    battle.planet
+        |> Maybe.andThen (\id -> Turn.planetWith id turn)
+        |> Maybe.map .name
+        |> Maybe.withDefault (Format.space battle.position)
+
+
+battleStarbase : Battle -> String
+battleStarbase { ours, theirs } =
+    if ours.starbase then
+        "O"
+
+    else if theirs.starbase then
+        "T"
+
+    else
+        ""
+
+
+unarmed : List ShipClass
+unarmed =
+    [ Colony, Freighter, Miner, FuelTransport ]
 
 
 shipsOf : List ShipClass -> Fleet -> Int

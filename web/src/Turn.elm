@@ -1,11 +1,13 @@
 module Turn exposing
-    ( Cargo
+    ( Battle
+    , Cargo
     , CargoKind(..)
     , Course
     , Design
     , Economy
     , Environment
     , Fleet
+    , Forces
     , Goto(..)
     , Installations
     , Message
@@ -67,6 +69,7 @@ type alias Turn =
     , traders : List Trader
     , scanners : List Scanner
     , messages : List Message
+    , battles : List Battle
     }
 
 
@@ -146,6 +149,29 @@ type alias Point =
     { x : Int, y : Int }
 
 
+{-| A battle of the last year that the player recorded. `planet` is nothing in space. `classes` are the ships of all
+sides, without starbases.
+-}
+type alias Battle =
+    { id : Int
+    , position : Point
+    , planet : Maybe PlanetId
+    , sides : Int
+    , ours : Forces
+    , theirs : Forces
+    , classes : List ( ShipClass, Int )
+    }
+
+
+{-| Those of the player in a battle, or those of all the others. `units` include the starbase.
+-}
+type alias Forces =
+    { units : Int
+    , dead : Int
+    , starbase : Bool
+    }
+
+
 {-| `from` is nothing when the game sent it, and `to` when it was sent to everybody. The messages of the same `topic`
 are filtered together.
 -}
@@ -165,6 +191,8 @@ type Goto
     = GotoPlanet PlanetId
     | GotoFleet Int Int
     | GotoPlace Point
+    | GotoBattle Int Point
+    | GotoBattles
 
 
 type alias Course =
@@ -470,7 +498,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    12
+    13
 
 
 decoder : Decoder Turn
@@ -510,6 +538,7 @@ turnDecoder =
         |> field "traders" (Decode.list trader)
         |> field "scanners" (Decode.list scanner)
         |> field "messages" (Decode.list message)
+        |> field "battles" (Decode.list battle)
 
 
 player : Decoder Player
@@ -715,6 +744,26 @@ message =
         (Decode.field "filtered" Decode.bool)
 
 
+battle : Decoder Battle
+battle =
+    Decode.map7 Battle
+        (Decode.field "id" Decode.int)
+        point
+        (Decode.field "planet" (Decode.nullable (Decode.map PlanetId Decode.int)))
+        (Decode.field "sides" Decode.int)
+        (Decode.field "ours" forces)
+        (Decode.field "theirs" forces)
+        (Decode.field "classes" (Decode.list (Decode.map2 Tuple.pair (Decode.field "class" (Decode.andThen classNamed Decode.string)) (Decode.field "ships" Decode.int))))
+
+
+forces : Decoder Forces
+forces =
+    Decode.map3 Forces
+        (Decode.field "units" Decode.int)
+        (Decode.field "dead" Decode.int)
+        (Decode.field "starbase" Decode.bool)
+
+
 goto : Decoder Goto
 goto =
     Decode.field "kind" Decode.string
@@ -729,6 +778,12 @@ goto =
 
                     "place" ->
                         Decode.map GotoPlace point
+
+                    "battle" ->
+                        Decode.map2 GotoBattle (Decode.field "number" Decode.int) point
+
+                    "battles" ->
+                        Decode.succeed GotoBattles
 
                     _ ->
                         Decode.fail ("Unknown goto: " ++ kind)

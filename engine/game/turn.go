@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 12
+const Schema = 13
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -35,6 +35,7 @@ type Turn struct {
 	Scanners   []Scanner   `json:"scanners"`
 	// Messages are in the order that the player reads them.
 	Messages []Message `json:"messages"`
+	Battles  []Battle  `json:"battles"`
 }
 
 // Message is what the game, or another player, tells the player.
@@ -43,7 +44,7 @@ type Message struct {
 	// From is nil when the game sent it. To is nil when it was sent to everybody, and in the messages of the game.
 	From *int `json:"from"`
 	To   *int `json:"to"`
-	// Goto is nil when the message is about nothing on the map.
+	// Goto is nil when the message is about nothing in particular.
 	Goto *Goto `json:"goto"`
 	// Topic is the same for the messages that are filtered together, and 0 for those of the players.
 	Topic int `json:"topic"`
@@ -54,11 +55,15 @@ type Message struct {
 // GotoKind is what a message is about.
 type GotoKind string
 
-// What messages are about: a planet has a Number, a fleet an Owner and a Number, and a place a Point.
+// What messages are about: a planet has a Number, a fleet an Owner and a Number, a place a Point, a battle a Number and a Point.
 const (
 	GotoPlanet GotoKind = "planet"
 	GotoFleet  GotoKind = "fleet"
 	GotoPlace  GotoKind = "place"
+	// GotoBattle is a battle, with its ID and its place. The player may have no recording of it.
+	GotoBattle GotoKind = "battle"
+	// GotoBattles is the report of battles.
+	GotoBattles GotoKind = "battles"
 )
 
 // Goto is what a message is about.
@@ -67,6 +72,34 @@ type Goto struct {
 	Kind   GotoKind `json:"kind"`
 	Owner  int      `json:"owner"`
 	Number int      `json:"number"`
+}
+
+// Battle is a battle of the last year that the player recorded.
+type Battle struct {
+	Point
+	ID int `json:"id"`
+	// Planet is nil in space.
+	Planet *int `json:"planet"`
+	// Sides is how many players fought.
+	Sides  int    `json:"sides"`
+	Ours   Forces `json:"ours"`
+	Theirs Forces `json:"theirs"`
+	// Classes are the ships of all sides, without starbases.
+	Classes []ClassCount `json:"classes"`
+}
+
+// Forces are those of the player in a battle, or those of all the others.
+type Forces struct {
+	// Units include the starbase.
+	Units    int  `json:"units"`
+	Dead     int  `json:"dead"`
+	Starbase bool `json:"starbase"`
+}
+
+// ClassCount is how many ships of a class there are.
+type ClassCount struct {
+	Class ShipClass `json:"class"`
+	Ships int       `json:"ships"`
 }
 
 // Player is somebody the player met, or the player.

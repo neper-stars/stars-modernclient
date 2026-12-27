@@ -189,6 +189,29 @@ func TestMessages(t *testing.T) {
 	}
 }
 
+// As the original engine, and as the texts of the messages.
+func TestBattles(t *testing.T) {
+	turn, err := legacy.Load(read(t, "battle", "game.xy"), read(t, "battle", "game.m1"), nil)
+	require.NoError(t, err)
+	require.Len(t, turn.Battles, 1)
+	battle := turn.Battles[0]
+	require.NotNil(t, battle.Planet)
+	assert.Equal(t, 392, *battle.Planet)
+	assert.Equal(t, 2, battle.Sides)
+	assert.Equal(t, game.Forces{Units: 4, Dead: 1}, battle.Ours)
+	assert.Equal(t, game.Forces{Units: 2, Dead: 1}, battle.Theirs)
+
+	gotos := map[game.GotoKind]*game.Goto{}
+	for _, m := range turn.Messages {
+		if m.Goto != nil {
+			gotos[m.Goto.Kind] = m.Goto
+		}
+	}
+	require.Contains(t, gotos, game.GotoBattles)
+	require.Contains(t, gotos, game.GotoBattle)
+	assert.Equal(t, game.Goto{Kind: game.GotoBattle, Number: battle.ID, Point: battle.Point}, *gotos[game.GotoBattle])
+}
+
 // The schedules are those of the original engine.
 func TestForecast(t *testing.T) {
 	turn, err := legacy.Load(read(t, "packets", "game.xy"), read(t, "packets", "game.m1"), nil)

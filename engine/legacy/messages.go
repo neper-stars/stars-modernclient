@@ -84,6 +84,9 @@ func (r reader) messages() []game.Message {
 	return list
 }
 
+// atPlanet replaces the X of a place in a message, and Y is then the number of a planet.
+const atPlanet = -1
+
 // gotoTarget is nil when the message is about nothing on the map, or about something that is gone.
 func (r reader) gotoTarget(m blocks.TurnMessage) *game.Goto {
 	if id, ok := m.GotoPlanet(); ok {
@@ -98,13 +101,20 @@ func (r reader) gotoTarget(m blocks.TurnMessage) *game.Goto {
 		}
 		return nil
 	}
-	if id, ok := m.GotoBattle(); ok {
-		for _, b := range r.battles {
-			if b.BattleID == id {
-				return &game.Goto{Kind: game.GotoPlace, Point: game.Point{X: b.X, Y: b.Y}}
+	// The message tells the place itself, as the player may have no recording of the battle.
+	if id, ok := m.GotoBattle(); ok && len(m.Params) > 1 {
+		place := game.Point{X: m.Params[0], Y: m.Params[1]}
+		if m.Params[0] == atPlanet {
+			p, known := r.store.Planet(m.Params[1])
+			if !known {
+				return nil
 			}
+			place = game.Point{X: p.X, Y: p.Y}
 		}
-		return nil
+		return &game.Goto{Kind: game.GotoBattle, Number: id, Point: place}
+	}
+	if m.Goto == blocks.MessageGotoBattleReport {
+		return &game.Goto{Kind: game.GotoBattles}
 	}
 	if m.Goto == blocks.MessageGotoObject && len(m.Params) > 0 {
 		number, owner, kind := m.Params[0]&(1<<fleetNumberBits-1), m.Params[0]>>fleetNumberBits&0xF, m.Params[0]>>(fleetNumberBits+4)&0x7
