@@ -8,8 +8,9 @@ import Json.Decode as Decode
 import Json.Encode as Encode
 import Settings exposing (Settings, View(..))
 import Settings.Storage as Storage exposing (Saved)
+import Templates
 import Test exposing (Test, describe, test)
-import Turn exposing (Relation(..), ShipClass(..), Turn)
+import Turn exposing (Product(..), Relation(..), ShipClass(..), Turn)
 
 
 {-| Through text, as in the browser.
@@ -88,31 +89,36 @@ suite =
                             filters =
                                 Dict.fromList [ ( 53, True ), ( 145, False ) ]
 
+                            templates =
+                                Templates.edit Templates.init
+                                    |> Templates.update { items = [ { product = Structure "mine", auto = True, count = 50 } ], leftovers = True } Templates.Import
+                                    |> .templates
+
                             place =
                                 { x = 1201.25, y = 1307.5, scale = 2.75 }
 
                             saved =
-                                read "null" |> Storage.remember turn { settings = chosen, place = Just place, filters = filters } |> again
+                                read "null" |> Storage.remember turn { settings = chosen, place = Just place, filters = filters, templates = templates } |> again
                         in
                         [ turn, { turn | year = turn.year + 1 }, { turn | id = "another" }, { turn | player = 1 } ]
                             |> List.map (\opened -> Storage.open opened saved)
-                            |> Expect.equal (List.repeat 2 { settings = chosen, place = Just place, filters = filters } ++ List.repeat 2 { settings = first, place = Nothing, filters = Dict.empty })
+                            |> Expect.equal (List.repeat 2 { settings = chosen, place = Just place, filters = filters, templates = templates } ++ List.repeat 2 { settings = first, place = Nothing, filters = Dict.empty, templates = Templates.init })
                     )
         , test "settings that are for all games stay when another one is opened" <|
             \() ->
                 withTurn
                     (\turn ->
                         read "null"
-                            |> Storage.remember turn { settings = { first | names = False }, place = Nothing, filters = Dict.empty }
+                            |> Storage.remember turn { settings = { first | names = False }, place = Nothing, filters = Dict.empty, templates = Templates.init }
                             |> Storage.open { turn | id = "another" }
-                            |> Expect.equal { settings = { first | names = False }, place = Nothing, filters = Dict.empty }
+                            |> Expect.equal { settings = { first | names = False }, place = Nothing, filters = Dict.empty, templates = Templates.init }
                     )
         , test "remembers the last 50 games" <|
             \() ->
                 withTurn
                     (\turn ->
                         List.range 1 60
-                            |> List.foldl (\number -> Storage.remember { turn | id = String.fromInt number } { settings = first, place = Nothing, filters = Dict.empty }) (read "null")
+                            |> List.foldl (\number -> Storage.remember { turn | id = String.fromInt number } { settings = first, place = Nothing, filters = Dict.empty, templates = Templates.init }) (read "null")
                             |> .games
                             |> List.map .key
                             |> Expect.equal (List.range 11 60 |> List.reverse |> List.map (\number -> String.fromInt number ++ "/0"))

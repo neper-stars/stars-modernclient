@@ -1,4 +1,4 @@
-module Production exposing (Msg(..), State, add, down, init, orders, remove, selectLine, selectProduct, setLeftovers, up, update, view)
+module Production exposing (Msg(..), State, add, apply, down, init, orders, remove, selectLine, selectProduct, setLeftovers, up, update, view)
 
 {-| The dialog where the player changes the queue of a planet. Nothing is ordered until they accept it.
 -}
@@ -10,6 +10,7 @@ import Html.Attributes exposing (attribute, checked, class, classList, disabled,
 import Html.Events exposing (onCheck, onClick, onDoubleClick)
 import Order exposing (Order)
 import Pane
+import Templates exposing (Template)
 import Turn exposing (Buildable, Cost, Economy, Planet, Product(..), Production, QueueItem)
 
 
@@ -75,6 +76,7 @@ type Msg
     | Down
     | Clear
     | SetLeftovers Bool
+    | Apply Template
 
 
 {-| `products` are what the planet can build.
@@ -114,6 +116,20 @@ update products msg state =
 
         SetLeftovers leftovers ->
             setLeftovers leftovers state
+
+        Apply template ->
+            apply products template state
+
+
+{-| The automatic orders of the template take the place of those of the queue, after the rest. A race may not build some of them.
+-}
+apply : List Buildable -> Template -> State -> State
+apply products template state =
+    let
+        items =
+            List.filter (.auto >> not) state.items ++ List.filter (\item -> List.any (same item) products) template.items
+    in
+    { state | items = items, leftovers = template.leftovers } |> selectLine state.line
 
 
 setLeftovers : Bool -> State -> State
@@ -257,6 +273,8 @@ type alias Config msg =
     , cancel : msg
     , previous : Maybe msg
     , next : Maybe msg
+    , templates : List Template
+    , customize : msg
     }
 
 
@@ -333,6 +351,7 @@ view config planet economy state =
             [ input [ type_ "checkbox", class "checkbox checkbox-sm", checked state.leftovers, onCheck (SetLeftovers >> config.change) ] []
             , text "Contribute only leftover resources to research"
             ]
+        , viewTemplates config
         , div [ class "flex flex-wrap justify-end gap-2" ]
             [ neighbour "Prev" config.previous
             , neighbour "Next" config.next
@@ -340,6 +359,21 @@ view config planet economy state =
             , button [ type_ "button", class "btn btn-sm", onClick config.cancel ] [ text "Cancel" ]
             ]
         ]
+
+
+{-| The menu of the blue diamond in the original.
+-}
+viewTemplates : Config msg -> Html msg
+viewTemplates { change, templates, customize } =
+    let
+        action name msg =
+            button [ type_ "button", class "btn btn-sm", onClick msg ] [ text name ]
+    in
+    div [ class "flex flex-wrap gap-1 items-center", attribute "role" "group", attribute "aria-label" "Production templates" ]
+        (span [ class "opacity-70 mr-1" ] [ text "Apply or define a production template" ]
+            :: List.map (\template -> action template.name (change (Apply template))) templates
+            ++ [ action "<Customize>" customize ]
+        )
 
 
 isShip : Product -> Bool

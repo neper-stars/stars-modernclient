@@ -74,6 +74,18 @@ suite =
                 start [ factories 8, ships 1 ] 2
                     |> play [ SetAmount 10, AddThis factory, Add, AddThis ( StarbaseDesign 1, False ), Add ]
                     |> Expect.equal ( [ factories 8, ships 1, factories 7, { product = StarbaseDesign 1, auto = False, count = 1 } ], 4 )
+        , test "a template replaces the automatic orders, at the end and only with what the planet can build" <|
+            \() ->
+                let
+                    auto name count =
+                        { product = Structure name, auto = True, count = count }
+
+                    template =
+                        { name = "", items = [ auto "alchemy" 1, auto "mine" 9, auto "factory" 7 ], leftovers = True }
+                in
+                start [ auto "factory" 3, ships 1, auto "alchemy" 1, factories 2 ] 4
+                    |> play [ Apply template ]
+                    |> Expect.equal ( [ ships 1, factories 2, auto "alchemy" 1, auto "factory" 7 ], 4 )
         , test "a line has a limit too" <|
             \() ->
                 start [ ships 1000 ] 1

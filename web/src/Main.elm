@@ -32,6 +32,7 @@ import ShipTransfer
 import Summary
 import Task
 import Technologies
+import Templates exposing (Templates)
 import Toolbar
 import Turn exposing (Economy, Planet, Turn)
 
@@ -112,12 +113,14 @@ type Dialog
     | RenameDialog { fleet : Int, before : String, name : String }
 
 
-{-| The planet as it was when the dialog opened, and what the player did since.
+{-| The planet as it was when the dialog opened, and what the player did since. `editor` is there while they change the
+templates.
 -}
 type alias Producing =
     { planet : Planet
     , economy : Economy
     , state : Production.State
+    , editor : Maybe Templates.Editor
     }
 
 
@@ -142,6 +145,7 @@ type alias Game =
     , map : Map.Model
     , messages : Messages.State
     , waypoint : Int
+    , templates : Templates
     }
 
 
@@ -181,6 +185,10 @@ type Msg
     | Submit
     | OpenProduction Planet
     | ChangeProduction Production.Msg
+    | OpenTemplates
+    | ChangeTemplates Templates.Msg
+    | AcceptTemplates
+    | CloseTemplates
     | OpenCargo Turn.Fleet Object
     | ChangeCargo Cargo.Msg
     | OpenShips Turn.Fleet (Maybe Turn.Fleet)
@@ -421,7 +429,7 @@ update msg model =
         OpenProduction { id } ->
             case model.game |> Maybe.andThen (.turn >> Turn.planetWith id) |> Maybe.andThen (\planet -> planet.economy |> Maybe.map (Tuple.pair planet)) of
                 Just ( planet, economy ) ->
-                    ( { model | dialog = ProductionDialog { planet = planet, economy = economy, state = Production.init economy } }, focusDialog )
+                    ( { model | dialog = ProductionDialog { planet = planet, economy = economy, state = Production.init economy, editor = Nothing } }, focusDialog )
 
                 Nothing ->
                     ( model, Cmd.none )
@@ -433,6 +441,28 @@ update msg model =
 
                 _ ->
                     ( model, Cmd.none )
+
+        OpenTemplates ->
+            changeEditor (\_ -> model.game |> Maybe.map (.templates >> Templates.edit)) model
+
+        ChangeTemplates change ->
+            changeEditor (\{ editor, state } -> Maybe.map (Templates.update state change) editor) model
+
+        AcceptTemplates ->
+            case ( model.dialog, model.game ) of
+                ( ProductionDialog producing, Just game ) ->
+                    save
+                        { model
+                            | dialog = ProductionDialog { producing | editor = Nothing }
+                            , game = Just { game | templates = producing.editor |> Maybe.map .templates |> Maybe.withDefault game.templates }
+                        }
+                        |> Tuple.mapSecond (\saving -> Cmd.batch [ saving, focusDialog ])
+
+                _ ->
+                    ( model, Cmd.none )
+
+        CloseTemplates ->
+            changeEditor (\_ -> Nothing) model
 
         OpenCargo fleet object ->
             openFleetDialog msg fleet (\turn present -> Object.refresh turn object |> Maybe.andThen (Cargo.init turn present) |> Maybe.map CargoDialog) model
@@ -515,7 +545,7 @@ update msg model =
 open : Turn -> Result String Draft -> Model -> ( Model, Cmd Msg )
 open turn saved model =
     let
-        { settings, place, filters } =
+        { settings, place, filters, templates } =
             Settings.Storage.open turn model.saved
 
         ( map, cmd ) =
@@ -529,6 +559,7 @@ open turn saved model =
             , map = map
             , messages = Messages.init filters turn.messages
             , waypoint = 0
+            , templates = templates
             }
 
         ( opened, previewing ) =
@@ -909,6 +940,31 @@ ordersOfDialog dialog =
             []
 
 
+{-| Another window in the place of the dialog: the keys go to it.
+-}
+changeEditor : (Producing -> Maybe Templates.Editor) -> Model -> ( Model, Cmd Msg )
+changeEditor toEditor model =
+    case model.dialog of
+        ProductionDialog producing ->
+            let
+                editor =
+                    toEditor producing
+
+                window =
+                    Maybe.map (.naming >> (/=) Nothing)
+            in
+            ( { model | dialog = ProductionDialog { producing | editor = editor } }
+            , if window editor == window producing.editor then
+                Cmd.none
+
+              else
+                focusDialog
+            )
+
+        _ ->
+            ( model, Cmd.none )
+
+
 {-| Its dialog needs the turn with the last orders.
 -}
 openFleetDialog : Msg -> Turn.Fleet -> (Turn -> Turn.Fleet -> Maybe Dialog) -> Model -> ( Model, Cmd Msg )
@@ -980,10 +1036,10 @@ setMap map game =
 save : Model -> ( Model, Cmd Msg )
 save model =
     case model.game of
-        Just { turn, map, messages } ->
+        Just { turn, map, messages, templates } ->
             let
                 saved =
-                    Settings.Storage.remember turn { settings = model.settings, place = Map.place map, filters = messages.filters } model.saved
+                    Settings.Storage.remember turn { settings = model.settings, place = Map.place map, filters = messages.filters, templates = templates } model.saved
             in
             ( { model | saved = saved }, Bridge.saveSettings (Settings.Storage.encode saved) )
 
@@ -1192,7 +1248,7 @@ viewDialog model game =
         RenameDialog { name } ->
             Rename.view { title = "Rename Fleet", change = ChangeName, ok = AcceptDialog, cancel = CloseDialog } name
 
-        ProductionDialog { planet, economy, state } ->
+        ProductionDialog { planet, economy, state, editor } ->
             let
                 now =
                     Turn.planetWith planet.id game.turn |> Maybe.withDefault planet
@@ -1211,7 +1267,23 @@ viewDialog model game =
                 present =
                     Maybe.withDefault economy now.economy
             in
-            Production.view { change = ChangeProduction, ok = AcceptDialog, cancel = CloseDialog, previous = goTo previous, next = goTo next } planet present state
+            case editor of
+                Just customizing ->
+                    Templates.view { change = ChangeTemplates, ok = AcceptTemplates, cancel = CloseTemplates, nameOf = Turn.nameIn present } customizing
+
+                Nothing ->
+                    Production.view
+                        { change = ChangeProduction
+                        , ok = AcceptDialog
+                        , cancel = CloseDialog
+                        , previous = goTo previous
+                        , next = goTo next
+                        , templates = Templates.all game.templates
+                        , customize = OpenTemplates
+                        }
+                        planet
+                        present
+                        state
 
 
 viewOpen : Model -> String -> Html Msg

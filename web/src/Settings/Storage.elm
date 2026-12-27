@@ -1,7 +1,7 @@
 module Settings.Storage exposing (Saved, decode, encode, open, remember)
 
-{-| The settings as JSON, to find them again next time, and what is only for a game: the chosen designs, and the
-place of the map.
+{-| The settings as JSON, to find them again next time, and what is only for a game: the chosen designs, the
+place of the map, and the production templates.
 
 What cannot be read gets its first value, alone: the settings of an older or newer version of the client are still
 good for the rest.
@@ -14,6 +14,7 @@ import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
 import Map.Viewport exposing (Place)
 import Settings exposing (Settings, View(..))
+import Templates exposing (Templates)
 import Turn exposing (Relation(..), ShipClass(..), Turn)
 
 
@@ -31,6 +32,7 @@ type alias Game =
     , designs : Choice Int
     , place : Maybe Place
     , filters : Dict Int Bool
+    , templates : Templates
     }
 
 
@@ -41,21 +43,21 @@ keyOf turn =
     turn.id ++ "/" ++ String.fromInt turn.player
 
 
-{-| The settings for a game, where its map was, and the filters of its messages.
+{-| The settings for a game, where its map was, the filters of its messages, and its templates.
 -}
-open : Turn -> Saved -> { settings : Settings, place : Maybe Place, filters : Dict Int Bool }
+open : Turn -> Saved -> { settings : Settings, place : Maybe Place, filters : Dict Int Bool, templates : Templates }
 open turn { settings, games } =
     case List.filter (\game -> game.key == keyOf turn) games of
         game :: _ ->
-            { settings = { settings | designFilter = game.designFilter, designs = game.designs }, place = game.place, filters = game.filters }
+            { settings = { settings | designFilter = game.designFilter, designs = game.designs }, place = game.place, filters = game.filters, templates = game.templates }
 
         [] ->
-            { settings = { settings | designFilter = Settings.init.designFilter, designs = Settings.init.designs }, place = Nothing, filters = Dict.empty }
+            { settings = { settings | designFilter = Settings.init.designFilter, designs = Settings.init.designs }, place = Nothing, filters = Dict.empty, templates = Templates.init }
 
 
 {-| The last games come first.
 -}
-remember : Turn -> { settings : Settings, place : Maybe Place, filters : Dict Int Bool } -> Saved -> Saved
+remember : Turn -> { settings : Settings, place : Maybe Place, filters : Dict Int Bool, templates : Templates } -> Saved -> Saved
 remember turn state { games } =
     let
         settings =
@@ -63,7 +65,7 @@ remember turn state { games } =
     in
     { settings = settings
     , games =
-        { key = keyOf turn, designFilter = settings.designFilter, designs = settings.designs, place = state.place, filters = state.filters }
+        { key = keyOf turn, designFilter = settings.designFilter, designs = settings.designs, place = state.place, filters = state.filters, templates = state.templates }
             :: List.filter (\game -> game.key /= keyOf turn) games
             |> List.take mostGames
     }
@@ -101,6 +103,7 @@ encodeGame game =
         , ( "designs", Choice.encode Encode.int game.designs )
         , ( "place", game.place |> Maybe.map encodePlace |> Maybe.withDefault Encode.null )
         , ( "filters", Dict.toList game.filters |> Encode.list (\( topic, filtered ) -> Encode.object [ ( "topic", Encode.int topic ), ( "filtered", Encode.bool filtered ) ]) )
+        , ( "templates", Templates.encode game.templates )
         ]
 
 
@@ -119,12 +122,13 @@ decode value =
 decodeGame : Decode.Value -> Maybe Game
 decodeGame =
     Decode.decodeValue
-        (Decode.map5 Game
+        (Decode.map6 Game
             (Decode.field "key" Decode.string)
             (Decode.field "designFilter" Decode.bool)
             (Decode.field "designs" (Choice.decoder Decode.int))
             (Decode.field "place" (Decode.nullable place))
             (Decode.oneOf [ Decode.field "filters" filters, Decode.succeed Dict.empty ])
+            (Decode.oneOf [ Decode.field "templates" Templates.decoder, Decode.succeed Templates.init ])
         )
         >> Result.toMaybe
 

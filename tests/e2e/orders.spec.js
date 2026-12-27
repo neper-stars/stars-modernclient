@@ -86,3 +86,54 @@ test("production: nothing is ordered before OK", async ({ page }) => {
   await expect(tab(page, "Orders")).toBeVisible();
   await expect(pane.getByText("--- Queue is Empty ---")).toHaveCount(0);
 });
+
+test("production templates: automatic orders for the queues of a game", async ({ page }) => {
+  await page.goto("/");
+  await open(page);
+  const pane = page.getByRole("region", { name: "Command pane" });
+  const change = pane.getByRole("button", { name: "Change" });
+  await change.click();
+  const dialog = page.getByRole("dialog");
+  const queue = dialog.getByRole("list", { name: "Production Queue" });
+  const products = dialog.getByRole("list", { name: "Products" });
+  const templates = dialog.getByRole("group", { name: "Production templates" });
+  const add = async (name) => {
+    await products.getByRole("button", { name, exact: true }).click();
+    await dialog.getByRole("button", { name: "Add ->" }).click();
+  };
+  await dialog.getByRole("button", { name: "Clear" }).click();
+  await add("Mineral Alchemy");
+  await add("Factories (Auto Build)");
+  await add("Mines (Auto Build)");
+  await dialog.getByLabel("Contribute only leftover resources to research").check();
+  await templates.getByRole("button", { name: "<Customize>" }).click();
+  await expect(dialog).toHaveAttribute("aria-label", "Customize Production Templates");
+  await expect(dialog.getByText("<No Auto Build Orders>")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Delete" })).toBeDisabled();
+  await dialog.getByRole("radio", { name: "<Unused 3>" }).check();
+  await dialog.getByRole("button", { name: "Import" }).click();
+  await expect(dialog.getByLabel("New Name:")).toHaveValue("Custom #2");
+  await dialog.getByLabel("New Name:").fill("New colony");
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("radio", { name: "New colony" })).toBeChecked();
+  await expect(dialog.getByRole("listitem")).toHaveText(["1 Factories (Auto)", "1 Mines (Auto)"]);
+  await expect(dialog.getByText("Don't contribute to research")).toBeVisible();
+  await dialog.getByRole("button", { name: "OK" }).click();
+
+  // The first template has nothing: only the automatic orders go
+  await templates.getByRole("button", { name: "<Default>" }).click();
+  await expect(queue.getByRole("button")).toHaveCount(2);
+  await expect(dialog.getByLabel("Contribute only leftover resources to research")).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  // The same browser finds them again for this game
+  await page.reload();
+  await open(page);
+  await change.click();
+  await templates.getByRole("button", { name: "New colony" }).click();
+  await expect(queue.getByRole("button", { name: "1 Factories (Auto)" })).toBeVisible();
+  await expect(queue.getByRole("button", { name: "1 Mines (Auto)" })).toBeVisible();
+  await expect(dialog.getByLabel("Contribute only leftover resources to research")).toBeChecked();
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(tab(page, "Orders (2)")).toBeVisible();
+});
