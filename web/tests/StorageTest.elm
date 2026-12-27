@@ -8,6 +8,7 @@ import Json.Decode as Decode
 import Json.Encode as Encode
 import Settings exposing (Settings, View(..))
 import Settings.Storage as Storage exposing (Saved)
+import Slots
 import Templates
 import Test exposing (Test, describe, test)
 import Turn exposing (Product(..), Relation(..), ShipClass(..), Turn)
@@ -91,9 +92,9 @@ suite =
 
                             templates =
                                 Templates.edit turn.colonies Templates.init
-                                    |> Templates.update { items = [], leftovers = False } (Templates.Choose 2)
-                                    |> Templates.update { items = [], leftovers = False } Templates.Import
-                                    |> Templates.update { items = [ { product = Structure "mine", auto = True, count = 50 } ], leftovers = True } Templates.AcceptName
+                                    |> Templates.update { items = [], leftovers = False } (Slots.Choose 2)
+                                    |> Templates.update { items = [], leftovers = False } Slots.Import
+                                    |> Templates.update { items = [ { product = Structure "mine", auto = True, count = 50 } ], leftovers = True } Slots.AcceptName
                                     |> Templates.order turn.colonies
                                     |> Tuple.first
 

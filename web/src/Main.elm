@@ -29,6 +29,7 @@ import Scores
 import Settings exposing (Settings)
 import Settings.Storage exposing (Saved)
 import ShipTransfer
+import Slots
 import Summary
 import Task
 import Technologies
@@ -186,7 +187,7 @@ type Msg
     | OpenProduction Planet
     | ChangeProduction Production.Msg
     | OpenTemplates
-    | ChangeTemplates Templates.Msg
+    | ChangeTemplates Slots.Msg
     | AcceptTemplates
     | CloseTemplates
     | OpenCargo Turn.Fleet Object
@@ -953,7 +954,7 @@ changeEditor toEditor model =
                     toEditor producing
 
                 window =
-                    Maybe.map (.naming >> (/=) Nothing)
+                    Maybe.map (.slots >> Slots.isNaming)
             in
             ( { model | dialog = ProductionDialog { producing | editor = editor } }
             , if window editor == window producing.editor then
