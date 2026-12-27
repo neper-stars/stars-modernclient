@@ -54,7 +54,11 @@ planets, fleets and scanners. Minefields, packets, salvage, wormholes and trader
 
 ## Phase 2: see everything (L)
 
-- [ ] Command pane (read-only), messages, reports, technologies, race, scores.
+- [x] Economy of our planets (resources, capacity, installations, defenses, mass driver, route, production), compared with
+      the reports of the original engine. In the summary, and in a report of planets that sorts and selects on the map.
+- [ ] Fleets: tasks, battle plan, mass, time of arrival; their report, and the one of the fleets of others.
+- [ ] Which lines of production can be built, and when: needs `forecast` (phase 3).
+- [ ] Command pane (read-only), messages, reports of battles, technologies, race, scores.
 - [x] Memory of old reports, from the history (`.h`) of the original: optional file, `engine/legacy/history.go`.
 - [ ] The same with neper, that has no `.h`: from the earlier turns, or given by neper with the turn (N5).
 - [ ] `neper.js` adapter, read-only (request N5, turns). Then the same in astrum (request A1).

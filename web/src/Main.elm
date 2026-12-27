@@ -2,14 +2,15 @@ module Main exposing (main)
 
 import Bridge exposing (RequestId)
 import Browser
-import Html exposing (Html, aside, button, div, h1, header, main_, p, text)
-import Html.Attributes exposing (attribute, class, disabled)
+import Html exposing (Html, aside, button, div, h1, header, main_, nav, p, text)
+import Html.Attributes exposing (attribute, class, classList, disabled)
 import Html.Events exposing (onClick)
 import Html.Lazy
 import Json.Decode as Decode
 import Keyboard
 import Map
 import Map.Object as Object exposing (Object)
+import Report
 import Settings exposing (Settings)
 import Settings.Storage exposing (Saved)
 import Summary
@@ -20,7 +21,7 @@ import Turn exposing (Turn)
 main : Program Decode.Value Model Msg
 main =
     Browser.element
-        { init = \saved -> ( { lastRequest = Bridge.first, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing }, Cmd.none )
+        { init = \saved -> ( { lastRequest = Bridge.first, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init }, Cmd.none )
         , update = update
         , subscriptions = subscriptions
         , view = view
@@ -34,7 +35,14 @@ type alias Model =
     , saved : Saved
     , settings : Settings
     , game : Maybe Game
+    , page : Page
+    , report : Report.State
     }
+
+
+type Page
+    = MapPage
+    | PlanetsPage
 
 
 {-| `shown` is the turn without what the settings hide. It is kept because the map is drawn again when it is
@@ -53,6 +61,9 @@ type Msg
     | GotInvalidAnswer String
     | MapMsg Map.Msg
     | Select Object
+    | SelectInReport Object
+    | Show Page
+    | SortReport Report.State
     | SetSettings Settings
     | KeyPressed Keyboard.Action
 
@@ -65,7 +76,14 @@ subscriptions model =
             Sub.none
 
           else
-            Sub.batch [ Sub.map MapMsg Map.subscriptions, Sub.map KeyPressed Keyboard.subscription ]
+            Sub.batch
+                [ Sub.map MapMsg Map.subscriptions
+                , if model.page == MapPage then
+                    Sub.map KeyPressed Keyboard.subscription
+
+                  else
+                    Sub.none
+                ]
         ]
 
 
@@ -124,6 +142,15 @@ update msg model =
 
         Select object ->
             ( { model | game = Maybe.map (\game -> { game | map = Map.select object game.map }) model.game }, Cmd.none )
+
+        SelectInReport object ->
+            update (Select object) { model | page = MapPage } |> Tuple.first |> update (MapMsg Map.reveal)
+
+        Show page ->
+            ( { model | page = page }, Cmd.none )
+
+        SortReport report ->
+            ( { model | report = report }, Cmd.none )
 
         SetSettings settings ->
             save
@@ -196,6 +223,11 @@ view model =
         [ header [ class "flex items-center gap-4 px-4 py-2 bg-base-300" ]
             [ h1 [ class "text-lg font-bold" ]
                 [ text (model.game |> Maybe.map (\{ turn } -> turn.game ++ ", year " ++ String.fromInt turn.year) |> Maybe.withDefault "Stars!") ]
+            , if model.game == Nothing then
+                text ""
+
+              else
+                nav [ class "join" ] [ viewTab model.page MapPage "Map", viewTab model.page PlanetsPage "Planets" ]
             , button [ class "btn btn-primary btn-sm ml-auto", onClick OpenTurn, disabled model.loading ] [ text "Open a turn" ]
             ]
         , model.problem
@@ -203,7 +235,16 @@ view model =
             |> Maybe.withDefault (text "")
         , case model.game of
             Just game ->
-                viewGame model.settings game
+                div [ class "grow min-h-0 relative flex flex-col" ]
+                    [ viewGame model.settings game
+                    , -- Over the map, that keeps its size and its place
+                      case model.page of
+                        MapPage ->
+                            text ""
+
+                        PlanetsPage ->
+                            div [ class "absolute inset-0 z-10" ] [ Report.view SortReport SelectInReport game.turn model.report ]
+                    ]
 
             Nothing ->
                 main_ [ class "p-8 opacity-70" ]
@@ -216,6 +257,23 @@ view model =
                         )
                     ]
         ]
+
+
+viewTab : Page -> Page -> String -> Html Msg
+viewTab current page name =
+    button
+        [ class "join-item btn btn-sm"
+        , classList [ ( "btn-primary", current == page ) ]
+        , attribute "aria-current"
+            (if current == page then
+                "page"
+
+             else
+                "false"
+            )
+        , onClick (Show page)
+        ]
+        [ text name ]
 
 
 viewGame : Settings -> Game -> Html Msg
