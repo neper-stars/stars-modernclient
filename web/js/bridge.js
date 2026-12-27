@@ -6,6 +6,7 @@
  *
  * The functions of the host are described in AGENT/architecture.md. Those used now:
  *   loadTurn(): Promise<Turn>
+ *   choosesTurn: whether loadTurn asks the player for a turn. Otherwise it is called at start
  *   loadSettings(): what saveSettings(settings) got last time, or null
  */
 export function start({ node, host }) {
@@ -13,7 +14,7 @@ export function start({ node, host }) {
     loadTurn: () => host.loadTurn(),
   };
 
-  const app = globalThis.Elm.Main.init({ node, flags: host.loadSettings() });
+  const app = globalThis.Elm.Main.init({ node, flags: { settings: host.loadSettings(), choosesTurn: host.choosesTurn } });
   app.ports.saveSettings.subscribe((settings) => host.saveSettings(settings));
   app.ports.request.subscribe(async ({ id, call }) => {
     try {

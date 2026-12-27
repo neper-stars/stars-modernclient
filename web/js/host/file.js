@@ -39,6 +39,7 @@ async function read(files, pattern, description) {
 
 export function fileHost(engine) {
   return {
+    choosesTurn: true,
     loadSettings,
     saveSettings,
     async loadTurn() {

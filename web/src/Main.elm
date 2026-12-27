@@ -27,15 +27,37 @@ import Turn exposing (Turn)
 main : Program Decode.Value Model Msg
 main =
     Browser.element
-        { init = \saved -> ( { lastRequest = Bridge.first, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init, scores = Scores.init, research = Research.init, technologies = Technologies.init }, Cmd.none )
+        { init = init
         , update = update
         , subscriptions = subscriptions
         , view = view
         }
 
 
+{-| When the host does not let the player choose a turn, it only has one: it opens at start.
+-}
+init : Decode.Value -> ( Model, Cmd Msg )
+init flags =
+    let
+        choosesTurn =
+            Decode.decodeValue (Decode.field "choosesTurn" Decode.bool) flags |> Result.withDefault True
+
+        saved =
+            Decode.decodeValue (Decode.field "settings" Decode.value) flags |> Result.withDefault flags
+
+        model =
+            { choosesTurn = choosesTurn, lastRequest = Bridge.first, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init, scores = Scores.init, research = Research.init, technologies = Technologies.init }
+    in
+    if choosesTurn then
+        ( model, Cmd.none )
+
+    else
+        update OpenTurn model
+
+
 type alias Model =
-    { lastRequest : RequestId
+    { choosesTurn : Bool
+    , lastRequest : RequestId
     , loading : Bool
     , problem : Maybe String
     , saved : Saved
@@ -326,7 +348,14 @@ view model =
 
               else
                 nav [ class "join max-md:order-last max-w-full overflow-x-auto" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets", viewTab model.page (ReportPage Report.Battles) "Battles", viewTab model.page ScoresPage "Score", viewTab model.page ResearchPage "Research", viewTab model.page TechnologiesPage "Technology Browser", viewTab model.page RacePage "Race" ]
-            , button [ class "btn btn-primary btn-sm ml-auto", onClick OpenTurn, disabled model.loading ] [ text "Open..." ]
+            , if model.choosesTurn then
+                viewOpen model "Open..."
+
+              else if model.problem /= Nothing then
+                viewOpen model "Retry"
+
+              else
+                text ""
             ]
         , model.problem
             |> Maybe.map (\message -> p [ class "alert alert-error rounded-none", attribute "role" "alert" ] [ text message ])
@@ -362,11 +391,19 @@ view model =
                         (if model.loading then
                             "Loading game..."
 
+                         else if not model.choosesTurn then
+                            ""
+
                          else
                             "Choose the map (.xy) and the turn (.m1 to .m16) of a game. Add your history (.h1 to .h16) for the reports of the earlier years."
                         )
                     ]
         ]
+
+
+viewOpen : Model -> String -> Html Msg
+viewOpen model name =
+    button [ class "btn btn-primary btn-sm ml-auto", onClick OpenTurn, disabled model.loading ] [ text name ]
 
 
 viewTab : Page -> Page -> String -> Html Msg

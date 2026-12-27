@@ -89,6 +89,7 @@ states and orders, never bytes.
 
 | Function | `neper.js`, in the browser and in astrum |
 |----------|-------|
+| `choosesTurn` | `false`: the turn opens at start |
 | `loadTurn()` | turn as JSON (request N5) |
 | `loadHistory(year)` | turn of another year as JSON (request N5) |
 | `loadDraft()` / `saveDraft(json)` | `localStorage` |
@@ -103,10 +104,12 @@ have the same. `legacy` adds the places of the planets. When neper gives turns, 
 A second adapter, `file.js`, opens files of the original game with a file picker. It serves for development
 until neper gives turns as JSON, and will be deleted with `engine/legacy`. It cannot submit.
 
-How astrum shows the client (pages of neper in its window, or its own copy) is to be designed with the first
-integration. Prefer the pages of neper: nothing to release twice, and one lobby.
+neper serves the client at `/play/?session=ID` (`mise r build:neper`, page `play.html`), and astrum shows this page in
+a frame. So the client always reads the format of its server, and nothing is released twice.
 
-In neper, the token lasts 5 minutes: keep it in memory and refresh it. Do not store the API key.
+In neper, the token lasts 5 minutes. The page has no way to sign in yet (see [lobby.md](lobby.md)): for each call it
+asks the window around it for a token, with `postMessage` (`host/frame.js`). astrum is signed in and answers with the
+token that it refreshes, only to the origin of the server. The page never gets the API key and stores nothing secret.
 
 This contract is only about playing a turn. In neper, the pages around it (account, sessions, races...)
 are astrum's Elm code with a web version of its ports: see [lobby.md](lobby.md).

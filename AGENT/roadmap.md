@@ -81,8 +81,12 @@ planets, fleets and scanners. Minefields, packets, salvage, wormholes and trader
 - [x] Race (2026-12-27): all the pages of the original's "View Race" on one. The advantage points and the odds of
       habitable planets are those of the original engine.
 - [x] Memory of old reports, from the history (`.h`) of the original: optional file, `engine/legacy/history.go`.
-- [ ] The same with neper, that has no `.h`: from the earlier turns, or given by neper with the turn (N5).
-- [ ] `neper.js` adapter, read-only (request N5, turns). Then the same in astrum (request A1).
+- [x] The same with neper, that has no `.h`: `legacy.LoadAfter`, from the earlier turns. Compared with the `.h` that the
+      original engine writes: the same for 82 years of two players (2026-12-27). The message filters are not in it: ours
+      are kept with the settings.
+- [x] `neper.js` adapter, read-only (request N5, turns).
+- [ ] astrum opens it (request A1). To check on Windows: its web view is made with Chromium, that can refuse to show a server of the local network
+      in a frame (`ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS`).
 
 Exit: a player can follow a complete game without opening the original, except to give orders.
 

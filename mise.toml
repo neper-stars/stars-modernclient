@@ -55,6 +55,18 @@ mkdir -p dist
 cp -r web/static/. web/js node_modules/elm-canvas/elm-canvas.js dist/
 """
 
+[tasks."build:neper"]
+description = "Build what neper serves at /play/, in build/neper"
+depends = ["build"]
+run = """
+rm -rf build/neper
+mkdir -p build/neper/js
+cp dist/play.html build/neper/index.html
+cp dist/styles.css dist/elm.js dist/elm-canvas.js build/neper/
+cp -r dist/js/. build/neper/js/
+rm build/neper/js/host/file.js build/neper/js/engine.js
+"""
+
 [tasks.serve]
 description = "Build the client and open it at http://127.0.0.1:4170"
 depends = ["build"]

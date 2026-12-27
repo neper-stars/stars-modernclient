@@ -82,8 +82,8 @@ Decided by the user:
 - **No limit of the original in `engine/game` or in Elm**: not the number of players, planets, designs or
   fields of research. What exists is named (`"weapons"`), not numbered, and comes with the game.
 
-- **Do not modify neper, astrum, stars, stars-bot or craig-stars from here.** Add what is needed to
-  requests.md and ask the user.
+- **neper and astrum can be changed for what is in requests.md** (user, 2026-12-27): on a local branch there, with tests
+  and a changelog entry. Never push nor release. Do not modify stars, stars-bot or craig-stars: ask the user.
 - **Fix the bugs of houston in houston**, not around them (2026-12-27): on a branch there, with a test and a changelog
   entry, merged into its `master`. The user releases it. Until then, `go.mod` has
   `replace github.com/neper-stars/houston => ../houston`. **What is missing in houston and blocks the client is added
