@@ -219,8 +219,8 @@ func economy(where string, row map[string]string, turn *game.Turn, p game.Planet
 	e := p.Economy
 	check("economy: resources", where, row["Resources"], strconv.Itoa(e.Resources))
 	capacity := 0
-	if e.MaxPopulation > 0 {
-		capacity = min(999, (p.Population*100+e.MaxPopulation/2)/e.MaxPopulation)
+	if p.MaxPopulation > 0 {
+		capacity = min(999, (p.Population*100+p.MaxPopulation/2)/p.MaxPopulation)
 	}
 	check("economy: capacity", where, row["Cap"], strconv.Itoa(capacity))
 	// The original forgets the zero of 5.07%

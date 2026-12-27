@@ -397,7 +397,7 @@ type PlanetId
 
 
 {-| `reported` is the year of what the player knows, and `mined` what their mines and fleets will extract until next
-year.
+year. `maxPopulation` is for the colonists of the player, and 0 when the planet was never scanned.
 -}
 type alias Planet =
     { position : Point
@@ -409,6 +409,8 @@ type alias Planet =
     , starbase : Bool
     , starbaseDesign : String
     , population : Int
+    , maxPopulation : Int
+    , defensesSeen : Maybe Int
     , value : Maybe Int
     , terraformed : Maybe Terraformed
     , environment : Maybe Environment
@@ -452,8 +454,8 @@ what the player can add to the queue.
 -}
 type alias Economy =
     { resources : Int
+    , growth : Int
     , available : Int
-    , maxPopulation : Int
     , orbital : Bool
     , operatingMines : Int
     , maxMines : Int
@@ -843,8 +845,8 @@ planetWith id turn =
 
 {-| How full a planet is, in percent, as in the original.
 -}
-capacity : Planet -> Economy -> Int
-capacity { population } { maxPopulation } =
+capacity : Planet -> Int
+capacity { population, maxPopulation } =
     if maxPopulation <= 0 then
         0
 
@@ -889,7 +891,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    22
+    23
 
 
 decoder : Decoder Turn
@@ -1188,6 +1190,8 @@ planet =
         |> field "starbase" Decode.bool
         |> field "starbaseDesign" Decode.string
         |> field "population" Decode.int
+        |> field "maxPopulation" Decode.int
+        |> field "defensesSeen" (Decode.nullable Decode.int)
         |> field "value" (Decode.nullable Decode.int)
         |> field "terraformed" (Decode.nullable terraformed)
         |> field "environment" (Decode.nullable environment)
@@ -1202,8 +1206,8 @@ economy : Decoder Economy
 economy =
     Decode.succeed Economy
         |> field "resources" Decode.int
+        |> field "growth" Decode.int
         |> field "available" Decode.int
-        |> field "maxPopulation" Decode.int
         |> field "orbital" Decode.bool
         |> field "operatingMines" Decode.int
         |> field "maxMines" Decode.int

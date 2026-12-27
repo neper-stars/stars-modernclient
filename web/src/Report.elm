@@ -305,7 +305,7 @@ planetColumns turn =
     [ Table.words "Planet Name" "" (.planet >> .name)
     , Table.words "Starbase" "" (.planet >> .starbaseDesign)
     , Table.amount "Population" "Current population." (.planet >> .population) number
-    , Table.amount "Cap" "Percentage of planetary population capacity." (\{ planet, economy } -> Turn.capacity planet economy) percent
+    , Table.amount "Cap" "Percentage of planetary population capacity." (.planet >> Turn.capacity) percent
     , { name = "Value"
       , description = "Shows the maximum population percentage relative to maximum growth under optimal conditions (100%). An accompanying number in parentheses indicates the value after terraforming using your current technology."
       , numeric = True

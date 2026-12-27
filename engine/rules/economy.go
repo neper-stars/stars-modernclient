@@ -10,6 +10,8 @@ import (
 func completeEconomy(p *game.Planet, race Race) {
 	e, planet := p.Economy, planetOf(p)
 	e.Resources = planet.resources(race)
+	growth, _ := planet.growth(race)
+	e.Growth = growth * hundred
 	e.OperatingMines = planet.operatingMines(race)
 	working := min(planet.Defenses, e.MaxDefenses)
 	if race.AlternateReality {

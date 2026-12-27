@@ -47,6 +47,12 @@ test("cargo goes from a planet to a fleet, then to another one", async ({ page }
   await page.keyboard.press("Escape");
   await expect(colonists).toHaveText("25kT");
   await orders(1);
+
+  // The planet has them no more
+  await pane.getByRole("button", { name: "Goto" }).click();
+  const summary = page.getByRole("complementary");
+  await summary.getByText("Population", { exact: true }).click();
+  await expect(summary).toContainText(/Your population on Hurl will (grow by [\d,]+ to [\d,]+|not grow) next year\./);
 });
 
 test("fleets are merged, split and renamed", async ({ page }) => {

@@ -30,7 +30,7 @@ test("selects on the map, moves and zooms", async ({ page }) => {
   const sparta = await place(1201, 1307);
   await map.click({ position: sparta });
   await expect(page.getByRole("complementary").getByRole("heading", { name: "Sparta" })).toBeVisible();
-  await expect(page.getByRole("complementary").getByText("134,000")).toBeVisible();
+  await expect(page.getByRole("complementary").getByText("134,000", { exact: true })).toBeVisible();
   // As on the screen of the original game
   for (const text of ["69% (76%)", "4.88g", "64°C", "23mR"]) await expect(page.getByText(text, { exact: true })).toBeVisible();
 

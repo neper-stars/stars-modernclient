@@ -31,10 +31,10 @@ func small() *game.Turn {
 	engine := &game.Engine{Count: 1, Needed: 1, Burns: []int{0, 0, 25, 100, 100, 100, 180, 500, 800, 900, 1080}}
 	own := func(id, x int, gate *game.Stargate) game.Planet {
 		return game.Planet{
-			ID: id, Name: "Own", Point: at(x), Owner: to(0), Reported: to(2400), Population: 100_000, Value: to(100),
+			ID: id, Name: "Own", Point: at(x), Owner: to(0), Reported: to(2400), Population: 100_000, MaxPopulation: 1_000_000, Value: to(100),
 			Surface: &game.Minerals{Ironium: 100, Boranium: 100, Germanium: 100}, Concentration: &game.Minerals{Ironium: 50, Boranium: 50, Germanium: 50},
 			Installations: &game.Installations{Mines: 10, Factories: 10},
-			Economy:       &game.Economy{MaxPopulation: 1_000_000, Starbase: &game.Starbase{Dock: to(0), Gate: gate}, Plan: game.Plan{Queue: []game.Production{}}},
+			Economy:       &game.Economy{Starbase: &game.Starbase{Dock: to(0), Gate: gate}, Plan: game.Plan{Queue: []game.Production{}}},
 		}
 	}
 	fleet := func(number, colonists int, ships ...game.Squadron) game.Fleet {

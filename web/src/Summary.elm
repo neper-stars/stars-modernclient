@@ -10,6 +10,7 @@ import Html.Events exposing (onClick)
 import Map.Object as Object exposing (Object)
 import Orders
 import Pane
+import Population
 import Turn exposing (Cargo, Environment, Fleet, Minerals, Orders, Planet, PlanetId(..), Point, Race, Range, Terraformed, Turn)
 
 
@@ -102,14 +103,16 @@ planetDetails scale turn planet =
         Just year ->
             div [ class "flex flex-col gap-4" ]
                 [ report (turn.year - year)
-                , Pane.rows
-                    (List.filterMap identity
-                        [ Maybe.map (\owner -> ( "Owner", Turn.playerName turn owner )) planet.owner
-                        , Maybe.map (\value -> ( "Value", Format.value value planet.terraformed )) planet.value
-                        , Maybe.map (\_ -> ( "Population", population turn planet )) (Maybe.andThen (\_ -> planet.owner) planet.value)
-                        , flag planet.starbase ( "Starbase", planet.starbaseDesign )
-                        ]
-                    )
+                , div []
+                    [ Pane.rows
+                        (List.filterMap identity
+                            [ Maybe.map (\owner -> ( "Owner", Turn.playerName turn owner )) planet.owner
+                            , Maybe.map (\value -> ( "Value", Format.value value planet.terraformed )) planet.value
+                            , flag planet.starbase ( "Starbase", planet.starbaseDesign )
+                            ]
+                        )
+                    , population turn planet
+                    ]
                 , planet.environment |> Maybe.map (environmentBars turn.race planet.terraformed) |> Maybe.withDefault (text "")
                 , if planet.value == Nothing then
                     text ""
@@ -262,13 +265,31 @@ percent value =
     String.fromFloat value ++ "%"
 
 
-population : Turn -> Planet -> String
+{-| A click opens what the original tells in a popup.
+-}
+population : Turn -> Planet -> Html msg
 population turn planet =
-    if planet.owner == Just turn.player then
-        number planet.population
+    let
+        amount =
+            if planet.owner == Nothing then
+                "Uninhabited"
 
-    else
-        "±" ++ number planet.population
+            else if planet.owner == Just turn.player then
+                number planet.population
+
+            else
+                "±" ++ number planet.population
+    in
+    case Population.describe turn planet of
+        [] ->
+            text ""
+
+        sentences ->
+            Html.details []
+                [ Html.summary [ class "flex justify-between cursor-pointer" ]
+                    [ span [ class "opacity-70" ] [ text "Population" ], span [ class "underline decoration-dotted underline-offset-4" ] [ text amount ] ]
+                , div [ class "bg-base-100 rounded-box p-2 my-1 text-sm flex flex-col gap-1" ] (List.map (\sentence -> Html.p [] [ text sentence ]) sentences)
+                ]
 
 
 flag : Bool -> a -> Maybe a

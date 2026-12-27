@@ -79,6 +79,7 @@ func (r reader) planet(p *store.PlanetEntity) game.Planet {
 	if p.CanSeeEnvironment() {
 		value := p.HabitabilityValue(r.store, r.player)
 		planet.Value = &value
+		planet.MaxPopulation = p.MaxPopulation(r.store, r.player)
 		planet.Terraformed = &game.Terraformed{
 			Value: p.TerraformedHabitabilityValue(r.store, r.player), Environment: environment(p.TerraformedEnvironment(r.player)),
 		}
@@ -94,6 +95,7 @@ func (r reader) planet(p *store.PlanetEntity) game.Planet {
 		planet.Economy = r.economy(p)
 	case block != nil && p.Owner >= 0:
 		planet.Population = block.PopEstimate
+		planet.DefensesSeen = defensesSeen(block.DefensesEstimate)
 	}
 	if p.HasStarbase {
 		if d, ok := r.store.StarbaseDesign(p.Owner, p.StarbaseDesign); ok {
@@ -101,6 +103,15 @@ func (r reader) planet(p *store.PlanetEntity) game.Planet {
 		}
 	}
 	return planet
+}
+
+// defensesSeen is the middle of each part of the estimate (PtDisplayPlanetPopInfo in popup.c of the original).
+func defensesSeen(estimate int) *int {
+	coverage := 0
+	if estimate > 0 {
+		coverage = estimate*6 + 3
+	}
+	return &coverage
 }
 
 // surface returns nil for what the player does not see. The file leaves out the minerals when there are none.

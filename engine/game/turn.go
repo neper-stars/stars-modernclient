@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 22
+const Schema = 23
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -454,6 +454,11 @@ type Planet struct {
 	StarbaseDesign string `json:"starbaseDesign"`
 	// Population is exact for the planets of the player, and approximate for others.
 	Population int `json:"population"`
+	// MaxPopulation is how many colonists of the player the planet can support, 0 when it was never scanned.
+	MaxPopulation int `json:"maxPopulation"`
+	// DefensesSeen is about how many bombs the defenses of another player stop, in percent. Nil when nobody has any
+	// reason to look.
+	DefensesSeen *int `json:"defensesSeen"`
 	// Value is what the planet is worth for the race of the player, in percent. Nil
 	// for the planets that were never scanned, like Environment and Concentration.
 	Value *int `json:"value"`
@@ -487,8 +492,9 @@ type Installations struct {
 
 // Economy is what a planet of the player produces, and what it could.
 type Economy struct {
-	Resources     int `json:"resources"` // this year
-	MaxPopulation int `json:"maxPopulation"`
+	Resources int `json:"resources"` // this year
+	// Growth is how many more colonists there will be next year if none comes or leaves. Negative when they die.
+	Growth int `json:"growth"`
 	// Orbital is true for a race that lives in its starbases: its people mine by themselves as OperatingMines, and it
 	// has neither factories nor defenses.
 	Orbital        bool `json:"orbital"`

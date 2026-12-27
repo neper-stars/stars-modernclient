@@ -47,10 +47,9 @@ const (
 // economy is completed by rules.Forecast.
 func (r reader) economy(p *store.PlanetEntity) *game.Economy {
 	e := &game.Economy{
-		Orbital:       r.player.PRT == blocks.PRTAlternateReality,
-		MaxPopulation: p.MaxPopulation(r.store, r.player),
-		MaxDefenses:   p.MaxOperableDefenses(r.store, r.player),
-		Products:      r.products(p),
+		Orbital:     r.player.PRT == blocks.PRTAlternateReality,
+		MaxDefenses: p.MaxOperableDefenses(r.store, r.player),
+		Products:    r.products(p),
 		Fractions: game.Fractions{
 			Population:    p.DeltaPop,
 			Concentration: game.Minerals{Ironium: p.IroniumFraction, Boranium: p.BoraniumFraction, Germanium: p.GermaniumFraction},

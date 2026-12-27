@@ -98,7 +98,7 @@ Exit: a player can follow a complete game without opening the original, except t
 - [x] neper takes them as JSON (request N5).
 - [x] List of orders, undo, drafts, `preview`.
 - [x] Forecast of the queues that the player changes.
-- [ ] Forecast of the population.
+- [x] Forecast of the population, in the summary of a planet: the sentences of the original, and what dies next year.
 - [x] Fuel and time of the routes that the player changes.
       Stargates: the same forecast as the original for each fleet and planet of 324 turns.
 - [x] Production and research.

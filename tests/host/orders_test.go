@@ -153,12 +153,15 @@ func TestPlanetOrders(t *testing.T) {
 	assert.Equal(t, queue, kept)
 	assert.Equal(t, game.Weapons, after.Research.Current)
 
-	mines := planet(t, after, homeworld).Installations.Mines
+	now := planet(t, after, homeworld)
+	assert.Positive(t, now.Economy.Growth)
+	mines := now.Installations.Mines
 	after = p.play(t, game.Order{Production: &game.Queue{Planet: homeworld, Items: []game.QueueItem{
 		{Product: game.Product{Kind: game.ProductMine}, Auto: true, Count: 2},
 	}}})
 	home := planet(t, after, homeworld)
 	assert.Equal(t, mines+2, home.Installations.Mines)
+	assert.Equal(t, now.Population+now.Economy.Growth, home.Population)
 	require.Len(t, home.Economy.Queue, 1, "automatic production stays")
 	assert.True(t, home.Economy.Queue[0].Auto)
 }

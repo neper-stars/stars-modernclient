@@ -170,7 +170,7 @@ const hundred = 100
 func planetOf(p *game.Planet) Planet {
 	economy, plan := p.Economy, &p.Economy.Plan
 	planet := Planet{
-		Population: p.Population / hundred, PopulationRest: economy.Fractions.Population, MaxPopulation: economy.MaxPopulation / hundred,
+		Population: p.Population / hundred, PopulationRest: economy.Fractions.Population, MaxPopulation: p.MaxPopulation / hundred,
 		Homeworld: p.Homeworld, Fractions: mineralsOf(&economy.Fractions.Concentration),
 		Minerals: mineralsOf(p.Surface), Concentrations: mineralsOf(p.Concentration),
 		SendsPackets:          plan.Packets != nil && economy.Starbase != nil && economy.Starbase.Driver > 0,
