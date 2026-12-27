@@ -29,8 +29,8 @@ test("selects on the map, moves and zooms", async ({ page }) => {
 
   const sparta = await place(1201, 1307);
   await map.click({ position: sparta });
-  await expect(page.getByRole("heading", { name: "Sparta" })).toBeVisible();
-  await expect(page.getByText("134,000")).toBeVisible();
+  await expect(page.getByRole("complementary").getByRole("heading", { name: "Sparta" })).toBeVisible();
+  await expect(page.getByRole("complementary").getByText("134,000")).toBeVisible();
   // As on the screen of the original game
   for (const text of ["69% (76%)", "4.88g", "64°C", "23mR"]) await expect(page.getByText(text, { exact: true })).toBeVisible();
 
@@ -61,7 +61,7 @@ test("selects on the map, moves and zooms", async ({ page }) => {
   await page.mouse.up();
   await expect.poll(async () => (await place(1201, 1307)).x).toBeCloseTo(zoomed.x - 150, 3);
   // Moving is not clicking
-  await expect(page.getByRole("heading", { name: "Sparta" })).toBeVisible();
+  await expect(page.getByRole("complementary").getByRole("heading", { name: "Sparta" })).toBeVisible();
 });
 
 test("explains a problem, and can then open another turn", async ({ page }) => {
@@ -80,9 +80,9 @@ test("shows where a mineral packet goes and what it carries", async ({ page }) =
   const map = page.locator("#map[data-scale]");
   const [scale, left, top] = await Promise.all(["scale", "x", "y"].map(async (name) => Number(await map.getAttribute(`data-${name}`))));
   await map.click({ position: { x: left + 1439 * scale, y: top - 1485 * scale } });
-  await expect(page.getByRole("heading", { name: "Mineral Packet" })).toBeVisible();
+  await expect(page.getByRole("complementary").getByRole("heading", { name: "Mineral Packet" })).toBeVisible();
   for (const [name, value] of [["Warp", "7"], ["Destination", "Tsagigla'lal"], ["Ironium", "120 kT"]]) {
-    await expect(page.locator("dt", { hasText: name }).locator("xpath=following-sibling::dd[1]")).toHaveText(value);
+    await expect(page.getByRole("complementary").locator("dt", { hasText: name }).locator("xpath=following-sibling::dd[1]")).toHaveText(value);
   }
 });
 
@@ -95,7 +95,7 @@ test("the history gives the old reports of planets", async ({ page }) => {
   await page.goto("/");
   await open(page, ["map/game.xy", "map/game.m1"]);
   await select(1114, 1365);
-  await expect(page.getByRole("heading", { name: "Doris" })).toBeVisible();
+  await expect(page.getByRole("complementary").getByRole("heading", { name: "Doris" })).toBeVisible();
   await expect(page.getByText("???")).toBeVisible();
 
   await open(page, ["map/game.xy", "map/game.m1", "map/game.h1"]);
@@ -104,7 +104,7 @@ test("the history gives the old reports of planets", async ({ page }) => {
   await expect(page.getByText("Report is 45 years old")).toBeVisible();
   await expect(page.getByText("Gravity")).toBeVisible();
   await select(1201, 1307);
-  await expect(page.getByRole("heading", { name: "Sparta" })).toBeVisible();
+  await expect(page.getByRole("complementary").getByRole("heading", { name: "Sparta" })).toBeVisible();
   await expect(page.getByText("Report is current")).toBeVisible();
 
   await open(page, ["objects/game.xy", "objects/game.m1", "map/game.h1"]);

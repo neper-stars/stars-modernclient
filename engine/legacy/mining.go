@@ -27,11 +27,11 @@ func (r reader) mined(p *store.PlanetEntity) *game.Minerals {
 	total := game.Minerals{}
 	switch {
 	case r.mine(p.Owner) && p.Population > 0:
-		mines, production := r.operatingMines(p), r.player.Production.MineProduction
+		production := r.player.Production.MineProduction
 		if energy {
-			mines, production = int(math.Sqrt(float64(p.Population/colonistsInFile))), normalMining
+			production = normalMining
 		}
-		total = extract(p, mines, production, true)
+		total = extract(p, r.operatingMines(p), production, true)
 	case p.Owner < 0 && p.CanSeeEnvironment():
 	default:
 		return nil
@@ -68,8 +68,12 @@ func extract(p *store.PlanetEntity, mines, production int, inhabited bool) game.
 	return game.Minerals{Ironium: amount(p.IroniumConc), Boranium: amount(p.BoraniumConc), Germanium: amount(p.GermaniumConc)}
 }
 
-// operatingMines is limited by the colonists and by what the planet can support.
+// operatingMines is limited by the colonists and by what the planet can support. The colonists of an Alternate Reality
+// race mine without mines.
 func (r reader) operatingMines(p *store.PlanetEntity) int {
+	if r.player.PRT == blocks.PRTAlternateReality {
+		return int(math.Sqrt(float64(p.Population / colonistsInFile)))
+	}
 	return min(p.Mines, r.maxOperableMines(p))
 }
 

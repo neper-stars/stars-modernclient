@@ -1,4 +1,4 @@
-module Report exposing (Kind(..), State, init, view)
+module Report exposing (Kind(..), State, init, neighbours, view)
 
 {-| The reports of the original: tables that sort, where a name selects on the map.
 -}
@@ -38,33 +38,26 @@ init =
 -}
 view : { sort : State -> msg, select : Object -> msg, show : Point -> msg } -> Turn -> State -> Kind -> Html msg
 view { sort, select, show } turn state kind =
-    let
-        own fleet =
-            fleet.owner == turn.player
-    in
     case kind of
         Planets ->
             Table.view (\planets -> sort { state | planets = planets })
                 (.planet >> Object.Planet >> select)
                 (planetColumns turn)
-                (turn.planets
-                    |> List.filter (\planet -> planet.owner == Just turn.player)
-                    |> List.filterMap (\planet -> Maybe.map2 (PlanetRow planet) planet.installations planet.economy)
-                )
+                (planetRows turn)
                 state.planets
 
         Fleets ->
             Table.view (\fleets -> sort { state | fleets = fleets })
                 (Object.Fleet >> select)
                 (fleetColumns turn)
-                (List.filter own turn.fleets)
+                (ownFleets turn)
                 state.fleets
 
         OthersFleets ->
             Table.view (\othersFleets -> sort { state | othersFleets = othersFleets })
                 (Object.Fleet >> select)
                 (othersFleetColumns turn)
-                (List.filter (own >> not) turn.fleets)
+                (List.filter (\fleet -> fleet.owner /= turn.player) turn.fleets)
                 state.othersFleets
 
         Battles ->
@@ -73,6 +66,58 @@ view { sort, select, show } turn state kind =
                 (battleColumns turn)
                 turn.battles
                 state.battles
+
+
+planetRows : Turn -> List PlanetRow
+planetRows turn =
+    turn.planets
+        |> List.filter (\planet -> planet.owner == Just turn.player)
+        |> List.filterMap (\planet -> Maybe.map2 (PlanetRow planet) planet.installations planet.economy)
+
+
+ownFleets : Turn -> List Fleet
+ownFleets turn =
+    List.filter (\fleet -> fleet.owner == turn.player) turn.fleets
+
+
+{-| The planets, or the fleets, of the player before and after this one: in the order of the report as in the original,
+and without end. Nothing when there is no other.
+-}
+neighbours : Turn -> State -> Object -> ( Maybe Object, Maybe Object )
+neighbours turn state object =
+    let
+        objects =
+            case object of
+                Object.Planet _ ->
+                    Table.sortRows (planetColumns turn) state.planets (planetRows turn) |> List.map (.planet >> Object.Planet)
+
+                Object.Fleet _ ->
+                    Table.sortRows (fleetColumns turn) state.fleets (ownFleets turn) |> List.map Object.Fleet
+
+                _ ->
+                    []
+
+        before =
+            takeWhile ((/=) object) objects
+
+        others =
+            List.drop (List.length before + 1) objects ++ before
+    in
+    ( List.reverse others |> List.head, List.head others )
+
+
+takeWhile : (a -> Bool) -> List a -> List a
+takeWhile wanted list =
+    case list of
+        first :: rest ->
+            if wanted first then
+                first :: takeWhile wanted rest
+
+            else
+                []
+
+        [] ->
+            []
 
 
 {-| The planets of the player always have these.

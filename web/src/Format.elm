@@ -1,4 +1,4 @@
-module Format exposing (age, coverage, gravity, number, production, radiation, schedule, space, temperature, value, waypoint)
+module Format exposing (age, coverage, distance, gravity, number, production, radiation, schedule, space, temperature, value, waypoint)
 
 {-| Numbers as the original game writes them.
 -}
@@ -88,20 +88,31 @@ age years =
         String.fromInt years ++ " years old"
 
 
+{-| Between two places, as PszGetDistance of the original.
+-}
+distance : { x : Int, y : Int } -> { x : Int, y : Int } -> String
+distance a b =
+    let
+        hundredths =
+            round (100 * sqrt (toFloat ((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2)))
+    in
+    String.fromInt (hundredths // 100) ++ "." ++ String.padLeft 2 '0' (String.fromInt (modBy 100 hundredths)) ++ " l.y."
+
+
 {-| From 0 to 100, as in PszCalcGravity of the original: slow near 1g, then fast, and inverted below it.
 -}
 gravity : Int -> String
 gravity level =
     let
-        distance =
+        away =
             abs (level - 50)
 
         above =
-            if distance <= 25 then
-                distance * 4 + 100
+            if away <= 25 then
+                away * 4 + 100
 
             else
-                (distance - 25) * 24 + 200
+                (away - 25) * 24 + 200
 
         hundredths =
             if level < 50 then

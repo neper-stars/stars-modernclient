@@ -43,6 +43,8 @@ const (
 func (r reader) economy(p *store.PlanetEntity) *game.Economy {
 	e := &game.Economy{
 		Resources:             r.store.CResourcesAtPlanet(p, r.player),
+		Orbital:               r.player.PRT == blocks.PRTAlternateReality,
+		OperatingMines:        r.operatingMines(p),
 		MaxPopulation:         p.MaxPopulation(r.store, r.player),
 		MaxMines:              r.maxOperableMines(p),
 		MaxFactories:          r.store.CMaxOperableFactories(p, r.player),
@@ -51,8 +53,18 @@ func (r reader) economy(p *store.PlanetEntity) *game.Economy {
 		Route:                 displayed(p.RouteTarget),
 		Queue:                 r.queue(p),
 	}
-	e.Coverage = r.coverage(min(p.Defenses, e.MaxDefenses))
+	e.Available = e.Resources
+	if !p.NoResearch {
+		e.Available -= (e.Resources*r.playerBlock().ResearchPercentage + 50) / 100
+	}
+	best := r.bestDefense()
+	if p.Defenses > 0 && best != nil {
+		e.Coverage = coverage(best, min(p.Defenses, e.MaxDefenses))
+		e.DefenseType = best.Name
+	}
+	e.Scanner = r.planetScanner(p)
 	if p.HasStarbase {
+		e.Starbase = r.starbase(p)
 		if to := displayed(p.MassDriverDest); to != nil {
 			e.Packets = &game.PacketTarget{Planet: *to, Warp: p.MassDriverWarp}
 		}
@@ -70,14 +82,60 @@ func displayed(number int) *int {
 }
 
 // coverage is what the defenses that work stop, as CalcPctSurvive in produce.c of the original.
-func (r reader) coverage(defenses int) float64 {
-	best := 0
+func coverage(model *data.PlanetaryDefense, defenses int) float64 {
+	return 1 - math.Pow(1-float64(model.DefenseValue)/1000, float64(defenses))
+}
+
+// bestDefense is the model of all the defenses of the player, nil when no technology allows any.
+func (r reader) bestDefense() *data.PlanetaryDefense {
+	var best *data.PlanetaryDefense
 	for id := data.DefenseSDI; id <= data.DefenseNeutronShield; id++ {
-		if d := data.GetPlanetaryDefense(id); d.Tech.CanBuildWith(r.player.Tech) {
-			best = max(best, d.DefenseValue)
+		if d := data.GetPlanetaryDefense(id); d.Tech.CanBuildWith(r.player.Tech) && (best == nil || d.DefenseValue > best.DefenseValue) {
+			best = d
 		}
 	}
-	return 1 - math.Pow(1-float64(best)/1000, float64(defenses))
+	return best
+}
+
+func (r reader) planetScanner(p *store.PlanetEntity) *game.PlanetScanner {
+	scanner := &game.PlanetScanner{}
+	scanner.Normal, scanner.Penetrating = p.GetScannerRanges(r.store)
+	switch {
+	case r.player.PRT == blocks.PRTAlternateReality:
+		scanner.Name = "Organic"
+	case !p.HasScanner():
+		return nil
+	default:
+		best, _ := data.GetBestPlanetaryScanner(r.player.Tech)
+		if r.player.HasLRT(blocks.LRTNoAdvancedScanners) {
+			best, _ = data.GetBestNormalPlanetaryScanner(r.player.Tech)
+		}
+		scanner.Name = best.Name
+	}
+	return scanner
+}
+
+const (
+	// anyDock is the capacity of the docks that build ships of any mass.
+	anyDock = 65535
+	// damageUnits is how the files count the damage of a starbase, for one percent.
+	damageUnits = 5
+)
+
+func (r reader) starbase(p *store.PlanetEntity) *game.Starbase {
+	d, ok := r.store.StarbaseDesign(p.Owner, p.StarbaseDesign)
+	if !ok {
+		return nil
+	}
+	s := &game.Starbase{Armor: d.ArmorFor(r.player), Shields: d.ShieldsFor(r.player)}
+	if dock := d.Hull().CargoCapacity; dock != anyDock {
+		s.Dock = &dock
+	}
+	if p.StarbaseDamage > 0 {
+		s.Damage = max(p.StarbaseDamage, damageUnits) / damageUnits
+	}
+	s.Driver, s.Drivers = d.MassDriver()
+	return s
 }
 
 func (r reader) queue(p *store.PlanetEntity) []game.Production {

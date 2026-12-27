@@ -79,7 +79,7 @@ order cargo action amount =
 
 flight : Waypoint
 flight =
-    { position = { x = 10, y = 20 }, name = "Status", warp = 7, stargate = False, years = Just 2, task = Just Colonize }
+    { position = { x = 10, y = 20 }, name = "Status", warp = 7, stargate = False, years = Just 2, fuel = 0, task = Just Colonize }
 
 
 shows : String -> Maybe Here -> Waypoint -> List String -> Test

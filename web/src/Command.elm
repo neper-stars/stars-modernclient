@@ -1,0 +1,396 @@
+module Command exposing (view)
+
+{-| The command pane of the original: the planet or the fleet of the player that receives the orders. Orders cannot be
+given yet.
+-}
+
+import Format exposing (number)
+import Html exposing (Html, button, dd, div, dl, dt, h2, li, section, span, text, ul)
+import Html.Attributes exposing (attribute, class, classList, disabled)
+import Html.Events exposing (onClick)
+import Map.Object as Object exposing (Object)
+import Orders
+import Pane
+import Turn exposing (Cargo, Economy, Fleet, Installations, Orders, Planet, PlanetId, PlanetScanner, Production, Starbase, Turn, Waypoint)
+
+
+{-| `previous` and `next` are the neighbours of the object in the report. `waypoint` is the selected one: 0 is where the
+fleet is.
+-}
+type alias Config msg =
+    { select : Object -> msg
+    , selectWaypoint : Int -> msg
+    , previous : Maybe Object
+    , next : Maybe Object
+    , waypoint : Int
+    }
+
+
+view : Config msg -> Turn -> Object -> Html msg
+view config turn object =
+    section [ class "flex flex-col gap-4", attribute "aria-label" "Command pane" ]
+        (div []
+            [ h2 [ class "text-lg font-bold" ] [ text (Object.name turn object) ]
+            , div [ class "join w-full" ] [ neighbour config "Prev" config.previous, neighbour config "Next" config.next ]
+            ]
+            :: (case object of
+                    Object.Planet planet ->
+                        Maybe.map2 (planetTiles config turn planet) planet.installations planet.economy |> Maybe.withDefault []
+
+                    Object.Fleet fleet ->
+                        Maybe.map2 (fleetTiles config turn fleet) fleet.orders fleet.cargo |> Maybe.withDefault []
+
+                    _ ->
+                        []
+               )
+        )
+
+
+neighbour : Config msg -> String -> Maybe Object -> Html msg
+neighbour { select } name found =
+    button
+        (class "join-item grow btn btn-sm"
+            :: (case found of
+                    Just object ->
+                        [ onClick (select object) ]
+
+                    Nothing ->
+                        [ disabled True ]
+               )
+        )
+        [ text name ]
+
+
+none : String
+none =
+    "none"
+
+
+
+-- PLANETS
+
+
+planetTiles : Config msg -> Turn -> Planet -> Installations -> Economy -> List (Html msg)
+planetTiles config turn planet installations economy =
+    [ Pane.section "Minerals On Hand"
+        (div [ class "flex flex-col gap-1" ]
+            [ planet.surface
+                |> Maybe.map (\{ ironium, boranium, germanium } -> minerals [ ( "Ironium", ironium ), ( "Boranium", boranium ), ( "Germanium", germanium ) ])
+                |> Maybe.withDefault (text "")
+            , Pane.rows
+                [ ( "Mines"
+                  , if economy.orbital then
+                        number economy.operatingMines
+
+                    else
+                        ofMost installations.mines economy.maxMines
+                  )
+                , ( "Factories", unlessOrbital economy (ofMost installations.factories economy.maxFactories) )
+                ]
+            ]
+        )
+    , Pane.section "Status" (Pane.rows (status planet installations economy))
+    , fleetsHere config "Fleets in Orbit" turn (Object.Planet planet)
+    , Pane.section "Production" (production turn economy)
+    , case economy.starbase of
+        Just starbase ->
+            Pane.section planet.starbaseDesign (Pane.rows (starbaseRows turn economy starbase))
+
+        Nothing ->
+            Pane.section "< no starbase >" (text "")
+    ]
+
+
+{-| As in the original.
+-}
+minerals : List ( String, Int ) -> Html msg
+minerals list =
+    let
+        color name =
+            case name of
+                "Ironium" ->
+                    "text-blue-400"
+
+                "Boranium" ->
+                    "text-green-400"
+
+                "Germanium" ->
+                    "text-yellow-300"
+
+                _ ->
+                    ""
+    in
+    dl [ class "grid grid-cols-2" ]
+        (List.concatMap (\( name, amount ) -> [ dt [ class (color name) ] [ text name ], dd [ class "text-right" ] [ text (number amount ++ "kT") ] ]) list)
+
+
+ofMost : Int -> Int -> String
+ofMost present most =
+    number present ++ " of " ++ number most
+
+
+unlessOrbital : Economy -> String -> String
+unlessOrbital { orbital } value =
+    if orbital then
+        "n/a"
+
+    else
+        value
+
+
+status : Planet -> Installations -> Economy -> List ( String, String )
+status planet { defenses } economy =
+    let
+        withDefenses value =
+            unlessOrbital economy
+                (if defenses == 0 then
+                    none
+
+                 else
+                    value
+                )
+    in
+    [ ( "Population", number planet.population )
+    , ( "Resources/Year", ofMost economy.available economy.resources )
+    , ( "Scanner Type", economy.scanner |> Maybe.map .name |> Maybe.withDefault none )
+    , ( "Scanner Range", economy.scanner |> Maybe.map scannerRange |> Maybe.withDefault none )
+    , ( "Defenses", unlessOrbital economy (ofMost defenses economy.maxDefenses) )
+    , ( "Defense Type", withDefenses economy.defenseType )
+    , ( "Def Coverage", withDefenses (Format.coverage economy.coverage) )
+    ]
+
+
+scannerRange : PlanetScanner -> String
+scannerRange { normal, penetrating } =
+    if normal == 0 then
+        none
+
+    else if penetrating > 0 then
+        String.fromInt penetrating ++ "/" ++ String.fromInt normal ++ " l.y."
+
+    else if normal < 100 then
+        String.fromInt normal ++ " light years"
+
+    else
+        String.fromInt normal ++ " l.y."
+
+
+planetName : Turn -> PlanetId -> String
+planetName turn id =
+    Turn.planetWith id turn |> Maybe.map .name |> Maybe.withDefault "Unknown"
+
+
+production : Turn -> Economy -> Html msg
+production turn { queue, route, researchGetsLeftovers } =
+    div []
+        [ if List.isEmpty queue then
+            text "--- Queue is Empty ---"
+
+          else
+            ul [] (List.map (\item -> li [ class ("flex justify-between gap-2 " ++ scheduleColor item) ] [ span [] [ text (Format.production item) ], span [ class "shrink-0" ] [ text (Format.schedule item) ] ]) queue)
+        , Pane.rows [ ( "Route to", route |> Maybe.map (planetName turn) |> Maybe.withDefault none ) ]
+        , if researchGetsLeftovers then
+            div [ class "opacity-70" ] [ text "Contribute only leftover resources to research" ]
+
+          else
+            text ""
+        ]
+
+
+{-| Those of the original: green for what is complete next year, blue for what is started, gray for what the planet does
+not need, and red for what will never be built.
+-}
+scheduleColor : Production -> String
+scheduleColor { auto, first, last } =
+    if first <= 0 && last <= 0 then
+        "opacity-50"
+
+    else if first == 1 && last == 1 then
+        "text-green-400"
+
+    else if first == 1 then
+        "text-blue-400"
+
+    else if first == 100 && not auto then
+        "text-red-400"
+
+    else
+        ""
+
+
+starbaseRows : Turn -> Economy -> Starbase -> List ( String, String )
+starbaseRows turn economy { dock, armor, shields, damage, driver, drivers } =
+    let
+        unlessZero value format =
+            if value == 0 then
+                none
+
+            else
+                format value
+    in
+    [ ( "Dock Capacity", dock |> Maybe.map (\capacity -> unlessZero capacity (\some -> number some ++ "kT")) |> Maybe.withDefault "Unlimited" )
+    , ( "Armor", unlessZero armor (\value -> String.fromInt value ++ "dp") )
+    , ( "Shields", unlessZero shields (\value -> String.fromInt value ++ "dp") )
+    , ( "Damage", unlessZero damage (\value -> String.fromInt value ++ "%") )
+    , ( "Mass Driver"
+      , unlessZero driver
+            (\warp ->
+                "Warp: "
+                    ++ String.fromInt warp
+                    ++ (if drivers then
+                            "+"
+
+                        else
+                            ""
+                       )
+            )
+      )
+    , ( "Destination", economy.packets |> Maybe.map (\{ planet, warp } -> planetName turn planet ++ " Warp " ++ String.fromInt warp) |> Maybe.withDefault none )
+    ]
+
+
+
+-- FLEETS
+
+
+fleetTiles : Config msg -> Turn -> Fleet -> Orders -> Cargo -> List (Html msg)
+fleetTiles config turn fleet orders cargo =
+    [ case Turn.planetAt fleet.position turn of
+        Just planet ->
+            div [ class "flex justify-between items-center" ]
+                [ span [ class "font-bold opacity-70" ] [ text ("Orbiting " ++ planet.name) ]
+                , button
+                    [ class "btn btn-sm"
+                    , disabled (planet.owner /= Just turn.player)
+                    , onClick (config.select (Object.Planet planet))
+                    ]
+                    [ text "Goto" ]
+                ]
+
+        Nothing ->
+            div [ class "font-bold opacity-70" ] [ text "In Deep Space" ]
+    , Pane.section "Fleet Waypoints" (waypoints config turn fleet orders cargo)
+    , Pane.section "Waypoint Task"
+        (text
+            ((if config.waypoint == 0 then
+                orders.here
+
+              else
+                fleet.route |> List.drop (config.waypoint - 1) |> List.head |> Maybe.andThen .task
+             )
+                |> Maybe.map Orders.describe
+                |> Maybe.withDefault "(no task here)"
+            )
+        )
+    , Pane.section "Fuel & Cargo"
+        (div [ class "flex flex-col gap-1" ]
+            [ Pane.fuelGauge fleet
+            , Pane.cargoGauge fleet
+            , minerals
+                [ ( "Ironium", cargo.minerals.ironium )
+                , ( "Boranium", cargo.minerals.boranium )
+                , ( "Germanium", cargo.minerals.germanium )
+                , ( "Colonists", cargo.colonists // 100 )
+                ]
+            ]
+        )
+    , Pane.section "Fleet Composition"
+        (Pane.rows
+            (List.map (\{ name, ships } -> ( name, number ships )) fleet.composition
+                ++ [ ( "Battle Plan", orders.battlePlan )
+                   , ( "Est. Range", orders.range |> Maybe.map (\distance -> number distance ++ " l.y.") |> Maybe.withDefault "Infinite" )
+                   , ( "Percent Cloaked"
+                     , if orders.cloak == 0 then
+                        "None"
+
+                       else
+                        String.fromInt orders.cloak ++ "%"
+                     )
+                   ]
+            )
+        )
+    , fleetsHere config "Other Fleets Here" turn (Object.Fleet fleet)
+    ]
+
+
+{-| The selected waypoint tells the flight to it, and the first one, where the fleet is, the flight to the next one.
+-}
+waypoints : Config msg -> Turn -> Fleet -> Orders -> Cargo -> Html msg
+waypoints config turn fleet orders cargo =
+    let
+        here =
+            { name = Turn.planetAt fleet.position turn |> Maybe.map .name |> Maybe.withDefault "", position = fleet.position }
+
+        stops =
+            here :: List.map (\{ name, position } -> { name = name, position = position }) fleet.route
+
+        to =
+            max 1 config.waypoint
+
+        from =
+            stops |> List.drop (to - 1) |> List.head |> Maybe.withDefault here
+
+        line index name =
+            li []
+                [ button
+                    [ class "w-full text-left px-2 cursor-pointer"
+                    , classList [ ( "bg-primary text-primary-content", index == config.waypoint ), ( "hover:bg-base-300", index /= config.waypoint ) ]
+                    , attribute "aria-pressed"
+                        (if index == config.waypoint then
+                            "true"
+
+                         else
+                            "false"
+                        )
+                    , onClick (config.selectWaypoint index)
+                    ]
+                    [ text name ]
+                ]
+    in
+    div [ class "flex flex-col gap-1" ]
+        [ ul [ class "bg-base-100 max-h-32 overflow-y-auto" ] (List.indexedMap (\index stop -> line index (Format.waypoint stop)) stops)
+        , case fleet.route |> List.drop (to - 1) |> List.head of
+            Just waypoint ->
+                div []
+                    [ Pane.rows
+                        ((if config.waypoint == 0 then
+                            ( "Next Way Pt", Format.waypoint waypoint )
+
+                          else
+                            ( "Coming From", Format.waypoint from )
+                         )
+                            :: ( "Distance", Format.distance from.position waypoint.position )
+                            :: ( "Warp Factor", Orders.warpFactor waypoint )
+                            :: [ ( "Travel Time", Orders.timeTo to fleet ) ]
+                        )
+                    , div
+                        [ class "flex justify-between"
+                        , classList [ ( "text-red-400", waypoint.fuel > cargo.fuel ) ]
+                        ]
+                        [ span [ class "opacity-70" ] [ text "Est Fuel Usage" ], span [] [ text (number waypoint.fuel ++ "mg") ] ]
+                    ]
+
+            Nothing ->
+                Pane.rows [ ( "Next Way Pt", "" ) ]
+        , if orders.repeat then
+            div [ class "opacity-70" ] [ text "Repeat Orders" ]
+
+          else
+            text ""
+        ]
+
+
+fleetsHere : Config msg -> String -> Turn -> Object -> Html msg
+fleetsHere { select } title turn object =
+    let
+        fleets =
+            Object.at (Object.position object) turn |> List.filter (\other -> other /= object && Object.isFleet other)
+    in
+    if List.isEmpty fleets then
+        text ""
+
+    else
+        Pane.section title
+            (ul [ class "flex flex-col items-start" ]
+                (List.map (\other -> li [] [ button [ class "link link-hover text-left", onClick (select other) ] [ text (Object.name turn other) ] ]) fleets)
+            )

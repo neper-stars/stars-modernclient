@@ -56,17 +56,23 @@ func (r reader) orders(f *store.FleetEntity) *game.Orders {
 		normal, heavy, speed := d.Design.GetMinelayingRate()
 		o.Mines += (normal + heavy + speed) * d.Count
 		o.Sweeps += d.Design.GetMinesweepRate() * d.Count
+		o.FuelCapacity += d.Design.GetFuelCapacity() * d.Count
+		o.CargoCapacity += d.Design.GetCargoCapacity() * d.Count
+	}
+	if distance, infinite := r.rulesFleet(f).Range(); !infinite {
+		o.Range = &distance
 	}
 	return o
 }
 
 func (r reader) route(f *store.FleetEntity) []game.Waypoint {
 	list := []game.Waypoint{}
+	fuel := r.rulesFleet(f).FuelUse(r.legs(f))
 	for i, w := range f.Waypoints {
 		if i == 0 { // where the fleet is
 			continue
 		}
-		waypoint := game.Waypoint{Point: game.Point{X: w.X, Y: w.Y}, Name: r.target(w), Warp: w.Warp, Task: task(w)}
+		waypoint := game.Waypoint{Point: game.Point{X: w.X, Y: w.Y}, Name: r.target(w), Warp: w.Warp, Task: task(w), Fuel: fuel[i-1]}
 		if w.Warp == blocks.WarpStargate {
 			waypoint.Warp, waypoint.Stargate = 0, true
 		} else {

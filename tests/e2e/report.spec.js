@@ -24,7 +24,7 @@ test("the report of planets sorts, and selects on the map", async ({ page }) => 
 
   await page.getByRole("button", { name: "Sparta" }).click();
   await expect(page.getByRole("table")).toBeHidden();
-  await expect(page.getByRole("heading", { name: "Sparta" })).toBeVisible();
+  await expect(page.getByRole("complementary").getByRole("heading", { name: "Sparta" })).toBeVisible();
   await expect(page.getByText("Def Coverage")).toBeVisible();
 });
 
@@ -50,8 +50,10 @@ test("the reports of fleets, ours and those of others", async ({ page }) => {
   await expect(page.getByRole("table")).toBeHidden();
   const summary = page.getByRole("complementary");
   await expect(summary.getByRole("heading", { name: "Medium Freighter #2" })).toBeVisible();
-  await expect(summary.getByRole("heading", { name: "Fleet Waypoints" })).toBeVisible();
   await expect(summary.getByText("Unload All")).toBeVisible();
+  // It receives the orders too
+  const pane = page.getByRole("region", { name: "Command pane" });
+  await expect(pane.getByRole("heading", { name: "Medium Freighter #2" })).toBeVisible();
 });
 
 test("the titles of the report stay above their columns on a phone", async ({ page }) => {
@@ -80,10 +82,11 @@ test("the report of battles, from the message that announces it", async ({ page 
   await expect(pane.getByText("You have received one battle recording this year.")).toBeVisible();
   await pane.getByRole("button", { name: "Goto" }).click();
 
+  await expect(page.getByRole("row", { name: "Redmond" })).toBeVisible();
   const cells = await page.getByRole("row", { name: "Redmond" }).locator("th, td").allInnerTexts();
   expect(cells.slice(0, 6)).toEqual(["Redmond", "", "2", "6", "4", "2"]);
   expect(cells.slice(11)).toEqual(["1", "1", "3", "1"]);
   await page.getByRole("button", { name: "Redmond" }).click();
   await expect(page.getByRole("table")).toBeHidden();
-  await expect(page.getByRole("heading", { name: "Redmond" })).toBeVisible();
+  await expect(page.getByRole("complementary").getByRole("heading", { name: "Redmond" })).toBeVisible();
 });

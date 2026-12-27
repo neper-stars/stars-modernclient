@@ -1,4 +1,4 @@
-module Map exposing (Model, Msg, init, locate, pan, place, reveal, select, selected, show, subscriptions, update, view, zoomIn, zoomOut)
+module Map exposing (Model, Msg, commanded, init, locate, pan, place, reveal, select, selected, show, subscriptions, update, view, zoomIn, zoomOut)
 
 {-| The map: moving, zooming, selecting.
 
@@ -27,7 +27,7 @@ import Turn exposing (Point, Turn)
 
 
 type Model
-    = Measuring { selected : Maybe Object, place : Maybe Place }
+    = Measuring { selected : Maybe Object, commanded : Maybe Object, place : Maybe Place }
     | Ready State
 
 
@@ -43,6 +43,7 @@ type alias State =
     , movements : Int
     , flashing : Bool
     , selected : Maybe Object
+    , commanded : Maybe Object
     }
 
 
@@ -118,11 +119,11 @@ locate =
     Locate
 
 
-{-| Shows the whole map, or the place where it was.
+{-| Shows the whole map, or the place where it was. The orders are for the first object of the player.
 -}
-init : Maybe Place -> ( Model, Cmd Msg )
-init wanted =
-    ( Measuring { selected = Nothing, place = wanted }, measure )
+init : Turn -> Maybe Place -> ( Model, Cmd Msg )
+init turn wanted =
+    ( Measuring { selected = Nothing, commanded = Object.first Nothing turn, place = wanted }, measure )
 
 
 {-| Where the map is, to give it to `init` later. Nothing for the whole map. It changes when a movement stops.
@@ -166,14 +167,36 @@ selected model =
             state.selected
 
 
-select : Object -> Model -> Model
-select object model =
+{-| The object of the player that receives the orders.
+-}
+commanded : Model -> Maybe Object
+commanded model =
     case model of
         Measuring measuring ->
-            Measuring { measuring | selected = Just object }
+            measuring.commanded
 
         Ready state ->
-            Ready { state | selected = Just object }
+            state.commanded
+
+
+{-| An object of the player receives the orders too.
+-}
+select : Turn -> Object -> Model -> Model
+select turn object model =
+    let
+        orElse former =
+            if Object.isOf turn.player object then
+                Just object
+
+            else
+                former
+    in
+    case model of
+        Measuring measuring ->
+            Measuring { measuring | selected = Just object, commanded = orElse measuring.commanded }
+
+        Ready state ->
+            Ready { state | selected = Just object, commanded = orElse state.commanded }
 
 
 update : Turn -> Msg -> Model -> ( Model, Cmd Msg )
@@ -203,6 +226,7 @@ update turn msg model =
                         , movements = 0
                         , flashing = False
                         , selected = measuring.selected
+                        , commanded = measuring.commanded
                         }
                     , Cmd.none
                     )
@@ -267,14 +291,12 @@ updateReady turn msg state =
             case ( Dict.member id state.pointers, state.press ) of
                 ( True, Just press ) ->
                     ( release id
-                        { state
-                            | selected =
-                                if press.moved then
-                                    state.selected
+                        (if press.moved then
+                            state
 
-                                else
-                                    Object.next state.selected (Object.near (reach press) state.now press.start turn)
-                        }
+                         else
+                            click turn (Object.near (reach press) state.now press.start turn) state
+                        )
                     , Cmd.none
                     )
 
@@ -349,6 +371,23 @@ revealPoint point state =
 
     else
         moveTo (Viewport.center state.size point state.now) state
+
+
+{-| As in the original, the first click on a place shows what is there, and the others give the orders to what the player
+has there. Without anything of the player, they show the rest of what is there.
+-}
+click : Turn -> List Object -> State -> State
+click turn objects state =
+    let
+        again =
+            Maybe.map Object.position state.selected == (List.head objects |> Maybe.map Object.position)
+    in
+    case ( again, Object.command turn.player state.commanded objects ) of
+        ( True, Just object ) ->
+            { state | selected = Just object, commanded = Just object }
+
+        _ ->
+            { state | selected = Object.next state.selected objects }
 
 
 release : Int -> State -> State

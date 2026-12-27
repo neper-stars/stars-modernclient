@@ -1,4 +1,4 @@
-module Map.Object exposing (Object(..), all, at, first, motion, name, near, next, position)
+module Map.Object exposing (Object(..), all, at, command, first, isFleet, isOf, isPlanet, motion, name, near, next, position)
 
 {-| What can be selected on the map.
 -}
@@ -180,6 +180,47 @@ first selected turn =
 
     else
         planet
+
+
+{-| A second click on a place gives the orders to an object of the player there: the planet first, then each fleet.
+Nothing when the player has nothing there.
+-}
+command : Int -> Maybe Object -> List Object -> Maybe Object
+command player commanded =
+    List.filter (isOf player) >> next commanded
+
+
+isOf : Int -> Object -> Bool
+isOf player object =
+    case object of
+        Planet planet ->
+            planet.owner == Just player
+
+        Fleet fleet ->
+            fleet.owner == player
+
+        _ ->
+            False
+
+
+isPlanet : Object -> Bool
+isPlanet object =
+    case object of
+        Planet _ ->
+            True
+
+        _ ->
+            False
+
+
+isFleet : Object -> Bool
+isFleet object =
+    case object of
+        Fleet _ ->
+            True
+
+        _ ->
+            False
 
 
 {-| The object after the selected one, or the first: clicking again on a place goes through all that is

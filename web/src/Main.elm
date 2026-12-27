@@ -2,6 +2,7 @@ module Main exposing (main)
 
 import Bridge exposing (RequestId)
 import Browser
+import Command
 import Html exposing (Html, aside, button, div, h1, header, main_, nav, p, text)
 import Html.Attributes exposing (attribute, class, classList, disabled)
 import Html.Events exposing (onClick)
@@ -46,7 +47,7 @@ type Page
     | ReportPage Report.Kind
 
 
-{-| `shown` is the turn without what the settings hide. It is kept because the map is drawn again when it is
+{-| `waypoint` is the selected one of the fleet that receives the orders. `shown` is the turn without what the settings hide. It is kept because the map is drawn again when it is
 another value.
 -}
 type alias Game =
@@ -54,6 +55,7 @@ type alias Game =
     , shown : Turn
     , map : Map.Model
     , messages : Messages.State
+    , waypoint : Int
     }
 
 
@@ -64,6 +66,7 @@ type Msg
     | MapMsg Map.Msg
     | Select Object
     | SelectAndReveal Object
+    | SelectWaypoint Int
     | GoTo Messages.Target
     | Show Page
     | SortReport Report.State
@@ -115,9 +118,9 @@ update msg model =
                                 Settings.Storage.open turn model.saved
 
                             ( map, cmd ) =
-                                Map.init place
+                                Map.init turn place
                         in
-                        ( { model | loading = False, settings = settings, game = Just { turn = turn, shown = Settings.shown settings turn, map = map, messages = Messages.init filters turn.messages } }, Cmd.map MapMsg cmd )
+                        ( { model | loading = False, settings = settings, game = Just { turn = turn, shown = Settings.shown settings turn, map = map, messages = Messages.init filters turn.messages, waypoint = 0 } }, Cmd.map MapMsg cmd )
 
                     Err error ->
                         if error.code == "cancelled" then
@@ -137,17 +140,20 @@ update msg model =
                             Map.update game.shown mapMsg game.map
                     in
                     if Map.place map == Map.place game.map then
-                        ( { model | game = Just { game | map = map } }, Cmd.map MapMsg cmd )
+                        ( { model | game = Just (setMap map game) }, Cmd.map MapMsg cmd )
 
                     else
-                        save { model | game = Just { game | map = map } }
+                        save { model | game = Just (setMap map game) }
                             |> Tuple.mapSecond (\saving -> Cmd.batch [ saving, Cmd.map MapMsg cmd ])
 
                 Nothing ->
                     ( model, Cmd.none )
 
         Select object ->
-            ( { model | game = Maybe.map (\game -> { game | map = Map.select object game.map }) model.game }, Cmd.none )
+            ( { model | game = Maybe.map (\game -> setMap (Map.select game.turn object game.map) game) model.game }, Cmd.none )
+
+        SelectWaypoint waypoint ->
+            ( { model | game = Maybe.map (\game -> { game | waypoint = waypoint }) model.game }, Cmd.none )
 
         SelectAndReveal object ->
             update (Select object) { model | page = MapPage } |> Tuple.first |> update (MapMsg Map.reveal)
@@ -190,6 +196,21 @@ update msg model =
 
         KeyPressed action ->
             press action model
+
+
+{-| Another object that receives the orders has other waypoints.
+-}
+setMap : Map.Model -> Game -> Game
+setMap map game =
+    { game
+        | map = map
+        , waypoint =
+            if Map.commanded map == Map.commanded game.map then
+                game.waypoint
+
+            else
+                0
+    }
 
 
 {-| Settings are only changed when a game is open.
@@ -277,7 +298,7 @@ view model =
         , case model.game of
             Just game ->
                 div [ class "grow min-h-0 relative flex flex-col" ]
-                    [ viewGame model.settings game
+                    [ viewGame model.settings model.report game
                     , -- Over the map, that keeps its size and its place
                       case model.page of
                         MapPage ->
@@ -317,21 +338,36 @@ viewTab current page name =
         [ text name ]
 
 
-viewGame : Settings -> Game -> Html Msg
-viewGame settings { turn, shown, map, messages } =
+{-| The command pane is on the left of wide screens, and under the summary of the others.
+-}
+viewGame : Settings -> Report.State -> Game -> Html Msg
+viewGame settings report { turn, shown, map, messages, waypoint } =
     main_ [ class "grow min-h-0 flex max-md:flex-col" ]
-        [ div [ class "grow min-w-0 min-h-0 flex flex-col" ]
+        [ div [ class "grow min-w-0 min-h-0 flex flex-col xl:order-2" ]
             [ -- Lazy, or a movement of the mouse on the map erases what the player types in a field
               Html.map SetSettings (Html.Lazy.lazy2 Toolbar.view turn.designs settings)
             , div [ class "grow min-h-0" ] [ Html.map MapMsg (Map.view settings shown map) ]
             ]
-        , aside [ class "md:w-80 max-md:h-2/5 shrink-0 overflow-y-auto bg-base-200 p-4" ]
-            [ Messages.view { move = MoveMessage, showAll = ShowAllMessages, filter = FilterMessages, goto = GoTo } turn messages
-            , case Map.selected map of
+        , div [ class "md:w-80 max-md:h-2/5 shrink-0 overflow-y-auto bg-base-200 xl:contents" ]
+            [ aside [ class "p-4 xl:order-3 xl:w-80 xl:shrink-0 xl:overflow-y-auto xl:bg-base-200" ]
+                [ Messages.view { move = MoveMessage, showAll = ShowAllMessages, filter = FilterMessages, goto = GoTo } turn messages
+                , case Map.selected map of
+                    Just object ->
+                        Summary.view Select settings.mineralScale turn object
+
+                    Nothing ->
+                        p [ class "font-bold" ] [ text (Turn.playerName turn turn.player) ]
+                ]
+            , case Map.commanded map of
                 Just object ->
-                    Summary.view Select settings.mineralScale turn object
+                    let
+                        ( previous, next ) =
+                            Report.neighbours turn report object
+                    in
+                    div [ class "p-4 xl:order-1 xl:w-72 xl:shrink-0 xl:overflow-y-auto xl:bg-base-200" ]
+                        [ Command.view { select = SelectAndReveal, selectWaypoint = SelectWaypoint, previous = previous, next = next, waypoint = waypoint } turn object ]
 
                 Nothing ->
-                    p [ class "font-bold" ] [ text (Turn.playerName turn turn.player) ]
+                    text ""
             ]
         ]

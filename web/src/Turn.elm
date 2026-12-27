@@ -18,6 +18,7 @@ module Turn exposing
     , PacketTarget
     , Planet
     , PlanetId(..)
+    , PlanetScanner
     , Player
     , Point
     , Production
@@ -29,6 +30,7 @@ module Turn exposing
     , SeenFleet
     , ShipClass(..)
     , Squadron
+    , Starbase
     , Task(..)
     , Terraformed
     , Trader
@@ -256,15 +258,43 @@ population can operate, and `coverage` is the share of the bombs that the defens
 -}
 type alias Economy =
     { resources : Int
+    , available : Int
     , maxPopulation : Int
+    , orbital : Bool
+    , operatingMines : Int
     , maxMines : Int
     , maxFactories : Int
     , maxDefenses : Int
     , coverage : Float
+    , defenseType : String
+    , scanner : Maybe PlanetScanner
+    , starbase : Maybe Starbase
     , packets : Maybe PacketTarget
     , route : Maybe PlanetId
     , researchGetsLeftovers : Bool
     , queue : List Production
+    }
+
+
+{-| Of a planet of the player. The ranges are in light-years.
+-}
+type alias PlanetScanner =
+    { name : String
+    , normal : Int
+    , penetrating : Int
+    }
+
+
+{-| One of the player. `dock` is the mass of the ships that it can build, in kT: 0 for none, nothing for any. `damage` is
+in percent of the armor. `driver` is the warp of the mass driver, 0 without any, and `drivers` is true with two of them.
+-}
+type alias Starbase =
+    { dock : Maybe Int
+    , armor : Int
+    , shields : Int
+    , damage : Int
+    , driver : Int
+    , drivers : Bool
     }
 
 
@@ -321,6 +351,9 @@ type alias Orders =
     , here : Maybe Task
     , mines : Int
     , sweeps : Int
+    , fuelCapacity : Int
+    , cargoCapacity : Int
+    , range : Maybe Int
     }
 
 
@@ -333,6 +366,7 @@ type alias Waypoint =
     , warp : Int
     , stargate : Bool
     , years : Maybe Int
+    , fuel : Int
     , task : Maybe Task
     }
 
@@ -498,7 +532,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    13
+    14
 
 
 decoder : Decoder Turn
@@ -618,15 +652,40 @@ economy : Decoder Economy
 economy =
     Decode.succeed Economy
         |> field "resources" Decode.int
+        |> field "available" Decode.int
         |> field "maxPopulation" Decode.int
+        |> field "orbital" Decode.bool
+        |> field "operatingMines" Decode.int
         |> field "maxMines" Decode.int
         |> field "maxFactories" Decode.int
         |> field "maxDefenses" Decode.int
         |> field "coverage" Decode.float
+        |> field "defenseType" Decode.string
+        |> field "scanner" (Decode.nullable planetScanner)
+        |> field "starbase" (Decode.nullable starbase)
         |> field "packets" (Decode.nullable packetTarget)
         |> field "route" (Decode.nullable (Decode.map PlanetId Decode.int))
         |> field "researchGetsLeftovers" Decode.bool
         |> field "queue" (Decode.list production)
+
+
+planetScanner : Decoder PlanetScanner
+planetScanner =
+    Decode.map3 PlanetScanner
+        (Decode.field "name" Decode.string)
+        (Decode.field "normal" Decode.int)
+        (Decode.field "penetrating" Decode.int)
+
+
+starbase : Decoder Starbase
+starbase =
+    Decode.map6 Starbase
+        (Decode.field "dock" (Decode.nullable Decode.int))
+        (Decode.field "armor" Decode.int)
+        (Decode.field "shields" Decode.int)
+        (Decode.field "damage" Decode.int)
+        (Decode.field "driver" Decode.int)
+        (Decode.field "drivers" Decode.bool)
 
 
 packetTarget : Decoder PacketTarget
@@ -792,25 +851,29 @@ goto =
 
 waypoint : Decoder Waypoint
 waypoint =
-    Decode.map6 Waypoint
+    Decode.map7 Waypoint
         point
         (Decode.field "name" Decode.string)
         (Decode.field "warp" Decode.int)
         (Decode.field "stargate" Decode.bool)
         (Decode.field "years" (Decode.nullable Decode.int))
+        (Decode.field "fuel" Decode.int)
         (Decode.field "task" (Decode.nullable task))
 
 
 orders : Decoder Orders
 orders =
-    Decode.map7 Orders
-        (Decode.field "mass" Decode.int)
-        (Decode.field "cloak" Decode.int)
-        (Decode.field "battlePlan" Decode.string)
-        (Decode.field "repeat" Decode.bool)
-        (Decode.field "here" (Decode.nullable task))
-        (Decode.field "mines" Decode.int)
-        (Decode.field "sweeps" Decode.int)
+    Decode.succeed Orders
+        |> field "mass" Decode.int
+        |> field "cloak" Decode.int
+        |> field "battlePlan" Decode.string
+        |> field "repeat" Decode.bool
+        |> field "here" (Decode.nullable task)
+        |> field "mines" Decode.int
+        |> field "sweeps" Decode.int
+        |> field "fuelCapacity" Decode.int
+        |> field "cargoCapacity" Decode.int
+        |> field "range" (Decode.nullable Decode.int)
 
 
 task : Decoder Task

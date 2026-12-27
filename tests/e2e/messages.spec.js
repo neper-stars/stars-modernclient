@@ -20,7 +20,7 @@ test("the messages, with the buttons and the keys of the original", async ({ pag
   await pane.getByRole("button", { name: "Next" }).click();
   await expect(pane.getByText("You have built 3 mines on Sparta.")).toBeVisible();
   await pane.getByRole("button", { name: "Goto" }).click();
-  await expect(page.getByRole("heading", { name: "Sparta" })).toBeVisible();
+  await expect(page.getByRole("complementary").getByRole("heading", { name: "Sparta" })).toBeVisible();
 
   await pane.getByRole("button", { name: "Next" }).click({ modifiers: ["Shift"] });
   await expect(pane.getByText("Speed Turtle #4 has increased a minefield by 160 mines.")).toBeVisible();
@@ -30,7 +30,7 @@ test("the messages, with the buttons and the keys of the original", async ({ pag
   await page.keyboard.press("ArrowUp");
   await expect(pane.getByText("Messages: 31 of 32")).toBeVisible();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Little Hen #3" })).toBeVisible();
+  await expect(page.getByRole("complementary").getByRole("heading", { name: "Little Hen #3" })).toBeVisible();
   await page.keyboard.press("Home");
   await expect(pane.getByText("Messages: 1 of 32")).toBeVisible();
   await page.keyboard.press("ArrowDown");

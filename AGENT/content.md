@@ -32,7 +32,7 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   branch `map`: the map shows everything, moves, zooms and selects, with the views of
   the original and summaries.
 - 2026-12-27: phase 1 done, except the try on a real phone. Phase 2 started: reports of planets, fleets and
-  battles, messages, forecast of the production.
+  battles, messages, forecast of the production, command pane (read-only).
 
 ## Decisions
 
@@ -77,7 +77,7 @@ Decided by the user:
 - **Only `engine/legacy` knows about files and houston**, and nothing depends on it except
   `cmd/wasm` and `tests/host` (checked by `mise r lint`). Elm, `bridge.js`, drafts and the host contract only see states and
   orders. Before adding a type to `engine/game`, ask: would it be the same without the original game?
-- `engine/rules` calculates what will happen (production, for now). It knows neither files nor houston.
+- `engine/rules` calculates what will happen (production and fuel, for now). It knows neither files nor houston.
 - **No limit of the original in `engine/game` or in Elm**: not the number of players, planets, designs or
   fields of research. What exists is named (`"weapons"`), not numbered, and comes with the game.
 

@@ -66,7 +66,12 @@ planets, fleets and scanners. Minefields, packets, salvage, wormholes and trader
       Missing: Goto for what has no page yet (research, scores, ship designs, relations, technologies), and
       View for battles (phase 4).
 - [x] Report of battles, with the numbers of the original engine for the 23 battles of the test turns.
-- [ ] Command pane (read-only), technologies, race, scores.
+- [x] Command pane, read-only (2026-12-27): the planet or the fleet of the player that receives the orders, apart from
+      what is selected. A second click on a place gives it the orders, as in the original. Fuel, range, scanners,
+      defenses and starbases are those of the original engine for 340 turns. No test turn has a damaged
+      starbase, two mass drivers, or a dock with a limit.
+      Missing: whether a stargate is safe for a fleet (its time is left empty).
+- [ ] Technologies, race, scores.
 - [x] Memory of old reports, from the history (`.h`) of the original: optional file, `engine/legacy/history.go`.
 - [ ] The same with neper, that has no `.h`: from the earlier turns, or given by neper with the turn (N5).
 - [ ] `neper.js` adapter, read-only (request N5, turns). Then the same in astrum (request A1).
@@ -76,7 +81,7 @@ Exit: a player can follow a complete game without opening the original, except t
 ## Phase 3: play a turn (XL)
 
 - [ ] List of orders, undo, drafts, `preview`, `compile`.
-- [ ] `forecast` in the engine: population, fuel (production is done), and for the queues that the player changes.
+- [ ] `forecast` in the engine: population (production and fuel are done), and for the queues that the player changes.
 - [ ] Waypoints and tasks, cargo, merge/split/rename, production, research, planet settings.
 - [ ] Submission, with the summary and the warnings. Needs neper to accept orders as JSON (request N5).
 

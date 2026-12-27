@@ -1,4 +1,4 @@
-module Orders exposing (describe, destination, eta, task, travelTime, years)
+module Orders exposing (describe, destination, eta, task, timeTo, warpFactor, years)
 
 {-| What a fleet of the player will do next, in the words of the original: PszGetDestName, PszGetETA and
 PszGetTaskName of report.c.
@@ -99,6 +99,41 @@ travelTime waypoint =
 
         ( False, Nothing ) ->
             "Never"
+
+
+{-| From where the fleet is to its nth waypoint.
+-}
+timeTo : Int -> Fleet -> String
+timeTo count fleet =
+    let
+        legs =
+            List.take count fleet.route
+    in
+    if List.any .stargate legs then
+        ""
+
+    else if List.any (\leg -> leg.years == Nothing) legs then
+        "Never"
+
+    else
+        case legs |> List.filterMap .years |> List.sum of
+            1 ->
+                "1 year"
+
+            total ->
+                String.fromInt total ++ " years"
+
+
+warpFactor : Waypoint -> String
+warpFactor { warp, stargate } =
+    if stargate then
+        "Use Stargate"
+
+    else if warp == 0 then
+        "Stopped!"
+
+    else
+        "Warp " ++ String.fromInt warp
 
 
 {-| To sort by time: first those that go nowhere, and last those that never arrive.

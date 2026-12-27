@@ -105,6 +105,6 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "Show the whole map" }).tap();
     const sparta = await expect.poll(scale).toBeCloseTo(before, 3).then(() => place(1201, 1307));
     await page.touchscreen.tap(box.x + sparta.x + 5, box.y + sparta.y - 5);
-    await expect(page.getByRole("heading", { name: "Sparta" })).toBeVisible();
+    await expect(page.getByRole("complementary").getByRole("heading", { name: "Sparta" })).toBeVisible();
   });
 });

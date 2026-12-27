@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 13
+const Schema = 14
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -233,14 +233,26 @@ type Installations struct {
 
 // Economy is what a planet of the player produces, and what it could.
 type Economy struct {
-	Resources     int `json:"resources"` // this year
+	Resources int `json:"resources"` // this year
+	// Available is what research leaves.
+	Available     int `json:"available"`
 	MaxPopulation int `json:"maxPopulation"`
+	// Orbital is true for a race that lives in its starbases: its people mine by themselves as OperatingMines, and it
+	// has neither factories nor defenses.
+	Orbital        bool `json:"orbital"`
+	OperatingMines int  `json:"operatingMines"`
 	// MaxMines, MaxFactories and MaxDefenses are what the present population can operate.
 	MaxMines     int `json:"maxMines"`
 	MaxFactories int `json:"maxFactories"`
 	MaxDefenses  int `json:"maxDefenses"`
 	// Coverage is the share of the bombs that the defenses stop, from 0 to 1.
 	Coverage float64 `json:"coverage"`
+	// DefenseType is the name of the defenses, empty without any.
+	DefenseType string `json:"defenseType"`
+	// Scanner is nil without any.
+	Scanner *PlanetScanner `json:"scanner"`
+	// Starbase is nil without any.
+	Starbase *Starbase `json:"starbase"`
 	// Packets is where the mass driver throws. Nil when it is not set.
 	Packets *PacketTarget `json:"packets"`
 	// Route is the ID of the planet where new fleets go.
@@ -248,6 +260,26 @@ type Economy struct {
 	// ResearchGetsLeftovers is true when production is served before research.
 	ResearchGetsLeftovers bool         `json:"researchGetsLeftovers"`
 	Queue                 []Production `json:"queue"`
+}
+
+// PlanetScanner is the scanner of a planet of the player. The ranges are in light-years.
+type PlanetScanner struct {
+	Name        string `json:"name"`
+	Normal      int    `json:"normal"`
+	Penetrating int    `json:"penetrating"`
+}
+
+// Starbase is one of the player.
+type Starbase struct {
+	// Dock is the mass of the ships that it can build, in kT: 0 for none, nil for any.
+	Dock    *int `json:"dock"`
+	Armor   int  `json:"armor"`
+	Shields int  `json:"shields"`
+	// Damage of the armor, in percent.
+	Damage int `json:"damage"`
+	// Driver is the warp of the mass driver, 0 without any, and Drivers is true with two of them.
+	Driver  int  `json:"driver"`
+	Drivers bool `json:"drivers"`
 }
 
 // PacketTarget is the destination of the packets that a planet throws.
@@ -320,6 +352,11 @@ type Orders struct {
 	// Mines is how many mines the fleet lays in a year, and Sweeps how many it can remove.
 	Mines  int `json:"mines"`
 	Sweeps int `json:"sweeps"`
+	// FuelCapacity is in mg, and CargoCapacity in kT.
+	FuelCapacity  int `json:"fuelCapacity"`
+	CargoCapacity int `json:"cargoCapacity"`
+	// Range is how far the fleet can go with its fuel, in light-years, nil when it does not burn any.
+	Range *int `json:"range"`
 }
 
 // Waypoint is a destination of a fleet of the player.
@@ -332,8 +369,10 @@ type Waypoint struct {
 	Stargate bool `json:"stargate"`
 	// Years is how long the flight from the previous waypoint lasts. It is nil when the fleet does not move, and
 	// with a stargate.
-	Years *int  `json:"years"`
-	Task  *Task `json:"task"`
+	Years *int `json:"years"`
+	// Fuel is the most that the fleet needs to get here from where it is now.
+	Fuel int   `json:"fuel"`
+	Task *Task `json:"task"`
 }
 
 // TaskKind is what a fleet does at a waypoint.

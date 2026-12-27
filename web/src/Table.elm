@@ -1,4 +1,4 @@
-module Table exposing (Column, Key(..), State, amount, sortedBy, view, words)
+module Table exposing (Column, Key(..), State, amount, sortRows, sortedBy, view, words)
 
 {-| A table that sorts: a click on the name of a column sorts by it, another click reverses the order. The first
 column is a link, and stays when the table scrolls.
@@ -48,6 +48,17 @@ amount name description get format =
 
 view : (State -> msg) -> (row -> msg) -> List (Column row) -> List row -> State -> Html msg
 view sort select columns rows state =
+    div [ class "h-full overflow-auto bg-base-100" ]
+        [ table [ class "table table-sm table-pin-rows whitespace-nowrap" ]
+            [ thead [ class "relative z-20" ] [ tr [] (List.indexedMap (heading sort state) columns) ]
+            , tbody []
+                (List.map (viewRow select columns) (sortRows columns state rows))
+            ]
+        ]
+
+
+sortRows : List (Column row) -> State -> List row -> List row
+sortRows columns state rows =
     let
         sorted =
             case columns |> List.filter (\column -> column.name == state.column) |> List.head of
@@ -57,20 +68,11 @@ view sort select columns rows state =
                 Nothing ->
                     rows
     in
-    div [ class "h-full overflow-auto bg-base-100" ]
-        [ table [ class "table table-sm table-pin-rows whitespace-nowrap" ]
-            [ thead [ class "relative z-20" ] [ tr [] (List.indexedMap (heading sort state) columns) ]
-            , tbody []
-                (List.map (viewRow select columns)
-                    (if state.descending then
-                        List.reverse sorted
+    if state.descending then
+        List.reverse sorted
 
-                     else
-                        sorted
-                    )
-                )
-            ]
-        ]
+    else
+        sorted
 
 
 compareKeys : Key -> Key -> Order

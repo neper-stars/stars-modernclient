@@ -189,6 +189,61 @@ func TestMessages(t *testing.T) {
 	}
 }
 
+// What the original engine calculates for the command pane.
+func TestCommandPane(t *testing.T) {
+	turn, err := legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"), nil)
+	require.NoError(t, err)
+	distance := func(n int) *int { return &n }
+	type fleet struct {
+		fuel, cargo int
+		distance    *int
+		uses        []int
+	}
+	fleets := map[int]fleet{}
+	for _, f := range turn.Fleets {
+		if f.Orders == nil {
+			continue
+		}
+		uses := []int{}
+		for _, w := range f.Route {
+			uses = append(uses, w.Fuel)
+		}
+		fleets[f.Number] = fleet{f.Orders.FuelCapacity, f.Orders.CargoCapacity, f.Orders.Range, uses}
+	}
+	assert.Equal(t, map[int]fleet{
+		0: {300, 0, distance(908), []int{}}, 1: {450, 210, distance(53), []int{22, 417}}, 2: {400, 0, distance(579), []int{}},
+		3: {400, 0, distance(141), []int{}}, 4: {450, 210, distance(259), []int{35, 507}}, 6: {600, 0, distance(1511), []int{}},
+		11: {200, 25, distance(625), []int{}},
+	}, fleets)
+
+	for _, p := range turn.Planets {
+		if p.ID != 21 {
+			continue
+		}
+		require.NotNil(t, p.Economy)
+		assert.Equal(t, 2379, p.Economy.Available)
+		assert.Equal(t, 582, p.Economy.OperatingMines)
+		assert.Equal(t, "SDI", p.Economy.DefenseType)
+		assert.Equal(t, &game.PlanetScanner{Name: "Snooper 320X", Normal: 320, Penetrating: 160}, p.Economy.Scanner)
+		assert.Equal(t, &game.Starbase{Armor: 500, Shields: 800}, p.Economy.Starbase)
+		return
+	}
+	t.Error("no homeworld")
+}
+
+// Ram scoops burn nothing, and make fuel: the range is infinite.
+func TestInfiniteRange(t *testing.T) {
+	turn, err := legacy.Load(read(t, "battle", "game.xy"), read(t, "battle", "game.m1"), nil)
+	require.NoError(t, err)
+	infinite := []int{}
+	for _, f := range turn.Fleets {
+		if f.Orders != nil && f.Orders.Range == nil {
+			infinite = append(infinite, f.Number)
+		}
+	}
+	assert.Equal(t, []int{4, 12}, infinite)
+}
+
 // As the original engine, and as the texts of the messages.
 func TestBattles(t *testing.T) {
 	turn, err := legacy.Load(read(t, "battle", "game.xy"), read(t, "battle", "game.m1"), nil)
