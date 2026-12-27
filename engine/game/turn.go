@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 21
+const Schema = 22
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -41,9 +41,17 @@ type Turn struct {
 	Victory Victory `json:"victory"`
 
 	Research ResearchStatus `json:"research"`
+	Colonies ColoniesPlan   `json:"colonies"`
 	// Technologies are those that the race can use one day, and those of the other races, in the order in which the
 	// game shows them. Their names are unique.
 	Technologies []Technology `json:"technologies"`
+}
+
+// ColoniesPlan is what new colonies will get.
+type ColoniesPlan struct {
+	Colonies
+	// MostItems is how many lines it can have.
+	MostItems int `json:"mostItems"`
 }
 
 // ResearchStatus is what the player learns.
@@ -533,6 +541,7 @@ type Changes struct {
 	// Gone are the numbers of the fleets of the player that do not exist any more.
 	Gone     []int          `json:"gone"`
 	Research ResearchStatus `json:"research"`
+	Colonies ColoniesPlan   `json:"colonies"`
 }
 
 // Buildable is something that a planet can add to its queue.

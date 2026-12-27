@@ -178,27 +178,46 @@ func TestRoutes(t *testing.T) {
 			route[i].Task.Transports = []game.Transport{} // as they are read
 		}
 	}
-	after := p.play(t,
-		game.Order{Route: &game.Route{Fleet: scout, Legs: route, Repeat: true}},
-		game.Order{Route: &game.Route{
+	colonies := game.Colonies{ResearchGetsLeftovers: true, Items: []game.QueueItem{
+		{Product: game.Product{Kind: game.ProductFactory}, Auto: true, Count: 10},
+		{Product: game.Product{Kind: game.ProductMaxTerraforming}, Auto: true, Count: 1020},
+	}}
+	orders := []game.Order{
+		{Colonies: &colonies},
+		{Route: &game.Route{Fleet: scout, Legs: route, Repeat: true}},
+		{Route: &game.Route{
 			Fleet: colonyShip,
 			Here:  &game.Task{Kind: game.TaskTransport, Transports: []game.Transport{{Cargo: "colonists", Action: game.LoadExactly, Amount: 20}}},
 			Legs:  []game.Leg{{To: atCrazy, Warp: 7, Task: &game.Task{Kind: game.TaskColonize}}},
 		}},
-		game.Order{Route: &game.Route{Fleet: destroyer, Here: &game.Task{Kind: game.TaskPatrol, Range: to(200), Warp: to(6)}}},
-	)
+		{Route: &game.Route{Fleet: destroyer, Here: &game.Task{Kind: game.TaskPatrol, Range: to(200), Warp: to(6)}}},
+	}
+	expected, err := rules.Preview(p.turn(t), orders)
+	require.NoError(t, err)
+	after := p.play(t, orders...)
 	moving := fleet(after, scout)
 	require.NotNil(t, moving)
 	assert.NotEqual(t, start, moving.Point)
 	assert.True(t, moving.Orders.Repeat)
 	assert.Equal(t, route, legs(moving))
 	assert.Nil(t, fleet(after, colonyShip), "it becomes the colony")
-	assert.Equal(t, to(me), planet(t, after, crazyHorse).Owner)
+	colony := planet(t, after, crazyHorse)
+	assert.Equal(t, to(me), colony.Owner)
+	assert.Equal(t, expected.Colonies, after.Colonies)
+	assert.Equal(t, colonies, after.Colonies.Colonies)
+	require.NotNil(t, colony.Economy)
+	assert.True(t, colony.Economy.ResearchGetsLeftovers)
+	queue := []game.QueueItem{}
+	for _, line := range colony.Economy.Queue {
+		queue = append(queue, line.QueueItem)
+	}
+	assert.Equal(t, colonies.Items, queue, "the new colony starts with the template")
 	assert.Equal(t, &game.Task{Kind: game.TaskPatrol, Transports: []game.Transport{}, Range: to(200), Warp: to(6)}, fleet(after, destroyer).Orders.Here)
 
 	// A shorter route, that keeps its first waypoint
 	short := []game.Leg{route[0], route[5]}
-	after = p.play(t, game.Order{Route: &game.Route{Fleet: scout, Legs: short}})
+	after = p.play(t, game.Order{Route: &game.Route{Fleet: scout, Legs: short}}, game.Order{Colonies: &game.Colonies{}})
+	assert.Empty(t, after.Colonies.Items)
 	moving = fleet(after, scout)
 	assert.False(t, moving.Orders.Repeat)
 	assert.Equal(t, short, legs(moving))

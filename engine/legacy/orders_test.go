@@ -3,6 +3,7 @@ package legacy_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/neper-stars/houston/blocks"
@@ -112,6 +113,10 @@ func TestCompileRefuses(t *testing.T) {
 	tests := map[string]game.Order{
 		"two orders in one":    {Research: &game.Research{Current: game.Energy, Next: game.SameField}, Merge: &game.Merge{Fleets: []int{1}}},
 		"planet of nobody":     {Settings: &game.PlanetSettings{Planet: crazy}},
+		"colonies by hand":     {Colonies: &game.Colonies{Items: []game.QueueItem{{Product: game.Product{Kind: game.ProductMine}, Count: 1}}}},
+		"no such automatic":    {Colonies: &game.Colonies{Items: []game.QueueItem{{Product: game.Product{Kind: game.ProductScanner}, Auto: true, Count: 1}}}},
+		"too many for a line":  {Colonies: &game.Colonies{Items: []game.QueueItem{{Product: game.Product{Kind: game.ProductMine}, Auto: true, Count: 70000}}}},
+		"too many lines":       {Colonies: &game.Colonies{Items: slices.Repeat([]game.QueueItem{{Product: game.Product{Kind: game.ProductMine}, Auto: true, Count: 1}}, 13)}},
 		"queue of a planet":    {Production: &game.Queue{Planet: crazy}},
 		"route to nowhere":     {Settings: &game.PlanetSettings{Planet: home, Route: number(500)}},
 		"packets to nowhere":   {Settings: &game.PlanetSettings{Planet: home, Packets: &game.PacketTarget{Planet: 500, Warp: 7}}},

@@ -1,7 +1,11 @@
-module Templates exposing (Editor, Msg(..), Template, Templates, all, decoder, edit, encode, init, update, view)
+module Templates exposing (Editor, Msg(..), Template, Templates, all, decoder, edit, encode, init, order, update, view)
 
 {-| Production templates: automatic orders that the player gives to a queue in one click (ZipProdDlg in produceui.c of the
 original).
+
+The first one is also what new colonies get: it comes with the turn, and changes with an order. The others are only for the
+player.
+
 -}
 
 import Dialog
@@ -12,8 +16,9 @@ import Html.Attributes exposing (checked, class, disabled, name, type_)
 import Html.Events exposing (onClick)
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
+import Order exposing (Order)
 import Rename
-import Turn exposing (QueueItem)
+import Turn exposing (Colonies, QueueItem)
 
 
 type alias Template =
@@ -23,7 +28,7 @@ type alias Template =
     }
 
 
-{-| By slot. The first one is always there.
+{-| Those of the player, by slot. The first slot, for the one of the turn, is 0.
 -}
 type Templates
     = Templates (Dict Int Template)
@@ -31,17 +36,12 @@ type Templates
 
 init : Templates
 init =
-    fromList []
+    Templates Dict.empty
 
 
-fromList : List ( Int, Template ) -> Templates
-fromList list =
-    Templates (Dict.union (Dict.fromList list) (Dict.singleton 0 { name = defaultName, items = [], leftovers = False }))
-
-
-defaultName : String
-defaultName =
-    "<Default>"
+withDefault : Colonies -> Templates -> Dict Int Template
+withDefault colonies (Templates templates) =
+    Dict.insert 0 { name = "<Default>", items = colonies.items, leftovers = colonies.researchGetsLeftovers } templates
 
 
 slots : List Int
@@ -49,9 +49,9 @@ slots =
     List.range 0 3
 
 
-all : Templates -> List Template
-all (Templates templates) =
-    Dict.values templates
+all : Colonies -> Templates -> List Template
+all colonies templates =
+    withDefault colonies templates |> Dict.values
 
 
 encode : Templates -> Encode.Value
@@ -78,7 +78,7 @@ decoder =
             (Decode.field "leftovers" Decode.bool)
         )
         |> Decode.list
-        |> Decode.map fromList
+        |> Decode.map (Dict.fromList >> Templates)
 
 
 
@@ -88,7 +88,8 @@ decoder =
 {-| `naming` is the new name while the player types it, and tells if the queue is imported after that.
 -}
 type alias Editor =
-    { templates : Templates
+    { templates : Dict Int Template
+    , mostItems : Int
     , slot : Int
     , naming : Maybe { name : String, imports : Bool }
     }
@@ -104,18 +105,32 @@ type Msg
     | CancelName
 
 
-edit : Templates -> Editor
-edit templates =
-    { templates = templates, slot = 0, naming = Nothing }
+edit : Colonies -> Templates -> Editor
+edit colonies templates =
+    { templates = withDefault colonies templates, mostItems = colonies.mostItems, slot = 0, naming = Nothing }
+
+
+{-| Once the player accepts: the templates to keep, and the order when what new colonies get is not the same.
+-}
+order : Colonies -> Editor -> ( Templates, List Order )
+order colonies { templates } =
+    ( Templates (Dict.remove 0 templates)
+    , case Dict.get 0 templates of
+        Just { items, leftovers } ->
+            if items == colonies.items && leftovers == colonies.researchGetsLeftovers then
+                []
+
+            else
+                [ Order.ChangeColonies { researchGetsLeftovers = leftovers, items = items } ]
+
+        Nothing ->
+            []
+    )
 
 
 chosen : Editor -> Maybe Template
 chosen { templates, slot } =
-    let
-        (Templates dict) =
-            templates
-    in
-    Dict.get slot dict
+    Dict.get slot templates
 
 
 {-| An import takes the automatic orders of this queue. The first template keeps its name.
@@ -123,17 +138,14 @@ chosen { templates, slot } =
 update : { queue | items : List QueueItem, leftovers : Bool } -> Msg -> Editor -> Editor
 update queue msg editor =
     let
-        (Templates dict) =
-            editor.templates
-
         name =
             chosen editor |> Maybe.map .name |> Maybe.withDefault ("Custom #" ++ String.fromInt editor.slot)
 
         set template =
-            { editor | naming = Nothing, templates = Templates (Dict.insert editor.slot template dict) }
+            { editor | naming = Nothing, templates = Dict.insert editor.slot template editor.templates }
 
         imported newName =
-            set { name = newName, items = List.filter .auto queue.items, leftovers = queue.leftovers }
+            set { name = newName, items = List.filter .auto queue.items |> List.take editor.mostItems, leftovers = queue.leftovers }
     in
     case msg of
         Choose slot ->
@@ -151,7 +163,7 @@ update queue msg editor =
                 editor
 
             else
-                { editor | templates = Templates (Dict.remove editor.slot dict) }
+                { editor | templates = Dict.remove editor.slot editor.templates }
 
         Rename ->
             { editor | naming = Just { name = name, imports = False } }
@@ -204,11 +216,8 @@ view config editor =
 viewEditor : Config msg -> Editor -> Html msg
 viewEditor { change, ok, cancel, nameOf } editor =
     let
-        (Templates dict) =
-            editor.templates
-
         slotName slot =
-            Dict.get slot dict |> Maybe.map .name |> Maybe.withDefault ("<Unused " ++ String.fromInt (slot + 1) ++ ">")
+            Dict.get slot editor.templates |> Maybe.map .name |> Maybe.withDefault ("<Unused " ++ String.fromInt (slot + 1) ++ ">")
 
         viewSlot slot =
             label [ class "flex gap-2 items-center cursor-pointer" ]
@@ -242,15 +251,7 @@ viewEditor { change, ok, cancel, nameOf } editor =
                     )
                 , case chosen editor of
                     Just { leftovers } ->
-                        p []
-                            [ text
-                                (if leftovers then
-                                    "Don't contribute to research"
-
-                                 else
-                                    "Contribute to research"
-                                )
-                            ]
+                        p [] [ text (Format.leftovers leftovers) ]
 
                     Nothing ->
                         text ""

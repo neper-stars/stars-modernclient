@@ -28,6 +28,11 @@ settings =
     ChangeSettings { planet = PlanetId 7, researchGetsLeftovers = True, route = Just (PlanetId 2), packets = Just { planet = PlanetId 3, warp = 9 } }
 
 
+colonies : Order
+colonies =
+    ChangeColonies { researchGetsLeftovers = True, items = [ { product = Structure "mine", auto = True, count = 1020 } ] }
+
+
 saved : Draft -> Result String Draft
 saved draft =
     Draft.encode draft |> Encode.encode 0 |> Decode.decodeString Draft.decoder |> Result.mapError Decode.errorToString
@@ -63,11 +68,11 @@ suite =
             \() ->
                 let
                     list =
-                        [ research 10, settings, queue 7 ]
+                        [ research 10, colonies, settings, queue 7 ]
                 in
                 saved (Draft.give list Draft.empty)
                     |> Result.map (\draft -> ( Draft.orders draft, Draft.orders (Draft.undo draft) ))
-                    |> Expect.equal (Ok ( list, List.take 2 list ))
+                    |> Expect.equal (Ok ( list, List.take 3 list ))
         , test "nothing changes after the submission" <|
             \() ->
                 saved (Draft.empty |> Draft.give [ research 10 ] |> Draft.submit)

@@ -110,6 +110,7 @@ test("production templates: automatic orders for the queues of a game", async ({
   await expect(dialog).toHaveAttribute("aria-label", "Customize Production Templates");
   await expect(dialog.getByText("<No Auto Build Orders>")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Delete" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Import" }).click();
   await dialog.getByRole("radio", { name: "<Unused 3>" }).check();
   await dialog.getByRole("button", { name: "Import" }).click();
   await expect(dialog.getByLabel("New Name:")).toHaveValue("Custom #2");
@@ -119,10 +120,19 @@ test("production templates: automatic orders for the queues of a game", async ({
   await expect(dialog.getByRole("listitem")).toHaveText(["1 Factories (Auto)", "1 Mines (Auto)"]);
   await expect(dialog.getByText("Don't contribute to research")).toBeVisible();
   await dialog.getByRole("button", { name: "OK" }).click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
 
-  // The first template has nothing: only the automatic orders go
+  // The first template is for the new colonies too: this is an order
+  await page.getByRole("button", { name: "Orders (1)" }).click();
+  await expect(dialog).toContainText("Default production template");
+  await expect(dialog).toContainText("1 Mines (Auto)");
+  await dialog.getByRole("button", { name: "Undo" }).click();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await change.click();
+
+  // Now it has nothing: only the automatic orders of the queue go
   await templates.getByRole("button", { name: "<Default>" }).click();
-  await expect(queue.getByRole("button")).toHaveCount(2);
+  await expect(queue.getByRole("listitem").filter({ hasText: "(Auto)" })).toHaveCount(0);
   await expect(dialog.getByLabel("Contribute only leftover resources to research")).not.toBeChecked();
   await dialog.getByRole("button", { name: "Cancel" }).click();
 

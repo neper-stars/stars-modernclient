@@ -35,8 +35,8 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   battles, messages, forecast of the production, command pane (read-only),
   scores, research, technologies, race.
 - 2026-12-27: phase 2 done, except the notifications of new turns and the tries in requests.md. Phase 3 started: the
-  engine has the orders and neper takes them as JSON. The interface gives those for research and production, and
-  submits them. Next: waypoints.
+  engine has the orders and neper takes them as JSON. The interface gives all of them, with production templates and
+  warnings before the submission. Next: forecast of the population, then the exit test of phase 3 (a game of 50 years).
 
 ## Decisions
 

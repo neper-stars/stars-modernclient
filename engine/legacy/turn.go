@@ -127,6 +127,7 @@ func load(universe, turn []byte, past func(*blocks.FileHeader) (history, error))
 		Victory:    victory(places),
 
 		Research:     r.research(),
+		Colonies:     r.colonies(),
 		Technologies: r.technologies(),
 	}
 	r.objects(result)

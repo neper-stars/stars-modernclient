@@ -5,6 +5,7 @@ import (
 
 	"github.com/neper-stars/houston/blocks"
 	"github.com/neper-stars/houston/data"
+	"github.com/neper-stars/houston/orders"
 	"github.com/neper-stars/houston/store"
 
 	"github.com/neper-stars/stars-modernclient/engine/game"
@@ -168,6 +169,17 @@ func (r reader) queue(p *store.PlanetEntity) []game.Production {
 		})
 	}
 	return list
+}
+
+// colonies reads the default template of production.
+func (r reader) colonies() game.ColoniesPlan {
+	template := r.playerBlock().ZipProdDefault
+	plan := game.ColoniesPlan{Colonies: game.Colonies{ResearchGetsLeftovers: template.NoResearch, Items: []game.QueueItem{}}, MostItems: orders.MaxTemplateItems}
+	for _, item := range template.Items {
+		product, auto := productOf(int(item.ItemType), false)
+		plan.Items = append(plan.Items, game.QueueItem{Product: product, Auto: auto, Count: int(item.Quantity)})
+	}
+	return plan
 }
 
 // productKinds has the products that are not designs, by item of a queue. Those before the automatic limit are automatic.

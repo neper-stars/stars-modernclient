@@ -90,9 +90,12 @@ suite =
                                 Dict.fromList [ ( 53, True ), ( 145, False ) ]
 
                             templates =
-                                Templates.edit Templates.init
-                                    |> Templates.update { items = [ { product = Structure "mine", auto = True, count = 50 } ], leftovers = True } Templates.Import
-                                    |> .templates
+                                Templates.edit turn.colonies Templates.init
+                                    |> Templates.update { items = [], leftovers = False } (Templates.Choose 2)
+                                    |> Templates.update { items = [], leftovers = False } Templates.Import
+                                    |> Templates.update { items = [ { product = Structure "mine", auto = True, count = 50 } ], leftovers = True } Templates.AcceptName
+                                    |> Templates.order turn.colonies
+                                    |> Tuple.first
 
                             place =
                                 { x = 1201.25, y = 1307.5, scale = 2.75 }

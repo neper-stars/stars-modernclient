@@ -99,13 +99,19 @@ Exit: a player can follow a complete game without opening the original, except t
 - [x] neper takes them as JSON (request N5).
 - [x] List of orders, undo, drafts, `preview`.
 - [x] Forecast of the queues that the player changes.
-- [ ] Forecast of the population. Fuel and time of the routes that the player changes.
+- [ ] Forecast of the population.
+- [x] Fuel and time of the routes that the player changes. Not compared with the original for stargates.
 - [x] Production and research.
-- [ ] Templates of production (the blue diamond of the original).
-- [ ] Route of new fleets and destination of packets.
-- [ ] Waypoints and tasks, cargo, merge/split/rename.
+- [x] Templates of production (the blue diamond of the original), kept in the browser for each game. The default
+      one is an order, because the host gives it to new colonies.
+- [x] Route of new fleets and destination of packets.
+- [x] Waypoints and tasks, cargo, merge/split/rename.
+      Missing: the custom orders of the original for the transport task ("Customize Zip Orders"), and cargo exchanged with
+      the fleets of others, because the turn does not tell what their holds can take. After a transfer of colonists, the
+      scanner range of an Alternate Reality planet is still that of the start of the year.
 - [x] Submission, with the list of orders.
-- [ ] Warnings before the submission.
+- [x] Warnings before the submission (`Warnings.elm`): tasks that cannot be done, not enough fuel for the next flight,
+      dangerous stargates, and packets that our planets cannot catch.
 
 Not in the orders yet: cargo thrown away in space or taken from packets and salvage, battle plans of fleets (the turn
 only has their names), and transfers of more than 32 767 kT at once.

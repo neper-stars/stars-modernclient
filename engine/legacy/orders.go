@@ -71,7 +71,7 @@ func newCompiler(r reader, f *orders.File) *compiler {
 func (c *compiler) add(o game.Order) error {
 	set := 0
 	for _, field := range []bool{
-		o.Research != nil, o.Settings != nil, o.Production != nil, o.Route != nil,
+		o.Research != nil, o.Colonies != nil, o.Settings != nil, o.Production != nil, o.Route != nil,
 		o.Rename != nil, o.Transfer != nil, o.Ships != nil, o.Merge != nil,
 	} {
 		if field {
@@ -84,6 +84,8 @@ func (c *compiler) add(o game.Order) error {
 	switch {
 	case o.Research != nil:
 		return c.research(o.Research)
+	case o.Colonies != nil:
+		return c.colonies(o.Colonies)
 	case o.Settings != nil:
 		return c.settings(o.Settings)
 	case o.Production != nil:
@@ -114,6 +116,24 @@ func (c *compiler) research(r *game.Research) error {
 		return fmt.Errorf("unknown next field of research %q", r.Next)
 	}
 	return c.file.Research(r.Percent, current, next)
+}
+
+func (c *compiler) colonies(wanted *game.Colonies) error {
+	items := make([]blocks.ZipProdQueueItem, 0, len(wanted.Items))
+	for _, one := range wanted.Items {
+		item, err := c.queueItem(one)
+		if err != nil {
+			return err
+		}
+		if !one.Auto {
+			return fmt.Errorf("%q is not automatic", one.Kind)
+		}
+		if one.Count < 1 || one.Count > mostInLine {
+			return fmt.Errorf("%d of %q", one.Count, one.Kind)
+		}
+		items = append(items, blocks.ZipProdQueueItem{ItemType: uint16(item.ItemId), Quantity: uint16(one.Count)}) //nolint:gosec // checked above
+	}
+	return c.file.NewColonies(wanted.ResearchGetsLeftovers, items)
 }
 
 // ownPlanet refuses the planets of others, and those that do not exist.

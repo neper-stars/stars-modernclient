@@ -15,10 +15,11 @@ type Submission struct {
 
 // Order is one order of the list kept by the interface. Exactly one field is set.
 //
-// Research, Settings, Production, Route and Rename say what the player wants, not what changes: the last one for the
+// Research, Colonies, Settings, Production, Route and Rename say what the player wants, not what changes: the last one for the
 // same planet or fleet is enough. The others are done one after the other, before anything moves.
 type Order struct {
 	Research   *Research       `json:"research,omitempty"`
+	Colonies   *Colonies       `json:"colonies,omitempty"`
 	Settings   *PlanetSettings `json:"settings,omitempty"`
 	Production *Queue          `json:"production,omitempty"`
 	Route      *Route          `json:"route,omitempty"`
@@ -33,6 +34,13 @@ type Research struct {
 	Percent int       `json:"percent"`
 	Current TechField `json:"current"`
 	Next    TechField `json:"next"` // can also be SameField or LowestField
+}
+
+// Colonies are the settings and the queue of the planets that the player will colonize or invade.
+type Colonies struct {
+	ResearchGetsLeftovers bool `json:"researchGetsLeftovers"`
+	// Items are only automatic.
+	Items []QueueItem `json:"items"`
 }
 
 // TechField is the name of a field of technology. Names and not numbers, so that

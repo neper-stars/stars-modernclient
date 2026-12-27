@@ -13,6 +13,7 @@ import Turn exposing (Cargo, PacketTarget, PlanetId(..), QueueItem, Target, Task
 
 type Order
     = ChangeResearch Research
+    | ChangeColonies { researchGetsLeftovers : Bool, items : List QueueItem }
     | ChangeSettings PlanetSettings
     | ChangeQueue PlanetId (List QueueItem)
     | ChangeRoute RouteOrder
@@ -72,6 +73,9 @@ replaces : Order -> Order -> Bool
 replaces new old =
     case ( new, old ) of
         ( ChangeResearch _, ChangeResearch _ ) ->
+            True
+
+        ( ChangeColonies _, ChangeColonies _ ) ->
             True
 
         ( ChangeSettings a, ChangeSettings b ) ->
@@ -137,6 +141,27 @@ describe turn order =
               , "Next field to research: " ++ Format.field next
               , "Resources budgeted for research: " ++ String.fromInt percent ++ "%"
               ]
+            )
+
+        ChangeColonies { researchGetsLeftovers, items } ->
+            let
+                -- Any planet has the name of what is automatic
+                nameOf item =
+                    turn.planets
+                        |> List.filterMap .economy
+                        |> List.map (\economy -> Turn.nameIn economy item)
+                        |> List.filter ((/=) "Unknown")
+                        |> List.head
+                        |> Maybe.withDefault "Unknown"
+            in
+            ( "Default production template"
+            , Format.leftovers researchGetsLeftovers
+                :: (if List.isEmpty items then
+                        [ "<No Auto Build Orders>" ]
+
+                    else
+                        List.map (\item -> Format.production { name = nameOf item, auto = item.auto, count = item.count }) items
+                   )
             )
 
         ChangeSettings settings ->
@@ -265,6 +290,13 @@ encode order =
                   )
                 ]
 
+        ChangeColonies { researchGetsLeftovers, items } ->
+            Encode.object
+                [ ( "colonies"
+                  , Encode.object [ ( "researchGetsLeftovers", Encode.bool researchGetsLeftovers ), ( "items", Encode.list Turn.encodeQueueItem items ) ]
+                  )
+                ]
+
         ChangeSettings { planet, researchGetsLeftovers, route, packets } ->
             Encode.object
                 [ ( "settings"
@@ -344,6 +376,11 @@ decoder =
                 (Decode.field "next" Decode.string)
             )
             |> Decode.map ChangeResearch
+        , Decode.field "colonies"
+            (Decode.map2 (\leftovers items -> ChangeColonies { researchGetsLeftovers = leftovers, items = items })
+                (Decode.field "researchGetsLeftovers" Decode.bool)
+                (Decode.field "items" (Decode.list Turn.queueItem))
+            )
         , Decode.field "settings"
             (Decode.map4 PlanetSettings
                 planet

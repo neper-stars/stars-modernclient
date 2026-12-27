@@ -443,7 +443,7 @@ update msg model =
                     ( model, Cmd.none )
 
         OpenTemplates ->
-            changeEditor (\_ -> model.game |> Maybe.map (.templates >> Templates.edit)) model
+            changeEditor (\_ -> model.game |> Maybe.map (\{ turn, templates } -> Templates.edit turn.colonies templates)) model
 
         ChangeTemplates change ->
             changeEditor (\{ editor, state } -> Maybe.map (Templates.update state change) editor) model
@@ -451,12 +451,14 @@ update msg model =
         AcceptTemplates ->
             case ( model.dialog, model.game ) of
                 ( ProductionDialog producing, Just game ) ->
-                    save
-                        { model
-                            | dialog = ProductionDialog { producing | editor = Nothing }
-                            , game = Just { game | templates = producing.editor |> Maybe.map .templates |> Maybe.withDefault game.templates }
-                        }
-                        |> Tuple.mapSecond (\saving -> Cmd.batch [ saving, focusDialog ])
+                    let
+                        ( templates, orders ) =
+                            producing.editor |> Maybe.map (Templates.order game.turn.colonies) |> Maybe.withDefault ( game.templates, [] )
+
+                        ( saved, saving ) =
+                            save { model | dialog = ProductionDialog { producing | editor = Nothing }, game = Just { game | templates = templates } }
+                    in
+                    give orders saved |> Tuple.mapSecond (\giving -> Cmd.batch [ saving, giving, focusDialog ])
 
                 _ ->
                     ( model, Cmd.none )
@@ -1278,7 +1280,7 @@ viewDialog model game =
                         , cancel = CloseDialog
                         , previous = goTo previous
                         , next = goTo next
-                        , templates = Templates.all game.templates
+                        , templates = Templates.all game.turn.colonies game.templates
                         , customize = OpenTemplates
                         }
                         planet

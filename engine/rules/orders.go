@@ -54,6 +54,9 @@ func (w *world) apply(order game.Order) error {
 	case order.Research != nil:
 		w.Research.Percent, w.Research.Current, w.Research.Next = order.Research.Percent, order.Research.Current, order.Research.Next
 		return nil
+	case order.Colonies != nil:
+		w.Colonies.Colonies = *order.Colonies
+		return nil
 	case order.Settings != nil:
 		wanted := order.Settings
 		p, err := w.planet(wanted.Planet)

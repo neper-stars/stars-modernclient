@@ -4,6 +4,7 @@ module Turn exposing
     , Cargo
     , CargoKind(..)
     , Changes
+    , Colonies
     , Condition
     , ConditionKind(..)
     , Cost
@@ -110,6 +111,7 @@ type alias Turn =
     , scores : List Score
     , victory : Victory
     , research : ResearchStatus
+    , colonies : Colonies
     , technologies : List Technology
     }
 
@@ -546,6 +548,16 @@ type alias Changes =
     , fleets : List Fleet
     , gone : List Int
     , research : ResearchStatus
+    , colonies : Colonies
+    }
+
+
+{-| What the planets that the player will colonize start with. `items` are automatic.
+-}
+type alias Colonies =
+    { researchGetsLeftovers : Bool
+    , items : List QueueItem
+    , mostItems : Int
     }
 
 
@@ -766,6 +778,7 @@ apply new turn =
     in
     { turn
         | research = new.research
+        , colonies = new.colonies
         , planets = List.map (\one -> Dict.get (idOf one) planets |> Maybe.withDefault one) turn.planets
         , fleets = Dict.union fleets present |> Dict.values
     }
@@ -872,7 +885,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    21
+    22
 
 
 decoder : Decoder Turn
@@ -916,16 +929,26 @@ turnDecoder =
         |> field "scores" (Decode.list score)
         |> field "victory" victory
         |> field "research" research
+        |> field "colonies" colonies
         |> field "technologies" (Decode.list technology)
 
 
 changes : Decoder Changes
 changes =
-    Decode.map4 Changes
+    Decode.map5 Changes
         (Decode.field "planets" (Decode.list planet))
         (Decode.field "fleets" (Decode.list fleet))
         (Decode.field "gone" (Decode.list Decode.int))
         (Decode.field "research" research)
+        (Decode.field "colonies" colonies)
+
+
+colonies : Decoder Colonies
+colonies =
+    Decode.map3 Colonies
+        (Decode.field "researchGetsLeftovers" Decode.bool)
+        (Decode.field "items" (Decode.list queueItem))
+        (Decode.field "mostItems" Decode.int)
 
 
 research : Decoder ResearchStatus

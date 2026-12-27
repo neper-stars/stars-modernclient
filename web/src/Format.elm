@@ -1,4 +1,4 @@
-module Format exposing (age, coverage, distance, field, gravity, number, production, radiation, schedule, space, temperature, value, waypoint)
+module Format exposing (age, coverage, distance, field, gravity, leftovers, number, production, radiation, schedule, space, temperature, value, waypoint)
 
 {-| Numbers as the original game writes them.
 -}
@@ -180,3 +180,14 @@ waypoint { name, position } =
 
     else
         name
+
+
+{-| Of a template of production, when research only gets what the queue leaves.
+-}
+leftovers : Bool -> String
+leftovers only =
+    if only then
+        "Don't contribute to research"
+
+    else
+        "Contribute to research"
