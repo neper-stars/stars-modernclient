@@ -127,6 +127,7 @@ type Target
     | BattlesReport
     | ScoresReport
     | ResearchDialog
+    | Browser String
 
 
 {-| Nothing when the message is about nothing, or about something that the map does not have.
@@ -154,6 +155,9 @@ target turn message =
 
         Just GotoResearch ->
             Just ResearchDialog
+
+        Just (GotoTechnology name) ->
+            Just (Browser name)
 
         Nothing ->
             Nothing

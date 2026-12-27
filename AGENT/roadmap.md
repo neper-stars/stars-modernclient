@@ -63,7 +63,7 @@ planets, fleets and scanners. Minefields, packets, salvage, wormholes and trader
       of 324 turns.
 - [x] Messages of the game and of the other players, compared with the original engine (2026-12-27): the same texts for
       11,978 messages of 324 turns. The player filters them by type.
-      Missing: Goto for what has no page yet (ship designs, relations, technologies), and
+      Missing: Goto for what has no page yet (ship designs, relations), and
       View for battles (phase 4).
 - [x] Report of battles, with the numbers of the original engine for the 23 battles of the test turns.
 - [x] Command pane, read-only (2026-12-27): the planet or the fleet of the player that receives the orders, apart from
@@ -75,7 +75,10 @@ planets, fleets and scanners. Minefields, packets, salvage, wormholes and trader
       player, and looked at with games of 3 and 7 players, with winners and dead players.
 - [x] Research (2026-12-27): levels, costs, budget and "Expected Research Benefits" are those of the original engine for
       all the test turns that it opens.
-- [ ] Technologies, race.
+- [x] Technology browser (2026-12-27): levels, costs and research are those of the original engine for all the test turns,
+      and the texts are its own. The parts of the Mystery Trader are hidden until the player has them.
+      Missing: the pictures.
+- [ ] Race.
 - [x] Memory of old reports, from the history (`.h`) of the original: optional file, `engine/legacy/history.go`.
 - [ ] The same with neper, that has no `.h`: from the earlier turns, or given by neper with the turn (N5).
 - [ ] `neper.js` adapter, read-only (request N5, turns). Then the same in astrum (request A1).

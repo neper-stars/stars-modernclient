@@ -5,6 +5,7 @@ module Turn exposing
     , Condition
     , ConditionKind(..)
     , Course
+    , Coverage
     , Design
     , Economy
     , Environment
@@ -113,11 +114,35 @@ type alias ResearchField =
     }
 
 
-{-| A part, a hull, or something for planets, with the levels that it needs in some fields.
+{-| A part, a hull, or something for planets, with the levels that it needs in some fields. `useful` is for this race.
+`research` is what the missing levels will cost: 0 when the player can use it now, and Nothing when the race never will.
+`fuel` is what an engine uses at each warp, from 0, in percents.
 -}
 type alias Technology =
     { name : String
     , levels : Dict String Int
+    , category : String
+    , useful : Bool
+    , research : Maybe Int
+    , bleedingEdge : Bool
+    , cost : { minerals : Minerals, resources : Int }
+    , mass : Int
+    , stats : List { name : String, value : String }
+    , texts : List String
+    , warning : String
+    , requirement : String
+    , fuel : List Int
+    , safeWarp : Int
+    , coverage : List Coverage
+    }
+
+
+{-| What a number of defenses stop, from 0 to 1.
+-}
+type alias Coverage =
+    { defenses : Int
+    , standard : Float
+    , smart : Float
     }
 
 
@@ -290,6 +315,7 @@ type Goto
     | GotoBattles
     | GotoScores
     | GotoResearch
+    | GotoTechnology String
 
 
 type alias Course =
@@ -627,7 +653,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    16
+    17
 
 
 decoder : Decoder Turn
@@ -699,9 +725,26 @@ researchField =
 
 technology : Decoder Technology
 technology =
-    Decode.map2 Technology
-        (Decode.field "name" Decode.string)
-        (Decode.field "levels" (Decode.dict Decode.int))
+    let
+        list item =
+            Decode.nullable (Decode.list item) |> Decode.map (Maybe.withDefault [])
+    in
+    Decode.succeed Technology
+        |> field "name" Decode.string
+        |> field "levels" (Decode.dict Decode.int)
+        |> field "category" Decode.string
+        |> field "useful" Decode.bool
+        |> field "research" (Decode.nullable Decode.int)
+        |> field "bleedingEdge" Decode.bool
+        |> field "cost" (Decode.map2 (\paid resources -> { minerals = paid, resources = resources }) minerals (Decode.field "resources" Decode.int))
+        |> field "mass" Decode.int
+        |> field "stats" (list (Decode.map2 (\name value -> { name = name, value = value }) (Decode.field "name" Decode.string) (Decode.field "value" Decode.string)))
+        |> field "texts" (list Decode.string)
+        |> field "warning" Decode.string
+        |> field "requirement" Decode.string
+        |> field "fuel" (list Decode.int)
+        |> field "safeWarp" Decode.int
+        |> field "coverage" (list (Decode.map3 Coverage (Decode.field "defenses" Decode.int) (Decode.field "standard" Decode.float) (Decode.field "smart" Decode.float)))
 
 
 score : Decoder Score
@@ -1046,6 +1089,9 @@ goto =
 
                     "research" ->
                         Decode.succeed GotoResearch
+
+                    "technology" ->
+                        Decode.map GotoTechnology (Decode.field "name" Decode.string)
 
                     _ ->
                         Decode.fail ("Unknown goto: " ++ kind)

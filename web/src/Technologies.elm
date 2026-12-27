@@ -1,0 +1,359 @@
+module Technologies exposing (Move(..), State, init, listed, move, only, view)
+
+{-| The technology browser of the original.
+-}
+
+import Dict
+import Format exposing (number)
+import Html exposing (Html, article, button, div, h2, h3, input, label, li, option, p, select, span, table, tbody, td, text, th, thead, tr, ul)
+import Html.Attributes exposing (attribute, checked, class, classList, scope, selected, style, type_, value)
+import Html.Events exposing (onCheck, onClick, onInput)
+import Pane
+import Research
+import Turn exposing (Technology, Turn)
+
+
+{-| `category` is Nothing for all of them. `shown` is the name of a technology, Nothing for the first of those listed.
+-}
+type alias State =
+    { category : Maybe String
+    , available : Bool
+    , shown : Maybe String
+    }
+
+
+type Move
+    = Previous
+    | Next
+
+
+init : State
+init =
+    { category = Nothing, available = False, shown = Nothing }
+
+
+{-| What shows this technology, whatever the player had chosen to see.
+-}
+only : String -> State
+only name =
+    { init | shown = Just name }
+
+
+{-| Those that the player can go through, by category.
+-}
+listed : List Technology -> State -> List Technology
+listed technologies { category, available } =
+    technologies
+        |> List.filter (\technology -> (category == Nothing || category == Just technology.category) && (not available || isAvailable technology))
+        |> List.sortBy .category
+
+
+isAvailable : Technology -> Bool
+isAvailable technology =
+    technology.research == Just 0
+
+
+current : List Technology -> State -> Maybe Technology
+current list { shown } =
+    case List.filter (\technology -> Just technology.name == shown) list of
+        found :: _ ->
+            Just found
+
+        [] ->
+            List.head list
+
+
+{-| After the last one comes the first one.
+-}
+move : Move -> List Technology -> State -> State
+move direction technologies state =
+    let
+        list =
+            case direction of
+                Next ->
+                    listed technologies state
+
+                Previous ->
+                    List.reverse (listed technologies state)
+
+        after name names =
+            case names of
+                first :: second :: rest ->
+                    if first == name then
+                        Just second
+
+                    else
+                        after name (second :: rest)
+
+                _ ->
+                    List.head (List.map .name list)
+    in
+    case current (listed technologies state) state of
+        Just technology ->
+            { state | shown = after technology.name (List.map .name list) }
+
+        Nothing ->
+            state
+
+
+view : (State -> msg) -> Turn -> State -> Html msg
+view change turn state =
+    let
+        list =
+            listed turn.technologies state
+
+        shown =
+            current list state
+
+        neighbours =
+            list |> List.filter (\technology -> Just technology.category == Maybe.map .category shown)
+    in
+    div [ class "h-full overflow-auto bg-base-100 p-4 flex flex-col gap-4" ]
+        [ viewChoices change turn.technologies state
+        , div [ class "flex gap-6 items-start" ]
+            [ ul [ class "menu p-0 w-60 shrink-0 max-md:hidden" ] (List.map (viewName change state (Maybe.map .name shown)) neighbours)
+            , case shown of
+                Just technology ->
+                    viewTechnology turn technology
+
+                Nothing ->
+                    p [ class "opacity-70" ] [ text "None Available" ]
+            ]
+        ]
+
+
+viewChoices : (State -> msg) -> List Technology -> State -> Html msg
+viewChoices change technologies state =
+    let
+        categories =
+            technologies |> List.map .category |> List.sort |> unique
+
+        choice ( key, name ) =
+            option [ value key, selected (Maybe.withDefault "" state.category == key) ] [ text name ]
+
+        choose key =
+            change
+                { state
+                    | shown = Nothing
+                    , category =
+                        if key == "" then
+                            Nothing
+
+                        else
+                            Just key
+                }
+
+        step direction name =
+            button [ class "btn btn-sm", onClick (change (move direction technologies state)) ] [ text name ]
+    in
+    div [ class "flex flex-wrap gap-2 items-center" ]
+        [ step Previous "<- Prev"
+        , select [ class "select select-sm w-44", attribute "aria-label" "Technology category", onInput choose ]
+            (List.map choice (( "", "All" ) :: List.map (\name -> ( name, name )) categories))
+        , step Next "Next ->"
+        , label [ class "flex gap-2 items-center" ]
+            [ input [ type_ "checkbox", class "checkbox checkbox-sm", checked state.available, onCheck (\only_ -> change { state | available = only_ }) ] []
+            , text "Show Only Available Technology"
+            ]
+        ]
+
+
+{-| Of a sorted list.
+-}
+unique : List String -> List String
+unique names =
+    case names of
+        first :: second :: rest ->
+            if first == second then
+                unique (second :: rest)
+
+            else
+                first :: unique (second :: rest)
+
+        _ ->
+            names
+
+
+viewName : (State -> msg) -> State -> Maybe String -> Technology -> Html msg
+viewName change state shown technology =
+    li []
+        [ button
+            [ classList [ ( "menu-active", Just technology.name == shown ), ( "opacity-50", not (isAvailable technology) ) ]
+            , attribute "aria-current"
+                (if Just technology.name == shown then
+                    "true"
+
+                 else
+                    "false"
+                )
+            , onClick (change { state | shown = Just technology.name })
+            ]
+            [ text technology.name ]
+        ]
+
+
+viewTechnology : Turn -> Technology -> Html msg
+viewTechnology turn technology =
+    article [ class "min-w-0 grow max-w-2xl flex flex-col gap-4" ]
+        [ div [ class "flex flex-wrap gap-x-4 gap-y-1 items-baseline" ]
+            [ h2 [ class "text-xl font-bold" ] [ text technology.name ]
+            , span [ class "opacity-70" ] [ text technology.category ]
+            , if technology.bleedingEdge then
+                span [ class "badge badge-warning badge-sm" ] [ text "Bleeding Edge" ]
+
+              else
+                text ""
+            ]
+        , div [ class "grid gap-x-8 gap-y-4 sm:grid-cols-2" ]
+            [ viewCost technology
+            , viewRequired turn technology
+            ]
+        , if List.isEmpty technology.stats then
+            text ""
+
+          else
+            div [ class "sm:max-w-80" ] [ Pane.rows (List.map (\{ name, value } -> ( name ++ ":", value )) technology.stats) ]
+        , div [ class "flex flex-col gap-2" ] (List.map (\content -> p [] [ text content ]) technology.texts)
+        , viewFuel technology
+        , viewCoverage technology
+        , unlessEmpty "text-warning" technology.warning
+        , unlessEmpty
+            (if technology.research == Nothing then
+                "text-error"
+
+             else
+                "opacity-70"
+            )
+            technology.requirement
+        ]
+
+
+unlessEmpty : String -> String -> Html msg
+unlessEmpty style content =
+    if content == "" then
+        text ""
+
+    else
+        p [ class style ] [ text content ]
+
+
+viewCost : Technology -> Html msg
+viewCost { cost, mass } =
+    div []
+        [ Pane.rows
+            (List.concat
+                [ [ ( "Ironium", number cost.minerals.ironium ++ "kT" )
+                  , ( "Boranium", number cost.minerals.boranium ++ "kT" )
+                  , ( "Germanium", number cost.minerals.germanium ++ "kT" )
+                  , ( "Resources", number cost.resources )
+                  ]
+                , if mass == 0 then
+                    []
+
+                  else
+                    [ ( "Mass:", number mass ++ "kT" ) ]
+                ]
+            )
+        ]
+
+
+viewRequired : Turn -> Technology -> Html msg
+viewRequired turn technology =
+    let
+        needed { name, level } =
+            Dict.get name technology.levels
+                |> Maybe.map
+                    (\wanted ->
+                        div [ class "flex justify-between", classList [ ( "text-error", wanted > level ) ] ]
+                            [ span [] [ text (Research.fieldText name) ], span [] [ text (number wanted) ] ]
+                    )
+    in
+    div []
+        [ h3 [ class "opacity-70" ] [ text "Tech Req:" ]
+        , case List.filterMap needed turn.research.fields of
+            [] ->
+                p [] [ text "None" ]
+
+            list ->
+                div [] list
+        , p [ class "mt-2", classList [ ( "text-error", technology.research == Nothing ), ( "text-success", isAvailable technology ) ] ]
+            [ text
+                (case technology.research of
+                    Nothing ->
+                        "UnAvail"
+
+                    Just 0 ->
+                        "Available"
+
+                    Just cost ->
+                        "Cost: " ++ number cost
+                )
+            ]
+        ]
+
+
+viewFuel : Technology -> Html msg
+viewFuel { fuel, safeWarp } =
+    let
+        most =
+            fuel |> List.maximum |> Maybe.withDefault 0 |> max 100
+
+        row warp used =
+            tr [ classList [ ( "text-warning", warp > safeWarp ) ] ]
+                [ th [ scope "row", class "font-normal w-0 text-right" ] [ text (String.fromInt warp) ]
+                , td []
+                    [ div
+                        [ class "h-3 rounded-r"
+                        , class
+                            (if used > 100 then
+                                "bg-error"
+
+                             else
+                                "bg-info"
+                            )
+                        , style "width" (String.fromFloat (100 * toFloat used / toFloat most) ++ "%")
+                        ]
+                        []
+                    ]
+                , td [ class "text-right w-0" ] [ text (number used ++ "%") ]
+                ]
+    in
+    if List.isEmpty fuel then
+        text ""
+
+    else
+        div []
+            [ h3 [ class "opacity-70" ] [ text "Fuel Usage vs. Warp Speed" ]
+            , table [ class "table table-xs" ] [ tbody [] (fuel |> List.indexedMap row |> List.drop 1) ]
+            , if List.length fuel > safeWarp + 1 then
+                p [ class "text-warning" ] [ text ("A ship using this engine has a 10% chance of self-destructing while traveling at warp " ++ String.fromInt (safeWarp + 1) ++ ".") ]
+
+              else
+                text ""
+            ]
+
+
+viewCoverage : Technology -> Html msg
+viewCoverage { coverage } =
+    let
+        heading name =
+            th [ scope "col", class "text-right" ] [ text name ]
+
+        row { defenses, standard, smart } =
+            tr []
+                [ th [ scope "row", class "font-normal text-right" ] [ text (String.fromInt defenses) ]
+                , td [ class "text-right" ] [ text (Format.coverage standard) ]
+                , td [ class "text-right" ] [ text (Format.coverage smart) ]
+                ]
+    in
+    if List.isEmpty coverage then
+        text ""
+
+    else
+        div [ class "sm:max-w-80" ]
+            [ h3 [ class "opacity-70" ] [ text "Shield Coverage vs. Defense Quan" ]
+            , table [ class "table table-xs" ]
+                [ thead [] [ tr [] [ heading "Num", heading "Standard", heading "Smart" ] ]
+                , tbody [] (List.map row coverage)
+                ]
+            ]

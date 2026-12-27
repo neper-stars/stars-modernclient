@@ -1,13 +1,13 @@
-module Research exposing (State, benefits, init, timeText, view)
+module Research exposing (State, benefits, fieldText, init, timeText, view)
 
 {-| The research dialog of the original. It gives no orders yet: the player can only look at what each field brings.
 -}
 
 import Dict
 import Format exposing (number)
-import Html exposing (Html, div, h2, label, option, p, select, span, table, tbody, td, text, th, thead, tr)
+import Html exposing (Html, button, div, h2, label, option, p, select, span, table, tbody, td, text, th, thead, tr)
 import Html.Attributes exposing (attribute, class, classList, scope, selected, value)
-import Html.Events exposing (onInput)
+import Html.Events exposing (onClick, onInput)
 import Turn exposing (ResearchField, ResearchStatus, Technology, Turn)
 
 
@@ -22,8 +22,10 @@ init =
     Nothing
 
 
-view : (State -> msg) -> Turn -> State -> Html msg
-view change { research, technologies } state =
+{-| `show` is for the name of a technology.
+-}
+view : { change : State -> msg, show : String -> msg } -> Turn -> State -> Html msg
+view config { research, technologies } state =
     div [ class "h-full overflow-auto bg-base-100 p-4" ]
         [ div [ class "grid gap-6 lg:grid-cols-2 max-w-5xl" ]
             [ div [ class "flex flex-col gap-6 min-w-0" ]
@@ -31,7 +33,7 @@ view change { research, technologies } state =
                 , section "Currently Researching" (viewCurrent research)
                 , section "Resource Allocation" (viewAllocation research)
                 ]
-            , section "Expected Research Benefits" (viewBenefits change research technologies (Maybe.withDefault research.current state))
+            , section "Expected Research Benefits" (viewBenefits config research technologies (Maybe.withDefault research.current state))
             ]
         ]
 
@@ -121,8 +123,8 @@ amounts list =
         (List.concatMap (\( name, amount ) -> [ Html.dt [ class "opacity-70" ] [ text name ], Html.dd [ class "text-right" ] [ text amount ] ]) list)
 
 
-viewBenefits : (State -> msg) -> ResearchStatus -> List Technology -> String -> List (Html msg)
-viewBenefits change research technologies shown =
+viewBenefits : { change : State -> msg, show : String -> msg } -> ResearchStatus -> List Technology -> String -> List (Html msg)
+viewBenefits { change, show } research technologies shown =
     let
         choice field =
             option [ value field.name, selected (field.name == shown) ] [ text (fieldText field.name) ]
@@ -130,7 +132,7 @@ viewBenefits change research technologies shown =
         row { name, level, away } =
             tr
                 [ classList [ ( "text-success", away == 1 ), ( "text-info", away >= 2 && away <= 4 ) ] ]
-                [ th [ scope "row", class "font-normal" ] [ text name ]
+                [ th [ scope "row", class "font-normal" ] [ button [ class "link link-hover", onClick (show name) ] [ text name ] ]
                 , td [ class "text-right" ] [ text (number level) ]
                 ]
     in
@@ -172,7 +174,7 @@ benefits fields shown technologies =
                 _ ->
                     Nothing
     in
-    technologies |> List.filterMap benefit |> List.sortBy .away
+    technologies |> List.filter .useful |> List.filterMap benefit |> List.sortBy .away
 
 
 fieldText : String -> String

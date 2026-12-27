@@ -18,6 +18,7 @@ import Scores
 import Settings exposing (Settings)
 import Settings.Storage exposing (Saved)
 import Summary
+import Technologies
 import Toolbar
 import Turn exposing (Turn)
 
@@ -25,7 +26,7 @@ import Turn exposing (Turn)
 main : Program Decode.Value Model Msg
 main =
     Browser.element
-        { init = \saved -> ( { lastRequest = Bridge.first, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init, scores = Scores.init, research = Research.init }, Cmd.none )
+        { init = \saved -> ( { lastRequest = Bridge.first, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init, scores = Scores.init, research = Research.init, technologies = Technologies.init }, Cmd.none )
         , update = update
         , subscriptions = subscriptions
         , view = view
@@ -43,6 +44,7 @@ type alias Model =
     , report : Report.State
     , scores : Scores.State
     , research : Research.State
+    , technologies : Technologies.State
     }
 
 
@@ -51,6 +53,7 @@ type Page
     | ReportPage Report.Kind
     | ScoresPage
     | ResearchPage
+    | TechnologiesPage
 
 
 {-| `waypoint` is the selected one of the fleet that receives the orders. `shown` is the turn without what the settings hide. It is kept because the map is drawn again when it is
@@ -78,6 +81,8 @@ type Msg
     | SortReport Report.State
     | ChangeScores Scores.State
     | ChangeResearch Research.State
+    | ChangeTechnologies Technologies.State
+    | ShowTechnology String
     | MoveMessage Messages.Move
     | ShowAllMessages Bool
     | FilterMessages Turn.Message Bool
@@ -186,6 +191,9 @@ update msg model =
         GoTo Messages.ResearchDialog ->
             update (Show ResearchPage) model
 
+        GoTo (Messages.Browser name) ->
+            update (ShowTechnology name) model
+
         Show page ->
             ( { model | page = page }, Cmd.none )
 
@@ -197,6 +205,12 @@ update msg model =
 
         ChangeResearch research ->
             ( { model | research = research }, Cmd.none )
+
+        ChangeTechnologies technologies ->
+            ( { model | technologies = technologies }, Cmd.none )
+
+        ShowTechnology name ->
+            ( { model | technologies = Technologies.only name, page = TechnologiesPage }, Cmd.none )
 
         MoveMessage direction ->
             ( { model | game = Maybe.map (\game -> { game | messages = Messages.move game.turn.messages direction game.messages }) model.game }, Cmd.none )
@@ -309,7 +323,7 @@ view model =
                 text ""
 
               else
-                nav [ class "join max-md:order-last max-w-full overflow-x-auto" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets", viewTab model.page (ReportPage Report.Battles) "Battles", viewTab model.page ScoresPage "Score", viewTab model.page ResearchPage "Research" ]
+                nav [ class "join max-md:order-last max-w-full overflow-x-auto" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets", viewTab model.page (ReportPage Report.Battles) "Battles", viewTab model.page ScoresPage "Score", viewTab model.page ResearchPage "Research", viewTab model.page TechnologiesPage "Technology Browser" ]
             , button [ class "btn btn-primary btn-sm ml-auto", onClick OpenTurn, disabled model.loading ] [ text "Open..." ]
             ]
         , model.problem
@@ -331,7 +345,10 @@ view model =
                             div [ class "absolute inset-0 z-10" ] [ Scores.view ChangeScores game.turn model.scores ]
 
                         ResearchPage ->
-                            div [ class "absolute inset-0 z-10" ] [ Research.view ChangeResearch game.turn model.research ]
+                            div [ class "absolute inset-0 z-10" ] [ Research.view { change = ChangeResearch, show = ShowTechnology } game.turn model.research ]
+
+                        TechnologiesPage ->
+                            div [ class "absolute inset-0 z-10" ] [ Technologies.view ChangeTechnologies game.turn model.technologies ]
                     ]
 
             Nothing ->

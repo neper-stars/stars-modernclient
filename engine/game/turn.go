@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 16
+const Schema = 17
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -41,7 +41,8 @@ type Turn struct {
 	Victory Victory `json:"victory"`
 
 	Research ResearchStatus `json:"research"`
-	// Technologies are those that the race can use one day, in the order in which the game shows them.
+	// Technologies are those that the race can use one day, and those of the other races, in the order in which the
+	// game shows them. Their names are unique.
 	Technologies []Technology `json:"technologies"`
 }
 
@@ -79,6 +80,53 @@ type Technology struct {
 	Name string `json:"name"`
 	// Levels are those that it needs, by field. Those that are not there do not matter.
 	Levels map[TechField]int `json:"levels"`
+	// Category is its name in the game: "Engines".
+	Category string `json:"category"`
+	// Useful is true when the race can use it, and has no better way to have the same.
+	Useful bool `json:"useful"`
+	// Research is what the missing levels will cost. It is 0 when the player can use the technology now, and nil when
+	// the race never will.
+	Research *int `json:"research"`
+	// BleedingEdge is true when it costs more because it is new.
+	BleedingEdge bool `json:"bleedingEdge"`
+	// Cost is what the player pays for one now.
+	Cost Cost `json:"cost"`
+	// Mass is in kT.
+	Mass int `json:"mass"`
+
+	// Stats, Texts, Warning and Requirement are what the game writes about it.
+	Stats []Stat   `json:"stats"`
+	Texts []string `json:"texts"`
+	// Warning is empty for most.
+	Warning string `json:"warning"`
+	// Requirement is what a race must have to use it, or not. It is empty when all can.
+	Requirement string `json:"requirement"`
+
+	// Fuel is for an engine: the percentage that it uses at each warp, from 0. SafeWarp is the fastest without danger.
+	Fuel     []int `json:"fuel"`
+	SafeWarp int   `json:"safeWarp"`
+	// Coverage is for the defenses of a planet.
+	Coverage []Coverage `json:"coverage"`
+}
+
+// Cost is what the player pays.
+type Cost struct {
+	Minerals
+	Resources int `json:"resources"`
+}
+
+// Stat is a line like "Armor Strength: 50".
+type Stat struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// Coverage is the part of the bombs that some defenses stop, from 0 to 1.
+type Coverage struct {
+	Defenses int     `json:"defenses"`
+	Standard float64 `json:"standard"`
+	// Smart is for the smart bombs.
+	Smart float64 `json:"smart"`
 }
 
 // Score is the one of a player in a year.
@@ -164,6 +212,8 @@ const (
 	GotoScores GotoKind = "scores"
 	// GotoResearch is the page of research.
 	GotoResearch GotoKind = "research"
+	// GotoTechnology is a technology, with its Name.
+	GotoTechnology GotoKind = "technology"
 )
 
 // Goto is what a message is about.
@@ -172,6 +222,7 @@ type Goto struct {
 	Kind   GotoKind `json:"kind"`
 	Owner  int      `json:"owner"`
 	Number int      `json:"number"`
+	Name   string   `json:"name"`
 }
 
 // Battle is a battle of the last year that the player recorded.

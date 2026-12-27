@@ -227,13 +227,43 @@ func TestResearch(t *testing.T) {
 		Current: game.Energy, Next: game.SameField, Percent: 15, Resources: 143, Budget: 78, LastYear: 54,
 		BleedingEdge: true,
 	}, turn.Research)
-	levels := map[string]map[game.TechField]int{}
+}
+
+// What the original engine calculates, and writes.
+func TestTechnologies(t *testing.T) {
+	turn, err := legacy.Load(read(t, "scores", "game.xy"), read(t, "scores", "game.m2"), read(t, "scores", "game.h2"))
+	require.NoError(t, err)
+	technologies := map[string]game.Technology{}
 	for _, technology := range turn.Technologies {
-		levels[technology.Name] = technology.Levels
+		technologies[technology.Name] = technology
 	}
-	assert.Equal(t, map[game.TechField]int{game.Energy: 5, game.Biotechnology: 2}, levels["Temp Terraform ±7"])
-	assert.Contains(t, levels, "Viewer 50")
-	assert.NotContains(t, levels, "Total Terraform ±3", "the race cannot have it")
+	assert.Len(t, technologies, len(turn.Technologies), "the names are unique")
+	number := func(n int) *int { return &n }
+
+	assert.Equal(t, game.Technology{
+		Name: "Cow-hide Shield", Category: "Shields", Levels: map[game.TechField]int{game.Energy: 3}, Useful: true, Research: number(0),
+		BleedingEdge: true, Cost: game.Cost{Minerals: game.Minerals{Ironium: 4, Germanium: 4}, Resources: 10}, Mass: 1,
+		Stats: []game.Stat{{Name: "Shield Strength", Value: "40"}},
+	}, technologies["Cow-hide Shield"])
+	fort := technologies["Orbital Fort"]
+	assert.Equal(t, 34, fort.Cost.Resources, "half of the price, as the game shows it")
+	assert.Equal(t, []string{"This starbase hull does not have a space dock and can not build ships."}, fort.Texts)
+
+	mizer := technologies["Fuel Mizer"]
+	assert.Nil(t, mizer.Research)
+	assert.False(t, mizer.Useful)
+	assert.Equal(t, "This engine requires the lesser racial trait 'Improved fuel efficiency'.", mizer.Requirement)
+	assert.Equal(t, 9, mizer.SafeWarp)
+	assert.Equal(t, 10, technologies["Trans-Star 10"].SafeWarp)
+
+	battery := technologies["Missile Battery"]
+	assert.Equal(t, number(718), battery.Research)
+	assert.Len(t, battery.Coverage, 5)
+	assert.InDelta(t, 0.8674, battery.Coverage[4].Standard, 0.0001)
+
+	for _, secret := range []string{"Mega Poly Shell", "Enigma Pulsar", "Mini Morph", "Genesis Device", "Jump Gate"} {
+		assert.NotContains(t, technologies, secret, "only the Mystery Trader gives it")
+	}
 }
 
 // What the original engine calculates for the command pane.

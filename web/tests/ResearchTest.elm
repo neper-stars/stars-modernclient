@@ -3,6 +3,7 @@ module ResearchTest exposing (suite)
 import Dict
 import Expect
 import Research
+import TechnologiesTest
 import Test exposing (Test, describe, test)
 
 
@@ -18,12 +19,19 @@ suite =
                         ]
 
                     technology name levels =
-                        { name = name, levels = Dict.fromList levels }
+                        { empty | name = name, levels = Dict.fromList levels }
+
+                    useless =
+                        technology "of other races" [ ( "energy", 4 ) ]
+
+                    empty =
+                        TechnologiesTest.technology "" "" (Just 1)
                 in
                 Research.benefits fields
                     "energy"
                     [ technology "far" [ ( "energy", 10 ), ( "weapons", 5 ) ]
                     , technology "near" [ ( "energy", 4 ) ]
+                    , { useless | useful = False }
                     , technology "known" [ ( "energy", 3 ) ]
                     , technology "of two fields" [ ( "energy", 4 ), ( "weapons", 6 ) ]
                     , technology "of the other" [ ( "weapons", 6 ) ]
