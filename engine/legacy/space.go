@@ -119,9 +119,10 @@ func (r reader) fleets() []game.Fleet {
 	for _, f := range r.store.AllFleets() {
 		fleet := game.Fleet{
 			Point: game.Point{X: f.X, Y: f.Y}, Owner: f.Owner, Number: f.FleetNumber,
-			Name: f.Name(), Ships: f.TotalShips(), Route: []game.Waypoint{},
+			Name: f.Name(), Ships: f.TotalShips(), Composition: r.composition(f), Route: []game.Waypoint{},
 		}
 		if r.mine(f.Owner) {
+			fleet.Busy = busy(f)
 			for i, w := range f.Waypoints {
 				if i > 0 { // the first one is where the fleet is
 					fleet.Route = append(fleet.Route, game.Waypoint{Point: game.Point{X: w.X, Y: w.Y}, Warp: w.Warp})

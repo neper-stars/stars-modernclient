@@ -50,6 +50,6 @@ suite =
                         Expect.fail (Decode.errorToString error)
         , test "refuses another version" <|
             \() ->
-                Decode.decodeString Turn.decoder (String.replace "\"schema\":3" "\"schema\":1" Example.turn)
+                Decode.decodeString Turn.decoder (String.replace "\"schema\":" "\"schema\":9" Example.turn)
                     |> Expect.err
         ]

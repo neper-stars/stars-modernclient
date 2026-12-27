@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 3
+const Schema = 4
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -19,7 +19,9 @@ type Turn struct {
 	// Race is what the race of the player tolerates.
 	Race Race `json:"race"`
 
-	Players    []Player    `json:"players"`
+	Players []Player `json:"players"`
+	// Designs are the ships that the player can build or has.
+	Designs    []Design    `json:"designs"`
 	Planets    []Planet    `json:"planets"`
 	Fleets     []Fleet     `json:"fleets"`
 	Minefields []Minefield `json:"minefields"`
@@ -47,6 +49,27 @@ const (
 	Friend  Relation = "friend"
 	Neutral Relation = "neutral"
 	Enemy   Relation = "enemy"
+)
+
+// Design is a model of ship of the player.
+type Design struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+}
+
+// ShipClass is what a ship is for, according to its hull.
+type ShipClass string
+
+// The classes, in the order of the game.
+const (
+	Colony        ShipClass = "colony"
+	Freighter     ShipClass = "freighter"
+	Scout         ShipClass = "scout"
+	Warship       ShipClass = "warship"
+	Utility       ShipClass = "utility"
+	Bomber        ShipClass = "bomber"
+	Miner         ShipClass = "miner"
+	FuelTransport ShipClass = "fuelTransport"
 )
 
 // Race is where the race of the player can live. A factor is nil when the race is immune to it.
@@ -137,12 +160,25 @@ type Fleet struct {
 	Number int    `json:"number"` // from 0 for each owner, displayed as Number+1
 	Name   string `json:"name"`
 	Ships  int    `json:"ships"`
+	// Composition has one entry for each design of the fleet.
+	Composition []Squadron `json:"composition"`
+	// Busy is true for a fleet of the player that works where it is: it mines, lays
+	// mines, patrols, or is being scrapped.
+	Busy bool `json:"busy"`
 	// Cargo is nil when the player does not know it.
 	Cargo *Cargo `json:"cargo"`
 	// Route is where a fleet of the player goes, without its present position.
 	Route []Waypoint `json:"route"`
 	// Seen is nil for the fleets of the player.
 	Seen *SeenFleet `json:"seen"`
+}
+
+// Squadron is the ships of the same design in a fleet.
+type Squadron struct {
+	Design int `json:"design"` // an ID of Designs, for the fleets of the player
+	// Class is nil when the player does not know the design.
+	Class *ShipClass `json:"class"`
+	Ships int        `json:"ships"`
 }
 
 // Cargo is what a fleet carries: minerals in kT, and its fuel in mg.

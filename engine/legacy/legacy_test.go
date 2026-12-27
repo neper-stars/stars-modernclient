@@ -60,6 +60,27 @@ func TestLoad(t *testing.T) {
 	assert.Equal(t, game.Self, turn.Players[0].Relation)
 }
 
+func TestShips(t *testing.T) {
+	turn, err := legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"))
+	require.NoError(t, err)
+	names := map[int]string{}
+	for _, d := range turn.Designs {
+		assert.NotEmpty(t, d.Name)
+		names[d.ID] = d.Name
+	}
+	for _, f := range turn.Fleets {
+		ships := 0
+		for _, s := range f.Composition {
+			ships += s.Ships
+			assert.NotNil(t, s.Class, f.Name)
+			if f.Owner == turn.Player {
+				assert.Contains(t, names, s.Design, f.Name)
+			}
+		}
+		assert.Equal(t, f.Ships, ships, f.Name)
+	}
+}
+
 // What the file has, but the game does not show.
 func TestFairPlay(t *testing.T) {
 	turn, err := legacy.Load(read(t, "map", "game.xy"), read(t, "map", "game.m1"))

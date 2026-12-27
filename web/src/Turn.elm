@@ -1,6 +1,7 @@
 module Turn exposing
     ( Cargo
     , Course
+    , Design
     , Environment
     , Fleet
     , Installations
@@ -17,6 +18,8 @@ module Turn exposing
     , Salvage
     , Scanner
     , SeenFleet
+    , ShipClass(..)
+    , Squadron
     , Terraformed
     , Trader
     , Turn
@@ -39,6 +42,7 @@ type alias Turn =
     , player : Int
     , race : Race
     , players : List Player
+    , designs : List Design
     , planets : List Planet
     , fleets : List Fleet
     , minefields : List Minefield
@@ -64,6 +68,36 @@ type Relation
     | Friend
     | Neutral
     | Enemy
+
+
+{-| A model of ship of the player.
+-}
+type alias Design =
+    { id : Int
+    , name : String
+    }
+
+
+{-| What a ship is for, according to its hull.
+-}
+type ShipClass
+    = Colony
+    | Freighter
+    | Scout
+    | Warship
+    | Utility
+    | Bomber
+    | Miner
+    | FuelTransport
+
+
+{-| The ships of the same design in a fleet. `class` is Nothing when the player does not know the design.
+-}
+type alias Squadron =
+    { design : Int
+    , class : Maybe ShipClass
+    , ships : Int
+    }
 
 
 {-| Where the race of the player can live. Nothing when it is immune.
@@ -144,12 +178,16 @@ type alias Installations =
     }
 
 
+{-| A busy fleet is one of the player that works where it is: mining, laying mines, patrolling, being scrapped.
+-}
 type alias Fleet =
     { position : Point
     , owner : Int
     , number : Int
     , name : String
     , ships : Int
+    , composition : List Squadron
+    , busy : Bool
     , cargo : Maybe Cargo
     , route : List Waypoint
     , seen : Maybe SeenFleet
@@ -244,7 +282,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    3
+    4
 
 
 decoder : Decoder Turn
@@ -273,6 +311,7 @@ turnDecoder =
         |> field "player" Decode.int
         |> field "race" race
         |> field "players" (Decode.list player)
+        |> field "designs" (Decode.list design)
         |> field "planets" (Decode.list planet)
         |> field "fleets" (Decode.list fleet)
         |> field "minefields" (Decode.list minefield)
@@ -375,9 +414,57 @@ fleet =
         |> field "number" Decode.int
         |> field "name" Decode.string
         |> field "ships" Decode.int
+        |> field "composition" (Decode.list squadron)
+        |> field "busy" Decode.bool
         |> field "cargo" (Decode.nullable cargo)
         |> field "route" (Decode.list waypoint)
         |> field "seen" (Decode.nullable seenFleet)
+
+
+design : Decoder Design
+design =
+    Decode.map2 Design
+        (Decode.field "id" Decode.int)
+        (Decode.field "name" Decode.string)
+
+
+squadron : Decoder Squadron
+squadron =
+    Decode.map3 Squadron
+        (Decode.field "design" Decode.int)
+        (Decode.field "class" (Decode.nullable (Decode.andThen classNamed Decode.string)))
+        (Decode.field "ships" Decode.int)
+
+
+classNamed : String -> Decoder ShipClass
+classNamed name =
+    case name of
+        "colony" ->
+            Decode.succeed Colony
+
+        "freighter" ->
+            Decode.succeed Freighter
+
+        "scout" ->
+            Decode.succeed Scout
+
+        "warship" ->
+            Decode.succeed Warship
+
+        "utility" ->
+            Decode.succeed Utility
+
+        "bomber" ->
+            Decode.succeed Bomber
+
+        "miner" ->
+            Decode.succeed Miner
+
+        "fuelTransport" ->
+            Decode.succeed FuelTransport
+
+        _ ->
+            Decode.fail ("Unknown class of ships: " ++ name)
 
 
 cargo : Decoder Cargo

@@ -67,6 +67,7 @@ func Load(universe, turn []byte) (result *game.Turn, err error) {
 		Player:     player,
 		Race:       r.race(),
 		Players:    r.players(),
+		Designs:    r.designs(),
 		Planets:    r.planets(),
 		Fleets:     r.fleets(),
 		Minefields: []game.Minefield{},
