@@ -102,7 +102,7 @@ run = "go test ./engine/legacy -run TestExample -update"
 
 [tasks."test:compare"]
 description = "Compare what we read with the reports of stars-host, for the turns of houston: STARS_HOST is its path"
-run = "go run ./tests/host/compare \"$STARS_HOST\" ../../houston/testdata"
+run = "go run ./tests/host/compare \"$STARS_HOST\" ../houston/testdata"
 
 [tasks."test:host"]
 description = "Test our orders with stars-host: STARS_HOST is the path of the program (see tests/host)"
