@@ -61,8 +61,7 @@ test("a game opens at the place where its map was left", async ({ page }) => {
   const whole = await place();
   for (let i = 0; i < 3; i++) await page.keyboard.press("+");
   await page.keyboard.press("Shift+ArrowLeft");
-  const left = await place();
-  expect(left).not.toEqual(whole);
+  await expect.poll(place).not.toEqual(whole);
   // Where the saved place is on the screen: in the middle once the last movement is saved
   const { width } = await map.boundingBox();
   const middle = async () => {
@@ -70,6 +69,8 @@ test("a game opens at the place where its map was left", async ({ page }) => {
     return map.evaluate(({ dataset }, x) => Number(dataset.x) + x * Number(dataset.scale), x);
   };
   await expect.poll(middle).toBeCloseTo(width / 2, 1);
+  const left = await place();
+  expect(left).not.toEqual(whole);
 
   await page.reload();
   await open(page, "map");
