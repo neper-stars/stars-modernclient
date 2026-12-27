@@ -1,0 +1,372 @@
+file,used by
+ships/small-freighter-1,"Small Freighter, picture 1 of 4"
+ships/small-freighter-2,"Small Freighter, picture 2 of 4"
+ships/small-freighter-3,"Small Freighter, picture 3 of 4"
+ships/small-freighter-4,"Small Freighter, picture 4 of 4"
+ships/medium-freighter-1,"Medium Freighter, picture 1 of 4"
+ships/medium-freighter-2,"Medium Freighter, picture 2 of 4"
+ships/medium-freighter-3,"Medium Freighter, picture 3 of 4"
+ships/medium-freighter-4,"Medium Freighter, picture 4 of 4"
+ships/large-freighter-1,"Large Freighter, picture 1 of 4"
+ships/large-freighter-2,"Large Freighter, picture 2 of 4"
+ships/large-freighter-3,"Large Freighter, picture 3 of 4"
+ships/large-freighter-4,"Large Freighter, picture 4 of 4"
+ships/super-freighter-1,"Super Freighter, picture 1 of 4"
+ships/super-freighter-2,"Super Freighter, picture 2 of 4"
+ships/super-freighter-3,"Super Freighter, picture 3 of 4"
+ships/super-freighter-4,"Super Freighter, picture 4 of 4"
+ships/scout-1,"Scout, picture 1 of 4"
+ships/scout-2,"Scout, picture 2 of 4"
+ships/scout-3,"Scout, picture 3 of 4"
+ships/scout-4,"Scout, picture 4 of 4"
+ships/frigate-1,"Frigate, picture 1 of 4"
+ships/frigate-2,"Frigate, picture 2 of 4"
+ships/frigate-3,"Frigate, picture 3 of 4"
+ships/frigate-4,"Frigate, picture 4 of 4"
+ships/destroyer-1,"Destroyer, picture 1 of 4"
+ships/destroyer-2,"Destroyer, picture 2 of 4"
+ships/destroyer-3,"Destroyer, picture 3 of 4"
+ships/destroyer-4,"Destroyer, picture 4 of 4"
+ships/cruiser-1,"Cruiser, picture 1 of 4"
+ships/cruiser-2,"Cruiser, picture 2 of 4"
+ships/cruiser-3,"Cruiser, picture 3 of 4"
+ships/cruiser-4,"Cruiser, picture 4 of 4"
+ships/battle-cruiser-1,"Battle Cruiser, picture 1 of 4"
+ships/battle-cruiser-2,"Battle Cruiser, picture 2 of 4"
+ships/battle-cruiser-3,"Battle Cruiser, picture 3 of 4"
+ships/battle-cruiser-4,"Battle Cruiser, picture 4 of 4"
+ships/battleship-1,"Battleship, picture 1 of 4"
+ships/battleship-2,"Battleship, picture 2 of 4"
+ships/battleship-3,"Battleship, picture 3 of 4"
+ships/battleship-4,"Battleship, picture 4 of 4"
+ships/dreadnought-1,"Dreadnought, picture 1 of 4"
+ships/dreadnought-2,"Dreadnought, picture 2 of 4"
+ships/dreadnought-3,"Dreadnought, picture 3 of 4"
+ships/dreadnought-4,"Dreadnought, picture 4 of 4"
+ships/privateer-1,"Privateer, picture 1 of 4"
+ships/privateer-2,"Privateer, picture 2 of 4"
+ships/privateer-3,"Privateer, picture 3 of 4"
+ships/privateer-4,"Privateer, picture 4 of 4"
+ships/rogue-1,"Rogue, picture 1 of 4"
+ships/rogue-2,"Rogue, picture 2 of 4"
+ships/rogue-3,"Rogue, picture 3 of 4"
+ships/rogue-4,"Rogue, picture 4 of 4"
+ships/galleon-1,"Galleon, picture 1 of 4"
+ships/galleon-2,"Galleon, picture 2 of 4"
+ships/galleon-3,"Galleon, picture 3 of 4"
+ships/galleon-4,"Galleon, picture 4 of 4"
+ships/mini-colony-ship-1,"Mini-Colony Ship, picture 1 of 4"
+ships/mini-colony-ship-2,"Mini-Colony Ship, picture 2 of 4"
+ships/mini-colony-ship-3,"Mini-Colony Ship, picture 3 of 4"
+ships/mini-colony-ship-4,"Mini-Colony Ship, picture 4 of 4"
+ships/colony-ship-1,"Colony Ship, picture 1 of 4"
+ships/colony-ship-2,"Colony Ship, picture 2 of 4"
+ships/colony-ship-3,"Colony Ship, picture 3 of 4"
+ships/colony-ship-4,"Colony Ship, picture 4 of 4"
+ships/mini-bomber-1,"Mini Bomber, picture 1 of 4"
+ships/mini-bomber-2,"Mini Bomber, picture 2 of 4"
+ships/mini-bomber-3,"Mini Bomber, picture 3 of 4"
+ships/mini-bomber-4,"Mini Bomber, picture 4 of 4"
+ships/b-17-bomber-1,"B-17 Bomber, picture 1 of 4"
+ships/b-17-bomber-2,"B-17 Bomber, picture 2 of 4"
+ships/b-17-bomber-3,"B-17 Bomber, picture 3 of 4"
+ships/b-17-bomber-4,"B-17 Bomber, picture 4 of 4"
+ships/stealth-bomber-1,"Stealth Bomber, picture 1 of 4"
+ships/stealth-bomber-2,"Stealth Bomber, picture 2 of 4"
+ships/stealth-bomber-3,"Stealth Bomber, picture 3 of 4"
+ships/stealth-bomber-4,"Stealth Bomber, picture 4 of 4"
+ships/b-52-bomber-1,"B-52 Bomber, picture 1 of 4"
+ships/b-52-bomber-2,"B-52 Bomber, picture 2 of 4"
+ships/b-52-bomber-3,"B-52 Bomber, picture 3 of 4"
+ships/b-52-bomber-4,"B-52 Bomber, picture 4 of 4"
+ships/midget-miner-1,"Midget Miner, picture 1 of 4"
+ships/midget-miner-2,"Midget Miner, picture 2 of 4"
+ships/midget-miner-3,"Midget Miner, picture 3 of 4"
+ships/midget-miner-4,"Midget Miner, picture 4 of 4"
+ships/mini-miner-1,"Mini-Miner, picture 1 of 4"
+ships/mini-miner-2,"Mini-Miner, picture 2 of 4"
+ships/mini-miner-3,"Mini-Miner, picture 3 of 4"
+ships/mini-miner-4,"Mini-Miner, picture 4 of 4"
+ships/miner-1,"Miner, picture 1 of 4"
+ships/miner-2,"Miner, picture 2 of 4"
+ships/miner-3,"Miner, picture 3 of 4"
+ships/miner-4,"Miner, picture 4 of 4"
+ships/maxi-miner-1,"Maxi-Miner, picture 1 of 4"
+ships/maxi-miner-2,"Maxi-Miner, picture 2 of 4"
+ships/maxi-miner-3,"Maxi-Miner, picture 3 of 4"
+ships/maxi-miner-4,"Maxi-Miner, picture 4 of 4"
+ships/ultra-miner-1,"Ultra-Miner, picture 1 of 4"
+ships/ultra-miner-2,"Ultra-Miner, picture 2 of 4"
+ships/ultra-miner-3,"Ultra-Miner, picture 3 of 4"
+ships/ultra-miner-4,"Ultra-Miner, picture 4 of 4"
+ships/fuel-transport-1,"Fuel Transport, picture 1 of 4"
+ships/fuel-transport-2,"Fuel Transport, picture 2 of 4"
+ships/fuel-transport-3,"Fuel Transport, picture 3 of 4"
+ships/fuel-transport-4,"Fuel Transport, picture 4 of 4"
+ships/super-fuel-xport-1,"Super-Fuel Xport, picture 1 of 4"
+ships/super-fuel-xport-2,"Super-Fuel Xport, picture 2 of 4"
+ships/super-fuel-xport-3,"Super-Fuel Xport, picture 3 of 4"
+ships/super-fuel-xport-4,"Super-Fuel Xport, picture 4 of 4"
+ships/mini-mine-layer-1,"Mini Mine Layer, picture 1 of 4"
+ships/mini-mine-layer-2,"Mini Mine Layer, picture 2 of 4"
+ships/mini-mine-layer-3,"Mini Mine Layer, picture 3 of 4"
+ships/mini-mine-layer-4,"Mini Mine Layer, picture 4 of 4"
+ships/super-mine-layer-1,"Super Mine Layer, picture 1 of 4"
+ships/super-mine-layer-2,"Super Mine Layer, picture 2 of 4"
+ships/super-mine-layer-3,"Super Mine Layer, picture 3 of 4"
+ships/super-mine-layer-4,"Super Mine Layer, picture 4 of 4"
+ships/nubian-1,"Nubian, picture 1 of 4"
+ships/nubian-2,"Nubian, picture 2 of 4"
+ships/nubian-3,"Nubian, picture 3 of 4"
+ships/nubian-4,"Nubian, picture 4 of 4"
+ships/mini-morph-1,"Mini Morph, picture 1 of 4"
+ships/mini-morph-2,"Mini Morph, picture 2 of 4"
+ships/mini-morph-3,"Mini Morph, picture 3 of 4"
+ships/mini-morph-4,"Mini Morph, picture 4 of 4"
+ships/meta-morph-1,"Meta Morph, picture 1 of 4"
+ships/meta-morph-2,"Meta Morph, picture 2 of 4"
+ships/meta-morph-3,"Meta Morph, picture 3 of 4"
+ships/meta-morph-4,"Meta Morph, picture 4 of 4"
+starbases/orbital-fort-1,"Orbital Fort, picture 1 of 4"
+starbases/orbital-fort-2,"Orbital Fort, picture 2 of 4"
+starbases/orbital-fort-3,"Orbital Fort, picture 3 of 4"
+starbases/orbital-fort-4,"Orbital Fort, picture 4 of 4"
+starbases/space-dock-1,"Space Dock, picture 1 of 4"
+starbases/space-dock-2,"Space Dock, picture 2 of 4"
+starbases/space-dock-3,"Space Dock, picture 3 of 4"
+starbases/space-dock-4,"Space Dock, picture 4 of 4"
+starbases/space-station-1,"Space Station, picture 1 of 4"
+starbases/space-station-2,"Space Station, picture 2 of 4"
+starbases/space-station-3,"Space Station, picture 3 of 4"
+starbases/space-station-4,"Space Station, picture 4 of 4"
+starbases/ultra-station-1,"Ultra Station, picture 1 of 4"
+starbases/ultra-station-2,"Ultra Station, picture 2 of 4"
+starbases/ultra-station-3,"Ultra Station, picture 3 of 4"
+starbases/ultra-station-4,"Ultra Station, picture 4 of 4"
+starbases/death-star-1,"Death Star, picture 1 of 4"
+starbases/death-star-2,"Death Star, picture 2 of 4"
+starbases/death-star-3,"Death Star, picture 3 of 4"
+starbases/death-star-4,"Death Star, picture 4 of 4"
+technologies/engines/settlers-delight,Settler's Delight
+technologies/engines/quick-jump-5,Quick Jump 5
+technologies/engines/fuel-mizer,Fuel Mizer
+technologies/engines/long-hump-6,Long Hump 6
+technologies/engines/daddy-long-legs-7,Daddy Long Legs 7
+technologies/engines/alpha-drive-8,Alpha Drive 8
+technologies/engines/trans-galactic-drive,Trans-Galactic Drive
+technologies/engines/interspace-10,Interspace-10
+technologies/engines/enigma-pulsar,Enigma Pulsar
+technologies/engines/trans-star-10,Trans-Star 10
+technologies/engines/radiating-hydro-ram-scoop,Radiating Hydro-Ram Scoop
+technologies/engines/sub-galactic-fuel-scoop,Sub-Galactic Fuel Scoop
+technologies/engines/trans-galactic-fuel-scoop,Trans-Galactic Fuel Scoop
+technologies/engines/trans-galactic-super-scoop,Trans-Galactic Super Scoop
+technologies/engines/trans-galactic-mizer-scoop,Trans-Galactic Mizer Scoop
+technologies/engines/galaxy-scoop,Galaxy Scoop
+technologies/scanners/bat-scanner,Bat Scanner
+technologies/scanners/rhino-scanner,Rhino Scanner
+technologies/scanners/mole-scanner,Mole Scanner
+technologies/scanners/dna-scanner,DNA Scanner
+technologies/scanners/possum-scanner,Possum Scanner
+technologies/scanners/pick-pocket-scanner,Pick Pocket Scanner
+technologies/scanners/chameleon-scanner,Chameleon Scanner
+technologies/scanners/ferret-scanner,Ferret Scanner
+technologies/scanners/dolphin-scanner,Dolphin Scanner
+technologies/scanners/gazelle-scanner,Gazelle Scanner
+technologies/scanners/rna-scanner,RNA Scanner
+technologies/scanners/cheetah-scanner,Cheetah Scanner
+technologies/scanners/elephant-scanner,Elephant Scanner
+technologies/scanners/eagle-eye-scanner,Eagle Eye Scanner
+technologies/scanners/robber-baron-scanner,Robber Baron Scanner
+technologies/scanners/peerless-scanner,Peerless Scanner
+technologies/shields/mole-skin-shield,Mole-skin Shield
+technologies/shields/cow-hide-shield,Cow-hide Shield
+technologies/shields/wolverine-diffuse-shield,Wolverine Diffuse Shield
+technologies/shields/croby-sharmor,Croby Sharmor
+technologies/shields/shadow-shield,Shadow Shield
+technologies/shields/bear-neutrino-barrier,Bear Neutrino Barrier
+technologies/shields/langston-shell,Langston Shell
+technologies/shields/gorilla-delagator,Gorilla Delagator
+technologies/shields/elephant-hide-fortress,Elephant Hide Fortress
+technologies/shields/complete-phase-shield,Complete Phase Shield
+technologies/armor/tritanium,Tritanium
+technologies/armor/crobmnium,Crobmnium
+technologies/armor/carbonic-armor,Carbonic Armor
+technologies/armor/strobnium,Strobnium
+technologies/armor/organic-armor,Organic Armor
+technologies/armor/kelarium,Kelarium
+technologies/armor/fielded-kelarium,Fielded Kelarium
+technologies/armor/depleted-neutronium,Depleted Neutronium
+technologies/armor/neutronium,Neutronium
+technologies/armor/mega-poly-shell,Mega Poly Shell
+technologies/armor/valanium,Valanium
+technologies/armor/superlatanium,Superlatanium
+technologies/beam-weapons/laser,Laser
+technologies/beam-weapons/x-ray-laser,X-Ray Laser
+technologies/beam-weapons/mini-gun,Mini Gun
+technologies/beam-weapons/yakimora-light-phaser,Yakimora Light Phaser
+technologies/beam-weapons/blackjack,Blackjack
+technologies/beam-weapons/phaser-bazooka,Phaser Bazooka
+technologies/beam-weapons/pulsed-sapper,Pulsed Sapper
+technologies/beam-weapons/colloidal-phaser,Colloidal Phaser
+technologies/beam-weapons/gatling-gun,Gatling Gun
+technologies/beam-weapons/mini-blaster,Mini Blaster
+technologies/beam-weapons/bludgeon,Bludgeon
+technologies/beam-weapons/mark-iv-blaster,Mark IV Blaster
+technologies/beam-weapons/phased-sapper,Phased Sapper
+technologies/beam-weapons/heavy-blaster,Heavy Blaster
+technologies/beam-weapons/gatling-neutrino-cannon,Gatling Neutrino Cannon
+technologies/beam-weapons/myopic-disruptor,Myopic Disruptor
+technologies/beam-weapons/blunderbuss,Blunderbuss
+technologies/beam-weapons/disruptor,Disruptor
+technologies/beam-weapons/multi-contained-munition,Multi Contained Munition
+technologies/beam-weapons/syncro-sapper,Syncro Sapper
+technologies/beam-weapons/mega-disruptor,Mega Disruptor
+technologies/beam-weapons/big-mutha-cannon,Big Mutha Cannon
+technologies/beam-weapons/streaming-pulverizer,Streaming Pulverizer
+technologies/beam-weapons/anti-matter-pulverizer,Anti-Matter Pulverizer
+technologies/torpedoes/alpha-torpedo,Alpha Torpedo
+technologies/torpedoes/beta-torpedo,Beta Torpedo
+technologies/torpedoes/delta-torpedo,Delta Torpedo
+technologies/torpedoes/epsilon-torpedo,Epsilon Torpedo
+technologies/torpedoes/rho-torpedo,Rho Torpedo
+technologies/torpedoes/upsilon-torpedo,Upsilon Torpedo
+technologies/torpedoes/omega-torpedo,Omega Torpedo
+technologies/torpedoes/anti-matter-torpedo,Anti Matter Torpedo
+technologies/torpedoes/jihad-missile,Jihad Missile
+technologies/torpedoes/juggernaut-missile,Juggernaut Missile
+technologies/torpedoes/doomsday-missile,Doomsday Missile
+technologies/torpedoes/armageddon-missile,Armageddon Missile
+technologies/bombs/lady-finger-bomb,Lady Finger Bomb
+technologies/bombs/black-cat-bomb,Black Cat Bomb
+technologies/bombs/m-70-bomb,M-70 Bomb
+technologies/bombs/m-80-bomb,M-80 Bomb
+technologies/bombs/cherry-bomb,Cherry Bomb
+technologies/bombs/lbu-17-bomb,LBU-17 Bomb
+technologies/bombs/lbu-32-bomb,LBU-32 Bomb
+technologies/bombs/lbu-74-bomb,LBU-74 Bomb
+technologies/bombs/hush-a-boom,Hush-a-Boom
+technologies/bombs/retro-bomb,Retro Bomb
+technologies/bombs/smart-bomb,Smart Bomb
+technologies/bombs/neutron-bomb,Neutron Bomb
+technologies/bombs/enriched-neutron-bomb,Enriched Neutron Bomb
+technologies/bombs/peerless-bomb,Peerless Bomb
+technologies/bombs/annihilator-bomb,Annihilator Bomb
+technologies/mining-robots/robo-midget-miner,Robo-Midget Miner
+technologies/mining-robots/robo-mini-miner,Robo-Mini-Miner
+technologies/mining-robots/robo-miner,Robo-Miner
+technologies/mining-robots/robo-maxi-miner,Robo-Maxi-Miner
+technologies/mining-robots/robo-super-miner,Robo-Super-Miner
+technologies/mining-robots/robo-ultra-miner,Robo-Ultra-Miner
+technologies/mining-robots/alien-miner,Alien Miner
+technologies/mining-robots/orbital-adjuster,Orbital Adjuster
+technologies/mine-layers/mine-dispenser-40,Mine Dispenser 40
+technologies/mine-layers/mine-dispenser-50,Mine Dispenser 50
+technologies/mine-layers/mine-dispenser-80,Mine Dispenser 80
+technologies/mine-layers/mine-dispenser-130,Mine Dispenser 130
+technologies/mine-layers/heavy-dispenser-50,Heavy Dispenser 50
+technologies/mine-layers/heavy-dispenser-110,Heavy Dispenser 110
+technologies/mine-layers/heavy-dispenser-200,Heavy Dispenser 200
+technologies/mine-layers/speed-trap-20,Speed Trap 20
+technologies/mine-layers/speed-trap-30,Speed Trap 30
+technologies/mine-layers/speed-trap-50,Speed Trap 50
+technologies/electrical/transport-cloaking,Transport Cloaking
+technologies/electrical/stealth-cloak,Stealth Cloak
+technologies/electrical/super-stealth-cloak,Super-Stealth Cloak
+technologies/electrical/ultra-stealth-cloak,Ultra-Stealth Cloak
+technologies/electrical/multi-function-pod,Multi Function Pod
+technologies/electrical/battle-computer,Battle Computer
+technologies/electrical/battle-super-computer,Battle Super Computer
+technologies/electrical/battle-nexus,Battle Nexus
+technologies/electrical/jammer-10,Jammer 10
+technologies/electrical/jammer-20,Jammer 20
+technologies/electrical/jammer-30,Jammer 30
+technologies/electrical/jammer-50,Jammer 50
+technologies/electrical/energy-capacitor,Energy Capacitor
+technologies/electrical/flux-capacitor,Flux Capacitor
+technologies/electrical/energy-dampener,Energy Dampener
+technologies/electrical/tachyon-detector,Tachyon Detector
+technologies/electrical/anti-matter-generator,Anti-matter Generator
+technologies/mechanical/colonization-module,Colonization Module
+technologies/mechanical/orbital-construction-module,Orbital Construction Module
+technologies/mechanical/cargo-pod,Cargo Pod
+technologies/mechanical/super-cargo-pod,Super Cargo Pod
+technologies/mechanical/multi-cargo-pod,Multi Cargo Pod
+technologies/mechanical/fuel-tank,Fuel Tank
+technologies/mechanical/super-fuel-tank,Super Fuel Tank
+technologies/mechanical/maneuvering-jet,Maneuvering Jet
+technologies/mechanical/overthruster,Overthruster
+technologies/mechanical/jump-gate,Jump Gate
+technologies/mechanical/beam-deflector,Beam Deflector
+technologies/orbital/stargate-100-250,Stargate 100/250
+technologies/orbital/stargate-any-300,Stargate any/300
+technologies/orbital/stargate-150-600,Stargate 150/600
+technologies/orbital/stargate-300-500,Stargate 300/500
+technologies/orbital/stargate-100-any,Stargate 100/any
+technologies/orbital/stargate-any-800,Stargate any/800
+technologies/orbital/stargate-any-any,Stargate any/any
+technologies/orbital/mass-driver-5,Mass Driver 5
+technologies/orbital/mass-driver-6,Mass Driver 6
+technologies/orbital/mass-driver-7,Mass Driver 7
+technologies/orbital/super-driver-8,Super Driver 8
+technologies/orbital/super-driver-9,Super Driver 9
+technologies/orbital/ultra-driver-10,Ultra Driver 10
+technologies/orbital/ultra-driver-11,Ultra Driver 11
+technologies/orbital/ultra-driver-12,Ultra Driver 12
+technologies/orbital/ultra-driver-13,Ultra Driver 13
+technologies/planetary/viewer-50,Viewer 50
+technologies/planetary/viewer-90,Viewer 90
+technologies/planetary/scoper-150,Scoper 150
+technologies/planetary/scoper-220,Scoper 220
+technologies/planetary/scoper-280,Scoper 280
+technologies/planetary/snooper-320x,Snooper 320X
+technologies/planetary/snooper-400x,Snooper 400X
+technologies/planetary/snooper-500x,Snooper 500X
+technologies/planetary/snooper-620x,Snooper 620X
+technologies/planetary/sdi,SDI
+technologies/planetary/missile-battery,Missile Battery
+technologies/planetary/laser-battery,Laser Battery
+technologies/planetary/planetary-shield,Planetary Shield
+technologies/planetary/neutron-shield,Neutron Shield
+technologies/planetary/genesis-device,Genesis Device
+technologies/terraforming/total-terraform-3,Total Terraform ±3
+technologies/terraforming/total-terraform-5,Total Terraform ±5
+technologies/terraforming/total-terraform-7,Total Terraform ±7
+technologies/terraforming/total-terraform-10,Total Terraform ±10
+technologies/terraforming/total-terraform-15,Total Terraform ±15
+technologies/terraforming/total-terraform-20,Total Terraform ±20
+technologies/terraforming/total-terraform-25,Total Terraform ±25
+technologies/terraforming/total-terraform-30,Total Terraform ±30
+technologies/terraforming/gravity-terraform-3,Gravity Terraform ±3
+technologies/terraforming/gravity-terraform-7,Gravity Terraform ±7
+technologies/terraforming/gravity-terraform-11,Gravity Terraform ±11
+technologies/terraforming/gravity-terraform-15,Gravity Terraform ±15
+technologies/terraforming/temp-terraform-3,Temp Terraform ±3
+technologies/terraforming/temp-terraform-7,Temp Terraform ±7
+technologies/terraforming/temp-terraform-11,Temp Terraform ±11
+technologies/terraforming/temp-terraform-15,Temp Terraform ±15
+technologies/terraforming/radiation-terraform-3,Radiation Terraform ±3
+technologies/terraforming/radiation-terraform-7,Radiation Terraform ±7
+technologies/terraforming/radiation-terraform-11,Radiation Terraform ±11
+technologies/terraforming/radiation-terraform-15,Radiation Terraform ±15
+slots/any,Empty slot: any
+slots/engine,Empty slot: engine
+slots/scanner,Empty slot: scanner
+slots/shield,Empty slot: shield
+slots/weapon,Empty slot: weapon
+slots/general-purpose,"Empty slot: general, purpose"
+slots/electrical-mechanical,"Empty slot: electrical, mechanical"
+slots/scanner-electrical-mechanical,"Empty slot: scanner, electrical, mechanical"
+slots/bomb,Empty slot: bomb
+slots/shield-armor,"Empty slot: shield, armor"
+slots/armor,Empty slot: armor
+slots/mining-robot,"Empty slot: mining, robot"
+slots/armor-scanner-electrical-mechanical,"Empty slot: armor, scanner, electrical, mechanical"
+slots/weapon-shield,"Empty slot: weapon, shield"
+slots/mine-layer,"Empty slot: mine, layer"
+slots/orbital,Empty slot: orbital
+slots/orbital-electrical,"Empty slot: orbital, electrical"
+slots/mine-layer-electrical-mechanical,"Empty slot: mine, layer, electrical, mechanical"
+slots/electrical,Empty slot: electrical
+slots/mechanical,Empty slot: mechanical
+slots/shield-electrical-mechanical,"Empty slot: shield, electrical, mechanical"

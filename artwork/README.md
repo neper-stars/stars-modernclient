@@ -1,0 +1,20 @@
+# Pictures to replace
+
+- `original/`: the pictures of the original game, one file each (64 x 64). They are only a reference: they are not ours, so
+  git ignores them, and the client must not use them.
+- `new/`: put the new ones here, with the same folder and the same name. The extension can be `.svg`, `.png` or `.webp`.
+- `list.csv`: all the files, with what uses each one.
+- `index.html`: open it in a browser to see the old and the new ones side by side.
+
+`python3 tools/artwork.py` extracts the originals again (it reads `../stars`), renews the list and the page, and tells
+what is still missing. It never changes `new/`.
+
+| Folder | What |
+|---|---|
+| `ships/`, `starbases/` | 4 pictures for each hull: the player chooses one for each design. `-1` is the one of the technology browser |
+| `technologies/` | The parts, and what planets use |
+| `slots/` | The empty slots of the ship designer. The client writes their names for now: these are optional |
+
+For the new ones: square, with a transparent background (the client is dark, and the originals are on black for the
+ships and on gray for the parts). 256 x 256 or more for `.png` and `.webp`: the client makes them smaller, also for the
+32 x 32 ships that the original draws apart.

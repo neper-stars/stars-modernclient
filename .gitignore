@@ -13,6 +13,9 @@ dependencies
 node_modules
 elm-stuff
 
+# pictures of the original game, extracted by tools/artwork.py: they are not ours
+artwork/original
+
 # order files contain the registration of a player
 *.x[0-9]
 *.x1[0-6]
