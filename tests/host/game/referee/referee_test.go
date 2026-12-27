@@ -34,6 +34,10 @@ func TestIgnoredOrders(t *testing.T) {
 		{Rename: &game.Rename{Fleet: 4, Name: "Bodyguard"}},
 		{Route: &game.Route{Fleet: 1, Legs: []game.Leg{{To: game.Target{Kind: game.TargetSpace, Point: game.Point{X: home.X + 100, Y: home.Y}}, Warp: 5}}}},
 		{Transfer: &game.CargoTransfer{Fleet: 3, With: game.Target{Kind: game.TargetPlanet, Number: home.ID}, Load: game.Cargo{Colonists: 1000}}},
+		{Design: &game.DesignChange{DesignID: game.DesignID{Number: 9}, Blueprint: game.Blueprint{
+			Name: "Eye", Hull: "Scout", Slots: []game.Fitting{{Part: "Quick Jump 5", Count: 1}, {}, {}},
+		}}},
+		{DeleteDesign: &game.DesignID{Number: 5}},
 	}, after)
 	require.NoError(t, err)
 	found := map[string]bool{}
@@ -43,6 +47,7 @@ func TestIgnoredOrders(t *testing.T) {
 	}
 	for _, check := range []string{
 		"research: percent", "research: field", "planet: queue", "planet: mines", "planet: population", "fleet: name", "fleet: flies", "fleet: route", "cargo: kept",
+		"design: exists", "design: deleted",
 	} {
 		assert.True(t, found[check], check)
 	}

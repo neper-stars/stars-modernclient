@@ -87,6 +87,8 @@ func Compare(before *game.Turn, orders []game.Order, after *game.Turn) (*Report,
 		r.lucky[lucky.Planets[i].ID] = &lucky.Planets[i]
 	}
 	r.research()
+	r.designs("ship", r.promised.Designs, after.Designs)
+	r.designs("starbase", r.promised.StarbaseDesigns, after.StarbaseDesigns)
 	for i := range r.promised.Fleets {
 		if f := &r.promised.Fleets[i]; f.Owner == before.Player {
 			r.fleet(f)
@@ -104,6 +106,7 @@ func Compare(before *game.Turn, orders []game.Order, after *game.Turn) (*Report,
 func with(turn *game.Turn, changes *game.Changes) *game.Turn {
 	result := *turn
 	result.Research, result.Colonies = changes.Research, changes.Colonies
+	result.Designs, result.StarbaseDesigns = changes.Designs, changes.StarbaseDesigns
 	result.Planets = slices.Clone(turn.Planets)
 	for i, p := range result.Planets {
 		if at := slices.IndexFunc(changes.Planets, func(c game.Planet) bool { return c.ID == p.ID }); at >= 0 {
@@ -198,6 +201,36 @@ func (r *referee) research() {
 		} else if promised.Next != game.SameField && promised.Next != game.LowestField {
 			r.check("research: next field", string(field.Name), promised.Next, now.Current, nil)
 		}
+	}
+}
+
+// designs compares what does not depend on the technology of the player, that makes the parts cheaper.
+func (r *referee) designs(kind string, promised, now []game.Design) {
+	drawn := map[int]*game.Design{}
+	for i := range now {
+		drawn[now[i].ID] = &now[i]
+	}
+	for i := range promised {
+		p := &promised[i]
+		n := drawn[p.ID]
+		delete(drawn, p.ID)
+		r.check("design: exists", kind+" "+p.Name, true, n != nil, nil)
+		if n == nil {
+			continue
+		}
+		r.check("design: parts", kind+" "+p.Name, p.Blueprint, n.Blueprint, nil)
+		r.check("design: figures", kind+" "+p.Name, figures(p), figures(n), nil)
+		r.check("design: built", kind+" "+p.Name, true, n.Built >= p.Built, nil)
+	}
+	for _, n := range drawn {
+		r.check("design: deleted", kind+" "+n.Name, false, true, nil)
+	}
+}
+
+func figures(d *game.Design) map[string]int {
+	return map[string]int{
+		"mass": d.Mass, "fuel": d.FuelCapacity, "cargo": d.CargoCapacity, "armor": d.Armor, "shields": d.Shields, "rating": d.Rating,
+		"cloak": d.CloakPercent, "jamming": d.Jamming, "initiative": d.Initiative, "moves": d.Moves,
 	}
 }
 

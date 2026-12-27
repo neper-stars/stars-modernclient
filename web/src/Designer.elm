@@ -1219,7 +1219,7 @@ viewFigures { bare, name } turn starbase design =
             else
                 rows
     in
-    div [ class "grid gap-x-8 gap-y-3 sm:grid-cols-2" ]
+    div [ class "grid gap-x-8 gap-y-3 sm:grid-cols-2 items-start" ]
         [ div []
             [ h2 []
                 [ text

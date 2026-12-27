@@ -189,8 +189,86 @@ class Player {
     if (this.count("Teamster") < 1 + this.mine.length / 4) products.push("Teamster");
     if (this.count("Cotton Picker") < 3) products.push("Cotton Picker");
     if (!products.length && this.count("Stalwart Defender") < 12) products.push("Stalwart Defender");
+    // One of each new design, and the new starbase, that has another name when it replaces something better
+    const newest = this.classes().at(-1);
+    if (newest && !newest.built) products.push(newest.name);
+    const station = this.turn.starbaseDesigns.find((d) => d.name.startsWith("Station ") && !d.built);
+    const offer = station && this.home.economy.products.find((p) => p.name.includes(station.name));
+    if (offer) products.push(offer.name);
     if (!products.length) products.push("Defenses");
     await this.build(this.home, products);
+  }
+
+  // Something in each slot of the hull that is on the screen, never the same things
+  async fill(name) {
+    const slots = this.client.getByRole("button", { name: /, (needs|up to) \d+$|, \d+ of \d+$/ });
+    const parts = this.client.locator("ul.menu button");
+    await slots.first().waitFor();
+    const count = await slots.count();
+    for (let i = 0; i < count; i++) {
+      const engine = (await slots.nth(i).getAttribute("aria-label")).startsWith("Engine");
+      await slots.nth(i).click();
+      await this.shown();
+      const choices = await parts.count();
+      if (choices) await parts.nth(engine ? choices - 1 : (this.turn.year + i) % choices).click();
+      await this.shown();
+    }
+    if (name) await this.client.getByRole("textbox", { name: "Design", exact: true }).fill(name);
+    await this.button("OK").click();
+    await this.button("Copy Selected Design").waitFor();
+  }
+
+  // From the oldest: a new one can have a lower number
+  classes() {
+    return this.turn.designs.filter((d) => d.name.startsWith("Class ")).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  choose(design) {
+    return this.client.getByRole("combobox", { name: "Design", exact: true }).selectOption(design);
+  }
+
+  // A new class of ships every 6 years. It changes the next year when none was built, and the old ones disappear.
+  async design() {
+    const { year, technologies } = this.turn;
+    const classes = this.classes();
+    const fresh = classes.find((d) => d.name === `Class ${year - 1}` && !d.existing);
+    const station = year === 2412 || year === 2436;
+    if (!fresh && year % 6 !== 3 && classes.length < 3 && !station) return;
+    await this.button("Ship Design").click();
+    if (fresh) {
+      await this.try(`change of ${fresh.name}`, async () => {
+        await this.choose(fresh.name);
+        await this.button("Edit Selected Design").click();
+        if (await this.dialog.count()) await this.button("Yes", this.dialog).click();
+        await this.fill();
+      });
+    }
+    if (year % 6 === 3) {
+      const hulls = technologies.filter((t) => t.hull && !t.hull.starbase && t.research === 0);
+      const { name } = hulls[year % hulls.length];
+      await this.try(`design of a ${name}`, async () => {
+        await this.client.getByLabel("Available Hull Types").check();
+        await this.choose(name);
+        await this.button("Copy Selected Design").click();
+        await this.fill(`Class ${year}`);
+      });
+    }
+    if (classes.length > 2) {
+      await this.try(`end of ${classes[0].name}`, async () => {
+        await this.choose(classes[0].name);
+        await this.button("Delete Selected Design").click();
+        if (classes[0].existing) await this.button("Yes", this.dialog).click();
+      });
+    }
+    if (station) {
+      await this.try("design of a starbase", async () => {
+        await this.client.getByLabel("Starbases").check();
+        await this.button("Copy Selected Design").click();
+        await this.fill(`Station ${year}`);
+        await this.client.getByLabel("Ships", { exact: true }).check();
+      });
+    }
+    await this.button("Scanner").click();
   }
 
   // The colonies get defenses, do no research, and would send their fleets home
@@ -379,6 +457,7 @@ class Player {
     console.log(`${year}: ${planets} planets, ${this.fleets.length} fleets, ${resources} resources, score ${score}`);
     if (year % 4 === 0) await this.try("research", () => this.research());
     if (year === 2400) await this.try("template", () => this.template());
+    await this.try("designs", () => this.design());
     if (this.home) await this.try("production", () => this.production());
     if (this.home) await this.retire();
     await this.explore();

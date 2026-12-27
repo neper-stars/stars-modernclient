@@ -124,13 +124,14 @@ turn, a tool compares the orders with their effect. **Checked** (2026-12-27) wit
 comparisons, and no order was ignored or misunderstood. What differs from the forecasts is what the original does not
 forecast either: a planet that is terraformed before the births, the kT that mines sometimes give more (drawn at random),
 artifacts, and planets that others colonized. The robot does not use: packets, stargates, minefields, repeated patrols,
-gifts to other players, nor starbases (they need designs, phase 4).
+nor gifts to other players.
 
 ## Phase 4: complete (L)
 
 - [x] Ship and starbase designer: `engine/rules` calculates what a design can do (compared with the functions of the
       original for 668,000 random designs), and the orders were tried with the real host. Missing: the pictures of the
       ships (a design keeps the one that it has), and dragging the parts (two clicks do it, on phones too).
+      The robot of `mise r test:game` draws ships and starbases, changes, builds and deletes them.
 - [ ] Battle plans, relations, messages to players, passwords.
 - [ ] Battle viewer.
 
