@@ -5,6 +5,7 @@ import Browser
 import Browser.Dom
 import Cargo
 import Command
+import Dialog
 import Draft exposing (Draft)
 import Html exposing (Html, aside, button, div, h1, header, main_, nav, p, text)
 import Html.Attributes exposing (attribute, class, classList, disabled)
@@ -224,9 +225,40 @@ subscriptions model =
                     Sub.map KeyPressed Keyboard.subscription
 
                   else
-                    Sub.none
+                    escape model.dialog |> Maybe.map Dialog.escape |> Maybe.withDefault Sub.none
                 ]
         ]
+
+
+{-| What Escape does.
+-}
+escape : Dialog -> Maybe Msg
+escape dialog =
+    case dialog of
+        NoDialog ->
+            Nothing
+
+        ProductionDialog { editor } ->
+            case editor of
+                Just { slots } ->
+                    if Slots.isNaming slots then
+                        Just (ChangeTemplates Slots.CancelName)
+
+                    else
+                        Just CloseTemplates
+
+                Nothing ->
+                    Just CloseDialog
+
+        ZipOrdersDialog { slots } ->
+            if Slots.isNaming slots then
+                Just (ChangeZipOrders Slots.CancelName)
+
+            else
+                Just CloseDialog
+
+        _ ->
+            Just CloseDialog
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )

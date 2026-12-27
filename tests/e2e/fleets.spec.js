@@ -41,10 +41,12 @@ test("cargo goes from a planet to a fleet, then to another one", async ({ page }
   await undo();
   await expect(colonists).toHaveText("25kT");
 
-  // Cancel changes nothing
+  // Cancel changes nothing. The button that has the focus is disabled first: nothing is left to give
   await pane.getByRole("button", { name: "Transfer" }).click();
-  await dialog.getByRole("button", { name: "-> Colonists" }).click();
+  await dialog.getByRole("button", { name: "-> Colonists" }).click({ modifiers: ["Control"] });
+  await expect(dialog.getByRole("button", { name: "-> Colonists" })).toBeDisabled();
   await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
   await expect(colonists).toHaveText("25kT");
   await orders(1);
 

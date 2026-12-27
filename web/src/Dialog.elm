@@ -1,15 +1,16 @@
-module Dialog exposing (buttons, view)
+module Dialog exposing (buttons, escape, view)
 
 {-| A window over the whole page. The page behind it gets no key and no click.
 -}
 
+import Browser.Events
 import Html exposing (Html, button, div, h2, text)
 import Html.Attributes exposing (attribute, class, disabled, id, tabindex, type_)
 import Html.Events exposing (onClick, preventDefaultOn)
-import Json.Decode as Decode
+import Json.Decode as Decode exposing (Decoder)
 
 
-{-| Escape cancels. It must have the focus: its id is "dialog".
+{-| Escape cancels. It must have the focus: its id is "dialog". See `escape` too.
 -}
 view : { title : String, cancel : msg } -> List (Html msg) -> Html msg
 view { title, cancel } content =
@@ -22,19 +23,39 @@ view { title, cancel } content =
             , attribute "aria-label" title
             , class "bg-base-200 w-full max-w-3xl max-h-full overflow-y-auto p-4 flex flex-col gap-3 outline-none"
             , preventDefaultOn "keydown"
-                (Decode.field "key" Decode.string
-                    |> Decode.andThen
-                        (\key ->
-                            if key == "Escape" then
-                                Decode.succeed ( cancel, True )
-
-                            else
-                                Decode.fail "another key"
-                        )
-                )
+                (escapeKey ( cancel, True ))
             ]
             (h2 [ class "text-lg font-bold" ] [ text title ] :: content)
         ]
+
+
+{-| For when the dialog has lost the focus: its button was disabled, or the player clicked next to it.
+-}
+escape : msg -> Sub msg
+escape cancel =
+    Decode.at [ "target", "tagName" ] Decode.string
+        |> Decode.andThen
+            (\tag ->
+                if tag == "BODY" then
+                    escapeKey cancel
+
+                else
+                    Decode.fail "the dialog has the focus"
+            )
+        |> Browser.Events.onKeyDown
+
+
+escapeKey : a -> Decoder a
+escapeKey answer =
+    Decode.field "key" Decode.string
+        |> Decode.andThen
+            (\key ->
+                if key == "Escape" then
+                    Decode.succeed answer
+
+                else
+                    Decode.fail "another key"
+            )
 
 
 {-| `ok` is Nothing when what the player chose is not possible.
