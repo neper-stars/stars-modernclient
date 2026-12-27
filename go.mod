@@ -3,7 +3,7 @@ module github.com/neper-stars/stars-modernclient
 go 1.27.5
 
 require (
-	github.com/neper-stars/houston v0.12.0
+	github.com/neper-stars/houston v0.13.0
 	github.com/stretchr/testify v1.11.1
 )
 

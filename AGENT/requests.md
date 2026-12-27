@@ -1,6 +1,6 @@
 # Changes needed in other projects
 
-Not to be made from this repository: ask the user. Only H6 was accepted.
+Not to be made from this repository: ask the user. Only H6 and H7 were accepted.
 
 ## houston
 
@@ -9,7 +9,7 @@ Not to be made from this repository: ask the user. Only H6 was accepted.
 | H3 | Orders: message to players, race password | Complete the orders | Phase 4 |
 | H4 | Decode the remaining events of the `.m`, starting with the most frequent ones. Those about new planets are not in the file: the original makes them when it opens a turn (`FReadPlanet`), so the client must too | Messages | Phase 2, step by step |
 | H6 | Value of planets after terraforming. **Done** in v0.12.0 | Value view, summaries | Phase 1 |
-| H7 | `ObjectBlock`: the destination of a packet has 10 bits (`THPACK`), not 8. Packets to the planets from 256 have a wrong one, and those to 255, 511 and 767 are taken for salvage, that is a packet with a speed of 0. `WarpSpeed` is wrong for a packet that did not move yet (bit 14) | Packets in games with more than 255 planets | Not blocking: `engine/legacy` makes the word again from its bytes |
+| H7 | Destination and speed of packets, and salvage told apart from them. **Done** in v0.13.0 | Packets | Phase 1 |
 | H5 | Optional: `orders` without the "submitted" flag | "Save" without submitting | Optional, drafts do not need it |
 
 ## neper

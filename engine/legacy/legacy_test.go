@@ -10,7 +10,6 @@ import (
 
 	"github.com/neper-stars/houston/blocks"
 	"github.com/neper-stars/houston/parser"
-	"github.com/neper-stars/houston/store"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -122,25 +121,6 @@ func TestPackets(t *testing.T) {
 		assert.Equal(t, want.warp, got.Warp)
 		assert.Equal(t, want.destination, names[got.Destination])
 		assert.Equal(t, want.minerals, got.Minerals)
-	}
-}
-
-func TestFlight(t *testing.T) {
-	for name, test := range map[string]struct {
-		object            store.ObjectEntity
-		warp, destination int
-	}{
-		"as it was thrown": {store.ObjectEntity{DestinationPlanetID: 238, PacketSpeed: 0b10_0011_00}, 7, 238},
-		"moved":            {store.ObjectEntity{DestinationPlanetID: 238, PacketSpeed: 0b11_0011_00}, 7, 238},
-		"planet after 255": {store.ObjectEntity{DestinationPlanetID: 44, PacketSpeed: 0b11_1001_01}, 13, 300},
-		"planet 511":       {store.ObjectEntity{IsSalvage: true, SalvageSourceFlags: 0b1100, SourceFleetID: 0b0101}, 5, 511},
-		"salvage":          {store.ObjectEntity{IsSalvage: true, SalvageSourceFlags: 0b1100, SourceFleetID: 0b0011}, 0, 1023},
-	} {
-		t.Run(name, func(t *testing.T) {
-			warp, destination := legacy.Flight(&test.object)
-			assert.Equal(t, test.warp, warp)
-			assert.Equal(t, test.destination, destination)
-		})
 	}
 }
 
