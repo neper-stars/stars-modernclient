@@ -28,6 +28,7 @@ func TestIgnoredOrders(t *testing.T) {
 	after.Year++
 	home := before.Planets[14]
 	require.NotNil(t, home.Economy)
+	sniper := 3
 	report, err := Compare(before, []game.Order{
 		{Research: &game.Research{Percent: 42, Current: game.Weapons, Next: game.Energy}},
 		{Production: &game.Queue{Planet: home.ID, Items: []game.QueueItem{{Product: game.Product{Kind: game.ProductMine}, Count: 1}, {Product: game.Product{Kind: game.ProductFactory}, Auto: true, Count: 1}}}},
@@ -38,6 +39,8 @@ func TestIgnoredOrders(t *testing.T) {
 			Name: "Eye", Hull: "Scout", Slots: []game.Fitting{{Part: "Quick Jump 5", Count: 1}, {}, {}},
 		}}},
 		{DeleteDesign: &game.DesignID{Number: 5}},
+		{UseBattlePlan: &game.PlanOfFleet{Fleet: 4, Plan: 2}},
+		{DeleteBattlePlan: &sniper},
 	}, after)
 	require.NoError(t, err)
 	found := map[string]bool{}
@@ -47,7 +50,7 @@ func TestIgnoredOrders(t *testing.T) {
 	}
 	for _, check := range []string{
 		"research: percent", "research: field", "planet: queue", "planet: mines", "planet: population", "fleet: name", "fleet: flies", "fleet: route", "cargo: kept",
-		"design: exists", "design: deleted",
+		"design: exists", "design: deleted", "battle plans", "fleet: battle plan",
 	} {
 		assert.True(t, found[check], check)
 	}

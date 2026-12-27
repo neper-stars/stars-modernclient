@@ -89,6 +89,7 @@ func Compare(before *game.Turn, orders []game.Order, after *game.Turn) (*Report,
 	r.research()
 	r.designs("ship", r.promised.Designs, after.Designs)
 	r.designs("starbase", r.promised.StarbaseDesigns, after.StarbaseDesigns)
+	r.battlePlans()
 	for i := range r.promised.Fleets {
 		if f := &r.promised.Fleets[i]; f.Owner == before.Player {
 			r.fleet(f)
@@ -106,7 +107,7 @@ func Compare(before *game.Turn, orders []game.Order, after *game.Turn) (*Report,
 func with(turn *game.Turn, changes *game.Changes) *game.Turn {
 	result := *turn
 	result.Research, result.Colonies = changes.Research, changes.Colonies
-	result.Designs, result.StarbaseDesigns = changes.Designs, changes.StarbaseDesigns
+	result.Designs, result.StarbaseDesigns, result.BattlePlans = changes.Designs, changes.StarbaseDesigns, changes.BattlePlans
 	result.Planets = slices.Clone(turn.Planets)
 	for i, p := range result.Planets {
 		if at := slices.IndexFunc(changes.Planets, func(c game.Planet) bool { return c.ID == p.ID }); at >= 0 {
@@ -225,6 +226,27 @@ func (r *referee) designs(kind string, promised, now []game.Design) {
 	for _, n := range drawn {
 		r.check("design: deleted", kind+" "+n.Name, false, true, nil)
 	}
+}
+
+// battlePlans compares their order and what they say: their IDs change each year.
+func (r *referee) battlePlans() {
+	strategies := func(turn *game.Turn) []game.Strategy {
+		list := []game.Strategy{}
+		for _, p := range turn.BattlePlans {
+			list = append(list, p.Strategy)
+		}
+		return list
+	}
+	r.check("battle plans", "all", strategies(r.promised), strategies(r.after), nil)
+}
+
+func battlePlan(turn *game.Turn, f *game.Fleet) string {
+	for _, p := range turn.BattlePlans {
+		if p.ID == f.Orders.BattlePlan {
+			return p.Name
+		}
+	}
+	return ""
 }
 
 func figures(d *game.Design) map[string]int {
@@ -376,6 +398,7 @@ func (r *referee) fleet(f *game.Fleet) {
 	}
 	r.check("fleet: name", fmt.Sprintf("fleet %d", f.Number+1), f.Name, now.Name, trouble)
 	r.check("fleet: ships", f.Name, ships(f), ships(now), trouble)
+	r.check("fleet: battle plan", f.Name, battlePlan(r.promised, f), battlePlan(r.after, now), trouble)
 	if f.Orders.Here != nil && f.Orders.Here.Kind == game.TaskPatrol {
 		return // it chooses where it goes
 	}

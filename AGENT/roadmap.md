@@ -132,7 +132,10 @@ nor gifts to other players.
       original for 668,000 random designs), and the orders were tried with the real host. Missing: the pictures of the
       ships (a design keeps the one that it has), and dragging the parts (two clicks do it, on phones too).
       The robot of `mise r test:game` draws ships and starbases, changes, builds and deletes them.
-- [ ] Battle plans, relations, messages to players, passwords.
+- [x] Battle plans (2026-12-28): the dialog of the original (F6), and the plan of a fleet in its command pane. The orders
+      were tried with the real host, and the robot makes, changes, deletes and uses plans. In the turn a plan keeps its
+      ID when another one is deleted; the original gives new numbers.
+- [ ] Relations, messages to players, passwords.
 - [ ] Battle viewer.
 
 Exit: every order of the original game can be given, or is listed as missing.

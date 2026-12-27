@@ -271,6 +271,52 @@ class Player {
     await this.button("Scanner").click();
   }
 
+  planOf(fleet) {
+    return this.turn.battlePlans.find((p) => p.id === fleet.orders.battlePlan)?.name;
+  }
+
+  // A new battle plan every 5 years, for a fleet. It changes 2 years later, and the oldest disappears, sometimes with fleets.
+  async strategy() {
+    const { year, battlePlans } = this.turn;
+    if (![0, 2].includes(year % 5)) return;
+    const field = (name) => this.dialog.getByRole("combobox", { name, exact: true });
+    const plans = battlePlans.filter((p) => p.name.startsWith("Plan "));
+    await this.try("battle plans", async () => {
+      await this.button("Battle Plans").click();
+      if (await field("Attack Who").isEnabled()) throw new Error("everyone is an enemy in a game without other humans");
+      if (year % 5 === 2) {
+        const last = plans.at(-1);
+        if (last) {
+          await field("Plan").selectOption(last.name);
+          await field("Primary Target").selectOption({ index: year % 8 });
+          await field("Secondary Target").selectOption({ index: (year + 3) % 8 });
+          await field("Tactic").selectOption({ index: year % 6 });
+          await this.dialog.getByLabel("Dump Cargo").setChecked(!last.dumpCargo);
+        }
+      } else {
+        if (plans.length > 2) {
+          await field("Plan").selectOption(plans[0].name);
+          await this.button("Delete", this.dialog).click();
+          if (this.fleets.some((f) => f.orders.battlePlan === plans[0].id)) await this.button("OK", this.dialog).click();
+          await field("Plan").getByRole("option", { name: plans[0].name }).waitFor({ state: "detached" });
+        }
+        await field("Plan").selectOption({ index: (year / 5) % 5 });
+        await this.button("Copy", this.dialog).click();
+        await this.dialog.getByLabel("New Name:").fill(`Plan ${year}`);
+        await this.button("OK", this.dialog).click();
+        // The options of a closed list are never visible
+        await field("Plan").locator("option:checked", { hasText: `Plan ${year}` }).waitFor({ state: "attached" });
+      }
+      await this.button("Close", this.dialog).click();
+    });
+    const fleet = this.fleets.filter((f) => this.planOf(f) === "Default").at(-1);
+    if (year % 5 || !fleet) return;
+    await this.try(`battle plan of ${fleet.name}`, async () => {
+      await this.command("Fleets", fleet.name);
+      await this.pane.getByRole("combobox", { name: "Battle Plan", exact: true }).selectOption(`Plan ${year}`);
+    });
+  }
+
   // The colonies get defenses, do no research, and would send their fleets home
   async colonies() {
     const young = this.mine.filter((p) => p !== this.home && !p.economy.researchGetsLeftovers && p.population > 20000);
@@ -458,6 +504,7 @@ class Player {
     if (year % 4 === 0) await this.try("research", () => this.research());
     if (year === 2400) await this.try("template", () => this.template());
     await this.try("designs", () => this.design());
+    await this.strategy();
     if (this.home) await this.try("production", () => this.production());
     if (this.home) await this.retire();
     await this.explore();
