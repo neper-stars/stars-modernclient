@@ -11,6 +11,7 @@ import Settings.Storage as Storage exposing (Saved)
 import Slots
 import Templates
 import Test exposing (Test, describe, test)
+import Tiles
 import Turn exposing (CargoKind(..), Product(..), Relation(..), ShipClass(..), TransportAction(..), Turn)
 import ZipOrders
 
@@ -69,6 +70,7 @@ suite =
                                 |> ZipOrders.update (Slots.ChangeName "Settlers")
                                 |> ZipOrders.update Slots.AcceptName
                                 |> ZipOrders.accept
+                        , tiles = { fleet = first.tiles.fleet |> Tiles.toggle Tiles.Location, planet = first.tiles.planet |> Tiles.toggle Tiles.Status }
                         }
                 in
                 settingsAgain settings |> Expect.equal settings

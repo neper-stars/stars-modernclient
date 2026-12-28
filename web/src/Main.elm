@@ -40,6 +40,7 @@ import Summary
 import Task
 import Technologies
 import Templates exposing (Templates)
+import Tiles
 import Toolbar
 import Turn exposing (Economy, Planet, Turn)
 import ZipOrders
@@ -70,7 +71,7 @@ init flags =
             Decode.decodeValue (Decode.field "submits" Decode.bool) flags |> Result.withDefault False
 
         model =
-            { choosesTurn = choosesTurn, submits = submits, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, drawing = Bridge.first, waiting = False, plotting = Nothing, queued = [], submitting = Nothing, dialog = NoDialog, mode = MapMode.Select, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init, scores = Scores.init, research = Research.init, technologies = Technologies.init, designer = Designer.init }
+            { choosesTurn = choosesTurn, submits = submits, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, drawing = Bridge.first, waiting = False, plotting = Nothing, queued = [], submitting = Nothing, dialog = NoDialog, mode = MapMode.Select, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init, scores = Scores.init, research = Research.init, technologies = Technologies.init, designer = Designer.init, drag = Nothing }
     in
     if choosesTurn then
         ( model, Cmd.none )
@@ -110,6 +111,7 @@ type alias Model =
     , research : Research.State
     , technologies : Technologies.State
     , designer : Designer.State
+    , drag : Maybe Tiles.Drag
     }
 
 
@@ -151,7 +153,7 @@ type Page
 
 {-| `received` is what the server gave, and `turn` is the same with the orders of the draft. `shown` is this one without
 what the settings hide. It is kept because the map is drawn again when it is another value. `waypoint` is the selected
-one of the fleet that receives the orders.
+one of the fleet that receives the orders, and `other` the one that the player chose at the same place.
 -}
 type alias Game =
     { received : Turn
@@ -162,6 +164,7 @@ type alias Game =
     , messages : Messages.State
     , writing : Letters.State
     , waypoint : Int
+    , other : Maybe Object
     , templates : Templates
     }
 
@@ -180,6 +183,8 @@ type Msg
     | Select Object
     | SelectAndReveal Object
     | SelectWaypoint Int
+    | ChooseOther Object
+    | ChangeTiles Tiles.Msg
     | GoTo Messages.Target
     | Follow Messages.Target
     | Show Page
@@ -402,6 +407,29 @@ update msg model =
 
         SelectWaypoint waypoint ->
             ( { model | game = Maybe.map (\game -> { game | waypoint = waypoint }) model.game }, Cmd.none )
+
+        ChooseOther object ->
+            ( { model | game = Maybe.map (\game -> { game | other = Just object }) model.game }, Cmd.none )
+
+        ChangeTiles change ->
+            let
+                settings =
+                    model.settings
+
+                before =
+                    arrangementOf model settings.tiles
+
+                { arrangement, drag, cmd } =
+                    Tiles.update change before model.drag
+
+                ( changed, saving ) =
+                    if arrangement == before then
+                        ( { model | drag = drag }, Cmd.none )
+
+                    else
+                        save { model | drag = drag, settings = { settings | tiles = setArrangement model arrangement settings.tiles } }
+            in
+            ( changed, Cmd.batch [ saving, Cmd.map ChangeTiles cmd ] )
 
         SelectAndReveal object ->
             update (Select object) { model | page = MapPage } |> Tuple.first |> update (MapMsg Map.reveal)
@@ -860,6 +888,7 @@ open turn saved model =
             , messages = Messages.init filters turn.messages
             , writing = Letters.init
             , waypoint = 0
+            , other = Nothing
             , templates = templates
             }
 
@@ -911,6 +940,31 @@ commandedFleet { turn, map } =
 
         _ ->
             Nothing
+
+
+{-| The tiles of a planet and those of a fleet are arranged apart.
+-}
+arrangementOf : Model -> Tiles.Arrangements -> Tiles.Arrangement
+arrangementOf model { planet, fleet } =
+    if isFleetCommanded model then
+        fleet
+
+    else
+        planet
+
+
+setArrangement : Model -> Tiles.Arrangement -> Tiles.Arrangements -> Tiles.Arrangements
+setArrangement model arrangement tiles =
+    if isFleetCommanded model then
+        { tiles | fleet = arrangement }
+
+    else
+        { tiles | planet = arrangement }
+
+
+isFleetCommanded : Model -> Bool
+isFleetCommanded { game } =
+    game |> Maybe.andThen (.map >> Map.commanded) |> Maybe.map Object.isFleet |> Maybe.withDefault False
 
 
 focusDialog : Cmd Msg
@@ -1734,9 +1788,12 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                         ( previous, next ) =
                             Report.neighbours model.settings.zipOrders turn report object
                     in
-                    div [ class "p-4 xl:order-1 xl:w-72 xl:shrink-0 xl:overflow-y-auto xl:bg-base-200" ]
+                    div [ class "p-1 xl:order-1 xl:w-108 xl:shrink-0 xl:overflow-y-auto xl:bg-base-200" ]
                         [ Command.view
-                            { mode = model.mode
+                            { tiles = { arrangement = arrangementOf model settings.tiles, drag = model.drag, toMsg = ChangeTiles }
+                            , other = game.other
+                            , chooseOther = ChooseOther
+                            , mode = model.mode
                             , setMode = SetMode
                             , select = SelectAndReveal
                             , selectWaypoint = SelectWaypoint

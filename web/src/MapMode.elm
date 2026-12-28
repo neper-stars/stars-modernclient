@@ -20,7 +20,7 @@ type MapMode
 button : (MapMode -> msg) -> MapMode -> MapMode -> String -> Html msg
 button setMode now mode title =
     Html.button
-        [ class "join-item btn btn-sm"
+        [ class "grow btn btn-xs pointer-coarse:btn-sm"
         , classList [ ( "btn-primary", now == mode ) ]
         , attribute "aria-pressed"
             (if now == mode then

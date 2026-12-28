@@ -37,3 +37,10 @@
   --depth: 0;
   --noise: 0;
 }
+
+/* A button without a color of its own must not look like a text on the panels */
+@layer base {
+  .btn {
+    --btn-color: #4b5058;
+  }
+}

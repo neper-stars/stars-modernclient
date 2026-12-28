@@ -1,4 +1,4 @@
-module Picture exposing (Picture, design, fleet, hull, hullName, slot, slotName, technology, technologyName, view)
+module Picture exposing (Picture, design, fleet, hull, hullName, planet, planetAmong, planetNames, slot, slotName, technology, technologyName, view, withPluses)
 
 {-| The pictures of the ships, of the technologies and of the empty slots. Everything that shows one works without it: they
 are drawn little by little (artwork/README.md).
@@ -6,9 +6,9 @@ are drawn little by little (artwork/README.md).
 
 import Artwork
 import Dict
-import Html exposing (Html, img)
-import Html.Attributes exposing (alt, class, src)
-import Turn exposing (Design, Fleet, Technology, Turn)
+import Html exposing (Html, div, img, text)
+import Html.Attributes exposing (alt, attribute, class, src)
+import Turn exposing (Design, Fleet, PlanetId(..), Technology, Turn)
 
 
 {-| One that we have.
@@ -92,6 +92,37 @@ fleet turn { owner, primary } =
         |> List.filter (\one -> one.owner == owner && one.id == primary)
         |> List.head
         |> Maybe.andThen design
+
+
+{-| A plus in a corner for each other design of the fleet, at most three (DrawFleetBitmap in shipui.c of the original).
+-}
+withPluses : Int -> Picture -> Html msg
+withPluses others picture =
+    let
+        plus corner =
+            div [ class "absolute px-0.5 leading-none font-bold text-white", class corner, attribute "aria-hidden" "true" ] [ text "+" ]
+    in
+    div [ class "relative shrink-0" ]
+        (view "size-16" picture :: List.map plus (List.take others [ "top-0 left-0", "top-0 right-0", "bottom-0 right-0" ]))
+
+
+{-| From its number, and not from what it is (DrawPlanShipBitmap in planetui.c of the original).
+-}
+planet : PlanetId -> Maybe Picture
+planet id =
+    planetAmong (List.filterMap find planetNames) id
+
+
+{-| All the planets share the pictures that there are.
+-}
+planetAmong : List a -> PlanetId -> Maybe a
+planetAmong pictures (PlanetId id) =
+    pictures |> List.drop (modBy (max 1 (List.length pictures)) (id + 8)) |> List.head
+
+
+planetNames : List String
+planetNames =
+    List.range 1 28 |> List.map (\number -> "planets/planet-" ++ String.padLeft 2 '0' (String.fromInt number))
 
 
 slot : List String -> Maybe Picture

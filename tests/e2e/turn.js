@@ -17,6 +17,7 @@ export async function openTurn(page, universe, turn) {
   const pane = page.getByRole("region", { name: "Command pane" });
   return {
     pane,
+    tile: (name) => pane.getByRole("group", { name, exact: true }),
     drag: async (from, to) => {
       const box = await map.boundingBox();
       const [a, b] = [await at(...from), await at(...to)];

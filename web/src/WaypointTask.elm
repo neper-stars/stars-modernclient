@@ -118,7 +118,7 @@ choose what choices now toMsg =
                 )
                 targetValue
     in
-    select [ class "select select-sm w-full pointer-coarse:select-md", attribute "aria-label" what, on "change" picked ]
+    select [ class "select select-xs w-full pointer-coarse:select-md", attribute "aria-label" what, on "change" picked ]
         (List.map (\( key, _ ) -> option [ value key, selected (key == now) ] [ text key ]) choices)
 
 
@@ -270,7 +270,7 @@ cargoRow cargo order set =
                 if hasAmount present.action then
                     label [ class "flex items-center gap-1" ]
                         [ input
-                            [ class "input input-sm w-14 px-1 text-right"
+                            [ class "input input-xs w-14 px-1 text-right"
                             , attribute "inputmode" "numeric"
                             , attribute "aria-label" ("Amount of " ++ title)
                             , value (String.fromInt present.amount)

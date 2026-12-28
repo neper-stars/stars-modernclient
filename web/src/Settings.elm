@@ -14,10 +14,11 @@ module Settings exposing
     , shown
     )
 
-{-| What the player wants to see on the map, and their zip orders.
+{-| What the player wants to see on the map, their zip orders, and how they arrange the screen.
 -}
 
 import Choice exposing (Choice)
+import Tiles
 import Turn exposing (Fleet, Relation(..), ShipClass, Turn)
 import ZipOrders exposing (ZipOrders)
 
@@ -42,6 +43,7 @@ type alias Settings =
     , mineralScale : Int
     , battleSpeed : Int
     , zipOrders : ZipOrders
+    , tiles : Tiles.Arrangements
     }
 
 
@@ -85,6 +87,7 @@ init =
     , mineralScale = 5000
     , battleSpeed = 2
     , zipOrders = ZipOrders.init
+    , tiles = Tiles.init
     }
 
 

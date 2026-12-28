@@ -15,6 +15,7 @@ import Json.Encode as Encode
 import Map.Viewport exposing (Place)
 import Settings exposing (Settings, View(..))
 import Templates exposing (Templates)
+import Tiles
 import Turn exposing (Relation(..), ShipClass(..), Turn)
 import ZipOrders
 
@@ -94,6 +95,7 @@ encode { settings, games } =
         , ( "mineralScale", Encode.int settings.mineralScale )
         , ( "battleSpeed", Encode.int settings.battleSpeed )
         , ( "zipOrders", ZipOrders.encode settings.zipOrders )
+        , ( "tiles", Tiles.encode settings.tiles )
         , ( "games", Encode.list encodeGame games )
         ]
 
@@ -174,6 +176,7 @@ decodeSettings value =
     , mineralScale = read "mineralScale" (only (\amount -> List.member amount Settings.mineralScales) Decode.int) first.mineralScale
     , battleSpeed = read "battleSpeed" (only (\speed -> speed >= 1 && speed <= 5) Decode.int) first.battleSpeed
     , zipOrders = read "zipOrders" ZipOrders.decoder first.zipOrders
+    , tiles = read "tiles" Tiles.decoder first.tiles
     }
 
 

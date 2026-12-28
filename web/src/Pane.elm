@@ -20,7 +20,7 @@ section title content =
 
 rows : List ( String, String ) -> Html msg
 rows list =
-    dl [ class "grid grid-cols-2" ]
+    dl [ class "grid grid-cols-[auto_1fr] gap-x-2" ]
         (List.concatMap (\( name, value ) -> [ dt [ class "opacity-70" ] [ text name ], dd [ class "text-right" ] [ text value ] ]) list)
 
 
@@ -32,7 +32,7 @@ minerals list =
         color name =
             [ Ironium, Boranium, Germanium ] |> List.filter (Orders.cargoName >> (==) name) |> List.map mineralText |> String.concat
     in
-    dl [ class "grid grid-cols-2" ]
+    dl [ class "grid grid-cols-[auto_1fr] gap-x-2" ]
         (List.concatMap (\( name, amount ) -> [ dt [ class (color name) ] [ text name ], dd [ class "text-right" ] [ text (number amount ++ "kT") ] ]) list)
 
 

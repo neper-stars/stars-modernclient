@@ -7,7 +7,7 @@ import Json.Decode as Decode
 import Picture
 import Set
 import Test exposing (Test, describe, test)
-import Turn exposing (Technology)
+import Turn exposing (PlanetId(..), Technology)
 
 
 {-| None if the turn cannot be read.
@@ -47,6 +47,15 @@ suite =
                     |> List.map (\{ kinds } -> Picture.slotName kinds |> Maybe.map ((++) "slots/") |> Maybe.withDefault (String.join " " kinds))
                     |> missing
                     |> Expect.equal []
+        , test "and the 28 planets, that share the pictures when there are fewer" <|
+            \() ->
+                Expect.all
+                    [ \_ -> missing Picture.planetNames |> Expect.equal []
+                    , \_ -> List.map (PlanetId >> Picture.planetAmong Picture.planetNames) [ 0, 19, 20 ] |> Expect.equal [ Just "planets/planet-09", Just "planets/planet-28", Just "planets/planet-01" ]
+                    , \_ -> List.map (PlanetId >> Picture.planetAmong [ 'a', 'b', 'c' ]) [ 0, 1, 2 ] |> Expect.equal [ Just 'c', Just 'a', Just 'b' ]
+                    , \_ -> Picture.planetAmong [] (PlanetId 3) |> Expect.equal (Nothing |> Maybe.map String.toInt)
+                    ]
+                    ()
         , test "names become names of files" <|
             \() ->
                 [ ( "Engines", "Settler's Delight" ), ( "Orbital", "Stargate any/300" ), ( "Terraforming", "Total Terraform ±10" ), ( "Beam Weapons", "X-Ray Laser" ), ( "Ship Hulls", "B-17 Bomber" ) ]

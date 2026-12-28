@@ -7,8 +7,16 @@ const open = async (page) => {
   return { ...turn, dialog: page.getByRole("dialog") };
 };
 
+// The transfer with another fleet at the same place
+async function cargo(tile, name) {
+  const others = tile("Other Fleets Here");
+  await others.getByRole("combobox").selectOption(await others.getByRole("option", { name }).textContent().then((label) => ({ label })));
+  await others.getByRole("button", { name: "Cargo" }).click();
+}
+
 test("cargo goes from a planet to a fleet, then to another one", async ({ page }) => {
-  const { dialog, orders, pane, undo } = await open(page);
+  const { dialog, orders, pane, tile, undo } = await open(page);
+  const others = tile("Other Fleets Here");
   const colonists = pane.locator("dt", { hasText: "Colonists" }).locator("xpath=following-sibling::dd[1]");
   await expect(colonists).toHaveText("0kT");
   await pane.getByRole("button", { name: "Transfer" }).click();
@@ -27,7 +35,8 @@ test("cargo goes from a planet to a fleet, then to another one", async ({ page }
   await orders(1);
 
   // The slider gives, and the forecasts have the first transfer
-  await pane.getByRole("button", { name: "Cargo Santa Maria #18" }).click();
+  await others.getByRole("combobox").selectOption("Santa Maria #18");
+  await others.getByRole("button", { name: "Cargo" }).click();
   await dialog.getByRole("slider", { name: "Colonists" }).fill("10");
   await expect(dialog.getByRole("button", { name: "-> Fuel" })).toBeDisabled(); // both tanks are full
   await expect(dialog.getByLabel("Colonists of Santa Maria #18")).toHaveText("10kT");
@@ -51,21 +60,22 @@ test("cargo goes from a planet to a fleet, then to another one", async ({ page }
   await orders(1);
 
   // The planet has them no more
-  await pane.getByRole("button", { name: "Goto" }).click();
+  await tile("Orbiting Hurl").getByRole("button", { name: "Goto" }).click();
   const summary = page.getByRole("complementary");
   await summary.getByText("Population", { exact: true }).click();
   await expect(summary).toContainText(/Your population on Hurl will (grow by [\d,]+ to [\d,]+|not grow) next year\./);
 });
 
 test("fleets are merged, split and renamed", async ({ page }) => {
-  const { dialog, orders, pane, undo } = await open(page);
+  const { dialog, orders, pane, tile, undo } = await open(page);
+  const composition = tile("Fleet Composition");
   const title = pane.getByRole("heading", { level: 2 });
   const ships = pane.locator("dt", { hasText: /^Santa Maria$/ }).locator("xpath=following-sibling::dd[1]");
-  const others = pane.getByRole("button", { name: /^Santa Maria #/ });
+  const others = tile("Other Fleets Here").getByRole("option", { name: /^Santa Maria #/ });
   await expect(others).toHaveCount(3);
   await expect(pane.getByRole("button", { name: "Split", exact: true })).toBeDisabled();
 
-  await pane.getByRole("button", { name: "Merge", exact: true }).click();
+  await composition.getByRole("button", { name: "Merge" }).click();
   await expect(dialog.getByRole("button", { name: "OK" })).toBeDisabled();
   await dialog.getByRole("checkbox", { name: "Santa Maria #18" }).check();
   await dialog.getByRole("checkbox", { name: "Santa Maria #20" }).check();
@@ -102,10 +112,11 @@ test("fleets are merged, split and renamed", async ({ page }) => {
   await orders(2);
 
   // All the ships go to the other fleet: it receives the orders then
-  await pane.getByRole("button", { name: "Merge Santa Maria #19" }).click();
+  await tile("Other Fleets Here").getByRole("combobox").selectOption("Santa Maria #19");
+  await tile("Other Fleets Here").getByRole("button", { name: "Merge" }).click();
   await dialog.getByRole("slider", { name: "Santa Maria" }).fill("3");
   await dialog.getByRole("button", { name: "OK" }).click();
-  await expect(pane.getByRole("button", { name: "Colonizers" })).toHaveCount(0);
+  await expect(tile("Other Fleets Here").getByRole("option", { name: "Colonizers" })).toHaveCount(0);
   await expect(title).not.toHaveText("Colonizers");
   await page.getByRole("button", { name: "Orders (3)" }).click();
   await expect(dialog).toContainText("Merge Fleets: #18, #20");
@@ -113,10 +124,10 @@ test("fleets are merged, split and renamed", async ({ page }) => {
 });
 
 test("fuel is given to the fleet of another player", async ({ page }) => {
-  const { command, orders, pane } = await openTurn(page, "battle/game.xy", "battle/game.m1");
+  const { command, orders, tile } = await openTurn(page, "battle/game.xy", "battle/game.m1");
   const dialog = page.getByRole("dialog");
   await command("Fleets", "Stealth Scout #13");
-  await pane.getByRole("button", { name: /^Cargo .*Mini-Miner #6$/ }).click();
+  await cargo(tile, /Mini-Miner #6$/);
   await expect(dialog.getByText("Colonists")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "<- Fuel" })).toBeDisabled(); // the player does not see any
   await dialog.getByRole("button", { name: "-> Fuel" }).click({ modifiers: ["Shift"] });
@@ -127,17 +138,17 @@ test("fuel is given to the fleet of another player", async ({ page }) => {
 });
 
 test("a thief takes the minerals that its scanner shows", async ({ page }) => {
-  const { command, orders, pane } = await openTurn(page, "thief/game.xy", "thief/game.m1");
+  const { command, orders, tile } = await openTurn(page, "thief/game.xy", "thief/game.m1");
   const dialog = page.getByRole("dialog");
   await command("Fleets", "Pickpocket #4");
-  await pane.getByRole("button", { name: /^Cargo .*Privateer #4$/ }).click();
+  await cargo(tile, /Privateer #4$/);
   await dialog.getByRole("slider", { name: "Ironium" }).fill("-60"); // the thief gets it
   await expect(dialog.getByRole("button", { name: "<- Boranium" })).toBeDisabled();
   await dialog.getByRole("button", { name: "OK" }).click();
   await orders(1);
 
   // The rest is what can still be taken. The scanner says nothing of colonists and fuel
-  await pane.getByRole("button", { name: /^Cargo .*Privateer #4$/ }).click();
+  await cargo(tile, /Privateer #4$/);
   await expect(dialog.getByLabel(/^Ironium of .*Privateer #4$/)).toHaveText("40kT");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Others' Fleets", exact: true }).click();

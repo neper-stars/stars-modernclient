@@ -47,6 +47,7 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   local `master`, without Wine any more: the next release needs them, and a new release of this client.
 - 2026-12-28: the interface of the original was read again: tiles, layouts and more are missing. The plan is in
   [interface.md](interface.md), and its steps 1 and 2 come before the next release of the client.
+- 2026-12-28: step 1 done: the command pane is made of tiles in two columns, that the player moves and collapses (`Tiles.elm`, `Drag.elm`).
 
 ## Decisions
 

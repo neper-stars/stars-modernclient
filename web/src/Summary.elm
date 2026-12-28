@@ -40,7 +40,10 @@ picture : Turn -> Object -> Html msg
 picture turn object =
     case object of
         Object.Fleet fleet ->
-            Picture.fleet turn fleet |> Maybe.map (Picture.view "size-16 shrink-0") |> Maybe.withDefault (text "")
+            Picture.fleet turn fleet |> Maybe.map (Picture.withPluses (List.length fleet.composition - 1)) |> Maybe.withDefault (text "")
+
+        Object.Planet { id } ->
+            Picture.planet id |> Maybe.map (Picture.view "size-16 shrink-0") |> Maybe.withDefault (text "")
 
         _ ->
             text ""

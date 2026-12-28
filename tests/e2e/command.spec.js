@@ -37,7 +37,7 @@ test("the second click gives the orders", async ({ page }) => {
   await click(1150, 1176);
   await click(1150, 1176);
   await title(pane, "Santa Maria #12");
-  await pane.getByRole("button", { name: "Goto" }).click();
+  await pane.getByRole("group", { name: "Orbiting Gates" }).getByRole("button", { name: "Goto" }).click();
   await title(pane, "Gates");
 });
 

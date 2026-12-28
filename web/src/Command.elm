@@ -4,7 +4,7 @@ module Command exposing (view)
 -}
 
 import Format exposing (number)
-import Html exposing (Html, button, div, h2, input, label, li, option, section, select, span, text, ul)
+import Html exposing (Html, button, div, input, label, li, option, section, select, span, text, ul)
 import Html.Attributes as Attributes exposing (attribute, checked, class, classList, disabled, selected, type_, value)
 import Html.Events exposing (on, onCheck, onClick, targetValue)
 import Json.Decode as Decode
@@ -14,6 +14,7 @@ import Orders
 import Pane
 import Picture
 import Route
+import Tiles exposing (Tile)
 import Turn exposing (Cargo, Economy, Fleet, Installations, Orders, PacketTarget, Planet, PlanetId, PlanetScanner, Starbase, TargetKind(..), TransportOrder, Turn, Waypoint)
 import WaypointTask
 import ZipOrders exposing (ZipOrder)
@@ -21,10 +22,13 @@ import ZipOrders exposing (ZipOrder)
 
 {-| `previous` and `next` are the neighbours of the object in the report. `waypoint` is the selected one: 0 is where the
 fleet is. `production`, `route` and `fleets` are Nothing when the player cannot change anything. `mode` is what a click on
-the map does.
+the map does. `other` is the chosen one of the fleets at the same place.
 -}
 type alias Config msg =
     { select : Object -> msg
+    , tiles : { arrangement : Tiles.Arrangement, drag : Maybe Tiles.Drag, toMsg : Tiles.Msg -> msg }
+    , other : Maybe Object
+    , chooseOther : Object -> msg
     , selectWaypoint : Int -> msg
     , previous : Maybe Object
     , next : Maybe Object
@@ -49,54 +53,69 @@ type alias Config msg =
 
 view : Config msg -> Turn -> Object -> Html msg
 view config turn object =
-    section [ class "flex flex-col gap-4", attribute "aria-label" "Command pane" ]
-        (div []
-            [ div [ class "flex gap-3 items-center mb-1" ]
-                [ case object of
-                    Object.Fleet fleet ->
-                        Picture.fleet turn fleet |> Maybe.map (Picture.view "size-16 shrink-0") |> Maybe.withDefault (text "")
+    section [ attribute "aria-label" "Command pane" ]
+        [ Tiles.view config.tiles.toMsg
+            config.tiles.drag
+            config.tiles.arrangement
+            (case object of
+                Object.Planet planet ->
+                    Maybe.map2 (planetTile config turn planet) planet.installations planet.economy |> Maybe.withDefault (\_ -> onlyName turn object)
 
-                    _ ->
-                        text ""
-                , h2 [ class "text-lg font-bold min-w-0" ] [ text (Object.name turn object) ]
-                ]
-            , div [ class "join w-full" ]
-                [ neighbour config "Prev" config.previous
-                , neighbour config "Next" config.next
-                , case ( config.fleets, object ) of
-                    ( Just { rename }, Object.Fleet fleet ) ->
-                        button [ class "join-item grow btn btn-sm", onClick (rename fleet) ] [ text "Rename" ]
+                Object.Fleet fleet ->
+                    Maybe.map2 (fleetTile config turn fleet) fleet.orders fleet.cargo |> Maybe.withDefault (\_ -> onlyName turn object)
 
-                    _ ->
-                        text ""
-                ]
+                _ ->
+                    \_ -> onlyName turn object
+            )
+        ]
+
+
+onlyName : Turn -> Object -> Tiles.Content msg
+onlyName turn object =
+    { title = Object.name turn object, main = True, content = text "" }
+
+
+tile : String -> List (Html msg) -> Tiles.Content msg
+tile title content =
+    { title = title, main = False, content = div [ class "flex flex-col gap-1" ] content }
+
+
+{-| The buttons of a tile, on one line.
+-}
+actions : List (Html msg) -> Html msg
+actions =
+    div [ class "flex flex-wrap gap-1 mt-0.5" ]
+
+
+{-| Nothing when it is not possible now.
+-}
+action : String -> Maybe msg -> Html msg
+action name msg =
+    button [ class "grow btn btn-xs pointer-coarse:btn-sm", msg |> Maybe.map onClick |> Maybe.withDefault (disabled True) ] [ text name ]
+
+
+only : Bool -> msg -> Maybe msg
+only possible msg =
+    if possible then
+        Just msg
+
+    else
+        Nothing
+
+
+{-| The picture, and the buttons beside it.
+-}
+identityTile : Config msg -> Turn -> Object -> Maybe (Html msg) -> List (Html msg) -> Tiles.Content msg
+identityTile { select, previous, next } turn object picture others =
+    { title = Object.name turn object
+    , main = True
+    , content =
+        div [ class "flex gap-2 items-center" ]
+            [ picture |> Maybe.withDefault (text "")
+            , div [ class "grow flex flex-wrap gap-1" ]
+                (action "Prev" (Maybe.map select previous) :: action "Next" (Maybe.map select next) :: others)
             ]
-            :: (case object of
-                    Object.Planet planet ->
-                        Maybe.map2 (planetTiles config turn planet) planet.installations planet.economy |> Maybe.withDefault []
-
-                    Object.Fleet fleet ->
-                        Maybe.map2 (fleetTiles config turn fleet) fleet.orders fleet.cargo |> Maybe.withDefault []
-
-                    _ ->
-                        []
-               )
-        )
-
-
-neighbour : Config msg -> String -> Maybe Object -> Html msg
-neighbour { select } name found =
-    button
-        (class "join-item grow btn btn-sm"
-            :: (case found of
-                    Just object ->
-                        [ onClick (select object) ]
-
-                    Nothing ->
-                        [ disabled True ]
-               )
-        )
-        [ text name ]
+    }
 
 
 none : String
@@ -108,36 +127,45 @@ none =
 -- PLANETS
 
 
-planetTiles : Config msg -> Turn -> Planet -> Installations -> Economy -> List (Html msg)
-planetTiles config turn planet installations economy =
-    [ Pane.section "Minerals On Hand"
-        (div [ class "flex flex-col gap-1" ]
-            [ planet.surface
-                |> Maybe.map (\{ ironium, boranium, germanium } -> Pane.minerals [ ( "Ironium", ironium ), ( "Boranium", boranium ), ( "Germanium", germanium ) ])
-                |> Maybe.withDefault (text "")
-            , Pane.rows
-                [ ( "Mines"
-                  , if economy.orbital then
-                        number economy.operatingMines
+planetTile : Config msg -> Turn -> Planet -> Installations -> Economy -> Tile -> Tiles.Content msg
+planetTile config turn planet installations economy wanted =
+    case wanted of
+        Tiles.Minerals ->
+            tile "Minerals On Hand"
+                [ planet.surface
+                    |> Maybe.map (\{ ironium, boranium, germanium } -> Pane.minerals [ ( "Ironium", ironium ), ( "Boranium", boranium ), ( "Germanium", germanium ) ])
+                    |> Maybe.withDefault (text "")
+                , Pane.rows
+                    [ ( "Mines"
+                      , if economy.orbital then
+                            number economy.operatingMines
 
-                    else
-                        ofMost installations.mines economy.maxMines
-                  )
-                , ( "Factories", unlessOrbital economy (ofMost installations.factories economy.maxFactories) )
+                        else
+                            ofMost installations.mines economy.maxMines
+                      )
+                    , ( "Factories", unlessOrbital economy (ofMost installations.factories economy.maxFactories) )
+                    ]
                 ]
-            ]
-        )
-    , Pane.section "Status" (Pane.rows (status planet installations economy))
-    , fleetsHere config "Fleets in Orbit" turn (Object.Planet planet)
-    , Pane.section "Production" (production config turn planet economy)
-    , case economy.starbase of
-        Just starbase ->
-            Pane.section planet.starbaseDesign
-                (div [ class "flex flex-col gap-1" ] [ Pane.rows (starbaseRows turn economy starbase), packetOrders config planet economy starbase ])
 
-        Nothing ->
-            Pane.section "< no starbase >" (text "")
-    ]
+        Tiles.Status ->
+            tile "Status" [ Pane.rows (status planet installations economy) ]
+
+        Tiles.Orbit ->
+            tile "Fleets in Orbit" (fleetsHere config turn (Object.Planet planet))
+
+        Tiles.Production ->
+            tile "Production" (production config turn planet economy)
+
+        Tiles.Starbase ->
+            case economy.starbase of
+                Just starbase ->
+                    tile planet.starbaseDesign [ Pane.rows (starbaseRows turn economy starbase), packetOrders config planet economy starbase ]
+
+                Nothing ->
+                    { title = "< no starbase >", main = False, content = text "" }
+
+        _ ->
+            identityTile config turn (Object.Planet planet) (Picture.planet planet.id |> Maybe.map (Picture.view "size-16 shrink-0")) []
 
 
 ofMost : Int -> Int -> String
@@ -196,31 +224,32 @@ planetName turn id =
     Turn.planetWith id turn |> Maybe.map .name |> Maybe.withDefault "Unknown"
 
 
-production : Config msg -> Turn -> Planet -> Economy -> Html msg
+production : Config msg -> Turn -> Planet -> Economy -> List (Html msg)
 production config turn planet { queue, route, researchGetsLeftovers } =
-    div []
+    [ div [ class "bg-base-100 px-1 min-h-10 max-h-32 overflow-y-auto" ]
         [ if List.isEmpty queue then
             text "--- Queue is Empty ---"
 
           else
             ul [] (List.map (\item -> li [ class ("flex justify-between gap-2 " ++ Pane.scheduleColor item) ] [ span [] [ text (Format.production item) ], span [ class "shrink-0" ] [ text (Format.schedule item) ] ]) queue)
-        , Pane.rows [ ( "Route to", route |> Maybe.map (planetName turn) |> Maybe.withDefault none ) ]
-        , if researchGetsLeftovers then
-            div [ class "opacity-70" ] [ text "Contribute only leftover resources to research" ]
-
-          else
-            text ""
-        , case config.production of
-            Just { change, clear } ->
-                div [ class "join mt-1" ]
-                    [ button [ class "join-item btn btn-sm", onClick (change planet) ] [ text "Change" ]
-                    , button [ class "join-item btn btn-sm", disabled (List.isEmpty queue), onClick (clear planet) ] [ text "Clear" ]
-                    , MapMode.button config.setMode config.mode MapMode.ChooseRoute "Route"
-                    ]
-
-            Nothing ->
-                text ""
         ]
+    , Pane.rows [ ( "Route to", route |> Maybe.map (planetName turn) |> Maybe.withDefault none ) ]
+    , if researchGetsLeftovers then
+        div [ class "opacity-70" ] [ text "Contribute only leftover resources to research" ]
+
+      else
+        text ""
+    , case config.production of
+        Just { change, clear } ->
+            actions
+                [ action "Change" (Just (change planet))
+                , action "Clear" (only (not (List.isEmpty queue)) (clear planet))
+                , MapMode.button config.setMode config.mode MapMode.ChooseRoute "Route"
+                ]
+
+        Nothing ->
+            text ""
+    ]
 
 
 starbaseRows : Turn -> Economy -> Starbase -> List ( String, String )
@@ -279,56 +308,65 @@ packetOrders config planet economy { driver } =
 -- FLEETS
 
 
-fleetTiles : Config msg -> Turn -> Fleet -> Orders -> Cargo -> List (Html msg)
-fleetTiles config turn fleet orders cargo =
-    [ case Turn.planetAt fleet.position turn of
-        Just planet ->
-            div [ class "flex justify-between items-center" ]
-                [ span [ class "font-bold opacity-70" ] [ text ("Orbiting " ++ planet.name) ]
-                , div [ class "join" ]
-                    [ button
-                        [ class "join-item btn btn-sm"
-                        , disabled (planet.owner /= Just turn.player)
-                        , onClick (config.select (Object.Planet planet))
+fleetTile : Config msg -> Turn -> Fleet -> Orders -> Cargo -> Tile -> Tiles.Content msg
+fleetTile config turn fleet orders cargo wanted =
+    case wanted of
+        Tiles.Location ->
+            case Turn.planetAt fleet.position turn of
+                Just planet ->
+                    tile ("Orbiting " ++ planet.name)
+                        [ actions
+                            [ action "Goto" (only (planet.owner == Just turn.player) (config.select (Object.Planet planet)))
+                            , config.fleets
+                                |> Maybe.map (\orders_ -> action "Transfer" (only (orders.cargoCapacity > 0) (orders_.cargo fleet (Object.Planet planet))))
+                                |> Maybe.withDefault (text "")
+                            ]
                         ]
-                        [ text "Goto" ]
-                    , config.fleets
-                        |> Maybe.map (\actions -> button [ class "join-item btn btn-sm", disabled (orders.cargoCapacity == 0), onClick (actions.cargo fleet (Object.Planet planet)) ] [ text "Transfer" ])
-                        |> Maybe.withDefault (text "")
+
+                Nothing ->
+                    { title = "In Deep Space", main = False, content = text "" }
+
+        Tiles.Waypoints ->
+            tile "Fleet Waypoints" [ waypoints config turn fleet orders cargo ]
+
+        Tiles.WaypointTask ->
+            tile "Waypoint Task"
+                [ WaypointTask.view (config.route |> Maybe.map (\{ edit, zipOrders, customize } -> { set = Route.SetTask >> edit, change = Route.ChangeTask >> edit, zipOrders = zipOrders, customize = customize }))
+                    turn
+                    fleet
+                    (case selectedWaypoint config fleet of
+                        Just { position, to, task } ->
+                            { position = position, target = Just to, task = task }
+
+                        Nothing ->
+                            { position = fleet.position, target = Nothing, task = orders.here }
+                    )
+                ]
+
+        Tiles.FuelAndCargo ->
+            tile "Fuel & Cargo"
+                [ Pane.fuelGauge fleet
+                , Pane.cargoGauge fleet
+                , Pane.minerals
+                    [ ( "Ironium", cargo.minerals.ironium )
+                    , ( "Boranium", cargo.minerals.boranium )
+                    , ( "Germanium", cargo.minerals.germanium )
+                    , ( "Colonists", cargo.colonists // 100 )
                     ]
                 ]
 
-        Nothing ->
-            div [ class "font-bold opacity-70" ] [ text "In Deep Space" ]
-    , Pane.section "Fleet Waypoints" (waypoints config turn fleet orders cargo)
-    , Pane.section "Waypoint Task"
-        (WaypointTask.view (config.route |> Maybe.map (\{ edit, zipOrders, customize } -> { set = Route.SetTask >> edit, change = Route.ChangeTask >> edit, zipOrders = zipOrders, customize = customize }))
-            turn
-            fleet
-            (case selectedWaypoint config fleet of
-                Just { position, to, task } ->
-                    { position = position, target = Just to, task = task }
+        Tiles.Composition ->
+            tile "Fleet Composition" [ composition config turn fleet orders ]
 
-                Nothing ->
-                    { position = fleet.position, target = Nothing, task = orders.here }
-            )
-        )
-    , Pane.section "Fuel & Cargo"
-        (div [ class "flex flex-col gap-1" ]
-            [ Pane.fuelGauge fleet
-            , Pane.cargoGauge fleet
-            , Pane.minerals
-                [ ( "Ironium", cargo.minerals.ironium )
-                , ( "Boranium", cargo.minerals.boranium )
-                , ( "Germanium", cargo.minerals.germanium )
-                , ( "Colonists", cargo.colonists // 100 )
-                ]
-            ]
-        )
-    , Pane.section "Fleet Composition"
-        (composition config turn fleet orders)
-    , fleetsHere config "Other Fleets Here" turn (Object.Fleet fleet)
-    ]
+        Tiles.OtherFleets ->
+            tile "Other Fleets Here" (fleetsHere config turn (Object.Fleet fleet))
+
+        _ ->
+            identityTile config
+                turn
+                (Object.Fleet fleet)
+                (Picture.fleet turn fleet |> Maybe.map (Picture.withPluses (List.length fleet.composition - 1)))
+                [ config.fleets |> Maybe.map (\{ rename } -> action "Rename" (Just (rename fleet))) |> Maybe.withDefault (text "") ]
 
 
 composition : Config msg -> Turn -> Fleet -> Orders -> Html msg
@@ -359,12 +397,12 @@ composition config turn fleet orders =
                     [ span [ class "opacity-70" ] [ text "Battle Plan:" ]
                     , div [ class "flex gap-1" ]
                         [ select
-                            [ class "select select-sm grow min-w-0 pointer-coarse:select-md"
+                            [ class "select select-xs grow min-w-0 pointer-coarse:select-md"
                             , attribute "aria-label" "Battle Plan"
                             , on "change" (Decode.andThen (String.toInt >> Maybe.map (battlePlan fleet >> Decode.succeed) >> Maybe.withDefault (Decode.fail "not a plan")) targetValue)
                             ]
                             (List.map (\{ id, strategy } -> option [ value (String.fromInt id), selected (id == orders.battlePlan) ] [ text strategy.name ]) turn.battlePlans)
-                        , button [ class "btn btn-sm", onClick (battlePlans fleet) ] [ text "Battle Plans..." ]
+                        , button [ class "btn btn-xs pointer-coarse:btn-sm", onClick (battlePlans fleet) ] [ text "Battle Plans..." ]
                         ]
                     ]
 
@@ -376,10 +414,10 @@ composition config turn fleet orders =
                     isAlone =
                         turn.fleets |> List.any (\other -> other.owner == fleet.owner && other.number /= fleet.number && other.position == fleet.position) |> not
                 in
-                div [ class "join" ]
-                    [ button [ class "join-item btn btn-sm", disabled (fleet.ships < 2), onClick (ships fleet Nothing) ] [ text "Split" ]
-                    , button [ class "join-item btn btn-sm", disabled (fleet.ships < 2), onClick (splitAll fleet) ] [ text "Split All" ]
-                    , button [ class "join-item btn btn-sm", disabled isAlone, onClick (merge fleet) ] [ text "Merge" ]
+                actions
+                    [ action "Split" (only (fleet.ships > 1) (ships fleet Nothing))
+                    , action "Split All" (only (fleet.ships > 1) (splitAll fleet))
+                    , action "Merge" (only (not isAlone) (merge fleet))
                     ]
 
             Nothing ->
@@ -463,9 +501,9 @@ waypoints config turn fleet orders cargo =
                     [ selectedWaypoint config fleet |> Maybe.map (\waypoint -> div [ class "flex flex-col gap-1" ] [ targetChoice edit config.waypoint turn fleet waypoint, warpGauge edit waypoint ]) |> Maybe.withDefault (text "")
                     , label [ class "flex gap-2 items-center" ]
                         [ input [ type_ "checkbox", class "checkbox checkbox-sm", checked orders.repeat, onCheck (Route.SetRepeat >> edit) ] [], text "Repeat Orders" ]
-                    , div [ class "join" ]
+                    , actions
                         [ MapMode.button config.setMode config.mode MapMode.AddWaypoints "Add Way Points Mode"
-                        , button [ class "join-item btn btn-sm", disabled (selectedWaypoint config fleet == Nothing), onClick (edit (Route.Delete { previous = True })) ] [ text "Delete" ]
+                        , action "Delete" (only (selectedWaypoint config fleet /= Nothing) (edit (Route.Delete { previous = True })))
                         ]
                     ]
 
@@ -511,7 +549,7 @@ targetChoice edit number_ turn fleet waypoint =
         text ""
 
     else
-        select [ class "select select-sm w-full pointer-coarse:select-md", attribute "aria-label" "Waypoint target", on "change" chosen ]
+        select [ class "select select-xs w-full pointer-coarse:select-md", attribute "aria-label" "Waypoint target", on "change" chosen ]
             (List.indexedMap (\index ( name, target ) -> option [ value (String.fromInt index), selected (target == waypoint.to) ] [ text name ]) choices)
 
 
@@ -558,49 +596,85 @@ gauge { title, least, most, now } toMsg =
         []
 
 
-fleetsHere : Config msg -> String -> Turn -> Object -> Html msg
-fleetsHere config title turn object =
+{-| A list to choose one from, then what can be done with it, as in the original. `object` is the planet or the fleet of the
+pane.
+-}
+fleetsHere : Config msg -> Turn -> Object -> List (Html msg)
+fleetsHere config turn object =
     let
-        -- The fleet and the planet, or the fleet that receives the orders and the other one
-        actionsOn other =
-            case ( config.fleets, other, object ) of
-                ( Just actions, Object.Fleet fleet, Object.Planet planet ) ->
-                    if fleet.owner /= turn.player then
-                        [ action "Cargo" other (actions.gift planet fleet) ]
-
-                    else if fleet.orders |> Maybe.map (.cargoCapacity >> (<) 0) |> Maybe.withDefault False then
-                        [ action "Cargo" other (actions.cargo fleet object) ]
-
-                    else
-                        []
-
-                ( Just actions, Object.Fleet present, Object.Fleet fleet ) ->
-                    if present.owner == turn.player then
-                        [ action "Merge" other (actions.ships fleet (Just present)), action "Cargo" other (actions.cargo fleet other) ]
-
-                    else
-                        [ action "Cargo" other (actions.cargo fleet other) ]
-
-                _ ->
-                    []
-
-        action name other msg =
-            button [ class "btn btn-xs", attribute "aria-label" (name ++ " " ++ Object.name turn other), onClick msg ] [ text name ]
-
         fleets =
             Object.at (Object.position object) turn |> List.filter (\other -> other /= object && Object.isFleet other)
-    in
-    if List.isEmpty fleets then
-        text ""
 
-    else
-        Pane.section title
-            (ul [ class "flex flex-col gap-1" ]
-                (List.map
-                    (\other ->
-                        li [ class "flex justify-between items-center gap-1" ]
-                            [ button [ class "link link-hover text-left", onClick (config.select other) ] [ text (Object.name turn other) ], span [ class "shrink-0" ] (actionsOn other) ]
-                    )
-                    fleets
+        chosen =
+            case List.filter (\other -> Maybe.map (Object.same other) config.other == Just True) fleets of
+                other :: _ ->
+                    Just other
+
+                [] ->
+                    List.head fleets
+
+        isChosen other =
+            chosen == Just other
+
+        toOther =
+            Decode.andThen
+                (String.toInt
+                    >> Maybe.andThen (\index -> List.drop index fleets |> List.head)
+                    >> Maybe.map (config.chooseOther >> Decode.succeed)
+                    >> Maybe.withDefault (Decode.fail "not in the list")
                 )
-            )
+                targetValue
+
+        transfer orders other =
+            case ( object, other ) of
+                ( Object.Planet planet, Object.Fleet fleet ) ->
+                    if fleet.owner /= turn.player then
+                        Just (orders.gift planet fleet)
+
+                    else
+                        only (fleet.orders |> Maybe.map (.cargoCapacity >> (<) 0) |> Maybe.withDefault False) (orders.cargo fleet object)
+
+                ( Object.Fleet fleet, _ ) ->
+                    Just (orders.cargo fleet other)
+
+                _ ->
+                    Nothing
+
+        merge orders other =
+            case ( object, other ) of
+                ( Object.Fleet fleet, Object.Fleet present ) ->
+                    only (present.owner == turn.player) (orders.ships fleet (Just present))
+
+                _ ->
+                    Nothing
+    in
+    [ select
+        [ class "select select-xs w-full pointer-coarse:select-md"
+        , attribute "aria-label" "Fleet"
+        , disabled (List.isEmpty fleets)
+        , on "change" toOther
+        ]
+        (List.indexedMap (\index other -> option [ value (String.fromInt index), selected (isChosen other) ] [ text (Object.name turn other) ]) fleets)
+    , case chosen of
+        Just (Object.Fleet fleet) ->
+            div [ class "flex flex-col gap-1 empty:hidden" ] [ Pane.fuelGauge fleet, Pane.cargoGauge fleet ]
+
+        _ ->
+            text ""
+    , actions
+        (action "Goto" (Maybe.map config.select chosen)
+            :: (case config.fleets of
+                    Just orders ->
+                        [ if Object.isFleet object then
+                            action "Merge" (Maybe.andThen (merge orders) chosen)
+
+                          else
+                            text ""
+                        , action "Cargo" (Maybe.andThen (transfer orders) chosen)
+                        ]
+
+                    Nothing ->
+                        []
+               )
+        )
+    ]
