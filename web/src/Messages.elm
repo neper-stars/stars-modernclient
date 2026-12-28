@@ -1,4 +1,4 @@
-module Messages exposing (Move(..), State, Target(..), current, filter, init, move, showAll, target, view)
+module Messages exposing (Move(..), State, Target(..), current, envelope, filter, init, move, replyTo, showAll, target, view)
 
 {-| What the game and the other players tell the player, one message at a time, as the messages pane of the original.
 -}
@@ -194,9 +194,34 @@ atBattle place turn =
     Object.at place turn |> List.sortBy rank |> List.head |> Maybe.map OnMap |> Maybe.withDefault (Place place)
 
 
-view : { move : Move -> msg, showAll : Bool -> msg, filter : Message -> Bool -> msg, goto : Target -> msg } -> Turn -> State -> Html msg
+{-| Who sent the message on the screen, and its place, for the answer. Nothing for a message of the game.
+-}
+replyTo : List Message -> State -> { to : Maybe Int, reply : Maybe Int }
+replyTo messages state =
+    let
+        sender =
+            current messages state |> Maybe.andThen .from
+    in
+    { to = sender, reply = sender |> Maybe.andThen (always state.shown) }
+
+
+{-| `write` is Nothing when the player cannot send messages.
+-}
+view :
+    { move : Move -> msg
+    , showAll : Bool -> msg
+    , filter : Message -> Bool -> msg
+    , goto : Target -> msg
+    , write : Maybe msg
+    }
+    -> Turn
+    -> State
+    -> Html msg
 view messages turn state =
     let
+        isMail =
+            (replyTo turn.messages state).to /= Nothing
+
         shown =
             current turn.messages state
 
@@ -244,6 +269,7 @@ view messages turn state =
 
               else
                 text ""
+            , messages.write |> Maybe.map (envelope False) |> Maybe.withDefault (text "")
             ]
         , div [ class "min-h-20 max-h-40 overflow-y-auto bg-base-100 p-2 whitespace-pre-line", attribute "aria-live" "polite" ]
             (case shown of
@@ -273,15 +299,25 @@ view messages turn state =
             [ viewMove "Prev" (can Previous) (messages.move Previous) (messages.move First)
             , button
                 (class "join-item grow btn btn-sm"
-                    :: (case found of
-                            Just place ->
+                    :: (case ( isMail, messages.write, found ) of
+                            ( True, Just write, _ ) ->
+                                [ onClick write ]
+
+                            ( False, _, Just place ) ->
                                 [ onClick (messages.goto place) ]
 
-                            Nothing ->
+                            _ ->
                                 [ disabled True ]
                        )
                 )
-                [ text "Goto" ]
+                [ text
+                    (if isMail then
+                        "Reply"
+
+                     else
+                        "Goto"
+                    )
+                ]
             , viewMove "Next" (can Next) (messages.move Next) (messages.move Last)
             ]
         ]
@@ -353,6 +389,32 @@ glassTitle all =
 
     else
         "Show all messages"
+
+
+{-| Between the messages that the player reads and those that they write.
+-}
+envelope : Bool -> msg -> Html msg
+envelope writing press =
+    button
+        [ type_ "button"
+        , class "btn btn-sm btn-square"
+        , classList [ ( "btn-active", writing ) ]
+        , title "Sending Messages to Other Players"
+        , attribute "aria-label" "Sending Messages to Other Players"
+        , attribute "aria-pressed"
+            (if writing then
+                "true"
+
+             else
+                "false"
+            )
+        , onClick press
+        ]
+        [ span [ attribute "aria-hidden" "true" ]
+            [ svg [ Attributes.viewBox "0 0 20 20", Attributes.width "20", Attributes.height "20", Attributes.fill "none", Attributes.stroke "currentColor", Attributes.strokeWidth "1.6" ]
+                [ Svg.path [ Attributes.d "M2.5 5 H17.5 V15 H2.5 Z M2.5 5 L10 11 L17.5 5" ] [] ]
+            ]
+        ]
 
 
 {-| With a plus when all the messages are visible, else a minus, as in the original.

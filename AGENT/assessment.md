@@ -77,7 +77,7 @@ No need for WebGL or for layers. Not measured: a real phone.
 - `data` has hulls, items and what each race can use; `race` computes the points of a race.
 - Missing for a complete client:
   - open an existing `.x` file to continue it (`orders.New` always starts empty);
-  - orders for the race password and for messages to other players;
+  - orders for the race password (messages to other players: done on 2026-12-28);
   - unsubmitted files: `orders.New` always sets the "submitted" flag;
   - some events of the `.m` file. `messagetypes.go` names 120 message types, the store decodes 16
     kinds of events. The original client also makes messages itself from other blocks.

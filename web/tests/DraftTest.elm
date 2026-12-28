@@ -91,6 +91,18 @@ suite =
                                 ]
                                 ()
                        )
+        , test "a message without text takes the older one back" <|
+            \() ->
+                let
+                    letter id words =
+                        SendMessage { id = id, to = Just 1, reply = Just 0, text = words }
+                in
+                Draft.empty
+                    |> Draft.give [ letter 1 "Hello", letter 2 "Peace?", DeleteBattlePlan 3 ]
+                    |> Draft.give [ letter 1 "Hello\n!" ]
+                    |> Draft.give [ letter 2 "" ]
+                    |> (\draft -> ( Draft.orders draft, saved draft |> Result.map Draft.orders, Draft.letters (Draft.undo draft) |> List.map .text ))
+                    |> Expect.equal ( [ DeleteBattlePlan 3, letter 1 "Hello\n!" ], Ok [ DeleteBattlePlan 3, letter 1 "Hello\n!" ], [ "Hello\n!", "Peace?" ] )
         , test "undo gives back the replaced order, and orders given together go together" <|
             \() ->
                 let

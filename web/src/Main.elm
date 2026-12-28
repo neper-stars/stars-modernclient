@@ -15,6 +15,7 @@ import Html.Events exposing (onClick)
 import Html.Lazy
 import Json.Decode as Decode
 import Keyboard
+import Letters
 import Map
 import Map.Object as Object exposing (Object)
 import MapMode exposing (MapMode)
@@ -157,6 +158,7 @@ type alias Game =
     , shown : Turn
     , map : Map.Model
     , messages : Messages.State
+    , writing : Letters.State
     , waypoint : Int
     , templates : Templates
     }
@@ -191,6 +193,8 @@ type Msg
     | MoveMessage Messages.Move
     | ShowAllMessages Bool
     | FilterMessages Turn.Message Bool
+    | OpenLetters
+    | Write Letters.Msg
     | SetSettings Settings
     | KeyPressed Keyboard.Action
     | Give Order
@@ -491,6 +495,39 @@ update msg model =
         FilterMessages message filtered ->
             save { model | game = Maybe.map (\game -> { game | messages = Messages.filter message filtered game.messages }) model.game }
 
+        OpenLetters ->
+            case model.game of
+                Just game ->
+                    if canWrite model game then
+                        ( { model | game = Just { game | writing = Letters.open (Draft.letters game.draft) (Messages.replyTo game.turn.messages game.messages) game.writing } }
+                        , Browser.Dom.focus "letter" |> Task.attempt (always NoOp)
+                        )
+
+                    else
+                        ( model, Cmd.none )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        Write change ->
+            case model.game of
+                Just game ->
+                    let
+                        ( writing, orders ) =
+                            Letters.update { letters = Draft.letters game.draft, longest = game.turn.diplomacy.longestMessage } change game.writing
+
+                        changed =
+                            { model | game = Just { game | writing = writing } }
+                    in
+                    if List.isEmpty orders then
+                        ( changed, Cmd.none )
+
+                    else
+                        give orders changed
+
+                Nothing ->
+                    ( model, Cmd.none )
+
         SetSettings settings ->
             save
                 { model
@@ -522,7 +559,7 @@ update msg model =
             ( { model | mode = mode }, Cmd.none )
 
         Undo ->
-            changeDraft Draft.undo model
+            changeDraft Draft.undo model |> Tuple.mapFirst reopenLetter
 
         Review ->
             ( { model | dialog = ReviewDialog }, focusDialog )
@@ -779,6 +816,7 @@ open turn saved model =
             , shown = Settings.shown settings turn
             , map = map
             , messages = Messages.init filters turn.messages
+            , writing = Letters.init
             , waypoint = 0
             , templates = templates
             }
@@ -1076,6 +1114,29 @@ relationsAreFixed { game } =
     game |> Maybe.map (.turn >> .diplomacy >> .fixed) |> Maybe.withDefault True
 
 
+{-| Not without other humans, like the original.
+-}
+canWrite : Model -> Game -> Bool
+canWrite model { draft, turn } =
+    canOrder model draft && turn.diplomacy.longestMessage > 0
+
+
+isWriting : Model -> Bool
+isWriting model =
+    model.game |> Maybe.map (\game -> game.writing.isOpen && canWrite model game) |> Maybe.withDefault False
+
+
+{-| What the orders have of the message on the screen, after they changed.
+-}
+reopenLetter : Model -> Model
+reopenLetter model =
+    let
+        reopen ({ draft, writing } as game) =
+            { game | writing = { writing | letter = Letters.saved (Draft.letters draft) writing.letter } }
+    in
+    { model | game = Maybe.map reopen model.game }
+
+
 {-| Orders do not change while they are sent, nor after.
 -}
 canOrder : Model -> Draft -> Bool
@@ -1300,15 +1361,34 @@ press action model =
             update (MapMsg Map.locate) model
 
         Keyboard.MoveMessage direction ->
-            update (MoveMessage direction) model
+            if isWriting model then
+                case direction of
+                    Messages.Previous ->
+                        update (Write Letters.Previous) model
+
+                    Messages.Next ->
+                        update (Write Letters.Next) model
+
+                    _ ->
+                        ( model, Cmd.none )
+
+            else
+                update (MoveMessage direction) model
 
         Keyboard.GotoMessage ->
-            case model.game |> Maybe.andThen (\{ turn, messages } -> Messages.current turn.messages messages |> Maybe.andThen (Messages.target turn)) of
-                Just target ->
-                    update (GoTo target) model
+            if isWriting model then
+                update (Write Letters.Done) model
 
-                Nothing ->
-                    ( model, Cmd.none )
+            else
+                case model.game |> Maybe.andThen (\{ turn, messages } -> Messages.current turn.messages messages |> Maybe.map (\message -> ( message.from, Messages.target turn message ))) of
+                    Just ( Just _, _ ) ->
+                        update OpenLetters model
+
+                    Just ( Nothing, Just target ) ->
+                        update (GoTo target) model
+
+                    _ ->
+                        ( model, Cmd.none )
 
         Keyboard.DeleteWaypoint next ->
             case model.game |> Maybe.andThen commandedFleet of
@@ -1578,7 +1658,24 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
             ]
         , div [ class "md:w-80 max-md:h-2/5 shrink-0 overflow-y-auto bg-base-200 xl:contents" ]
             [ aside [ class "p-4 xl:order-3 xl:w-80 xl:shrink-0 xl:overflow-y-auto xl:bg-base-200" ]
-                [ Messages.view { move = MoveMessage, showAll = ShowAllMessages, filter = FilterMessages, goto = GoTo } turn messages
+                [ if game.writing.isOpen && canWrite model game then
+                    Letters.view Write (Messages.envelope True (Write Letters.Done)) turn (Draft.letters game.draft) game.writing
+
+                  else
+                    Messages.view
+                        { move = MoveMessage
+                        , showAll = ShowAllMessages
+                        , filter = FilterMessages
+                        , goto = GoTo
+                        , write =
+                            if canWrite model game then
+                                Just OpenLetters
+
+                            else
+                                Nothing
+                        }
+                        turn
+                        messages
                 , case Map.selected map of
                     Just object ->
                         Summary.view Select settings.mineralScale turn object

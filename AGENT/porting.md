@@ -34,7 +34,7 @@ Svelte stores and the protobuf types are not ported: the data comes from our eng
 - **Production and transport plans**: saved on the server in craig-stars. Here they are templates of
   the client, that write normal orders. Where the original keeps its own is to be checked.
 - **Notes on the map**: stored by the client with the draft.
-- **Player messages**: need a new order in houston (request H3).
+- **Player messages**: done as in the original, with a new order in houston (request H3).
 - **Shared maps between friends**: not in the original. Leave out the ally scanner filters.
 
 ## Leave

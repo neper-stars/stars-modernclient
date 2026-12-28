@@ -71,4 +71,4 @@ viewWarnings warnings =
 
 viewSubject : ( String, List String ) -> Html msg
 viewSubject ( subject, details ) =
-    li [] (p [ class "font-bold" ] [ text subject ] :: List.map (\detail -> p [ class "opacity-70 pl-4" ] [ text detail ]) details)
+    li [] (p [ class "font-bold" ] [ text subject ] :: List.map (\detail -> p [ class "opacity-70 pl-4 whitespace-pre-line break-words" ] [ text detail ]) details)

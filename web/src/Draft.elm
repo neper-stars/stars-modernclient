@@ -1,4 +1,4 @@
-module Draft exposing (Draft, canUndo, decoder, empty, encode, give, orders, submit, submitted, undo)
+module Draft exposing (Draft, canUndo, decoder, empty, encode, give, letters, orders, submit, submitted, undo)
 
 {-| The orders of this year. They are the only thing that the player changes: what they see is always the turn of the
 server, with these orders.
@@ -6,7 +6,7 @@ server, with these orders.
 
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
-import Order exposing (Order)
+import Order exposing (Letter, Order(..))
 import Turn
 
 
@@ -26,6 +26,22 @@ empty =
 orders : Draft -> List Order
 orders (Draft draft) =
     draft.orders
+
+
+{-| The messages to the other players, from the first one that was written.
+-}
+letters : Draft -> List Letter
+letters =
+    let
+        letterOf order =
+            case order of
+                SendMessage letter ->
+                    Just letter
+
+                _ ->
+                    Nothing
+    in
+    orders >> List.filterMap letterOf >> List.sortBy .id
 
 
 {-| Several orders given together are undone together. Nothing changes after the submission.
@@ -54,7 +70,10 @@ add order list =
         ( others, present ) =
             splitAtLast Order.deletesBattlePlan list
     in
-    if List.any (Order.replacesInPlace order) present then
+    if Order.takesBack order then
+        replaced list
+
+    else if List.any (Order.replacesInPlace order) present then
         others
             ++ List.map
                 (\old ->

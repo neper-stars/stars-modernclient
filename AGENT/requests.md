@@ -7,7 +7,7 @@ pushed nor released. For houston see [content.md](content.md). For the other pro
 
 | # | Request | Why | Needed for |
 |---|---------|-----|-----------|
-| H3 | Orders: message to players, race password | Complete the orders | Phase 4 |
+| H3 | Orders: message to players. **Done** (2026-12-28, not released yet). The race password is not needed: see decision 15 in content.md | Complete the orders | Phase 4 |
 | H4 | All the messages of the `.m`, with their texts. **Done** (2026-12-27, not released yet). Those that the original makes when it opens a turn are in `engine/legacy/messages.go` | Messages | Phase 2 |
 | H6 | Value of planets after terraforming. **Done** in v0.12.0 | Value view, summaries | Phase 1 |
 | H7 | Destination and speed of packets, and salvage told apart from them. **Done** in v0.13.0 | Packets | Phase 1 |

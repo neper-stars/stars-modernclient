@@ -137,7 +137,9 @@ nor gifts to other players.
       ID when another one is deleted; the original gives new numbers.
 - [x] Relations (2026-12-28): the dialog of the original (F7), with all the players of the game. The orders were tried
       with the real host. The robot does not use them: it plays without other humans, and then they are fixed.
-- [ ] Messages to players.
+- [x] Messages to players (2026-12-28): written in the place of the messages that the player reads, as in the original
+      (the envelope, and Reply). Tried with the real host: accents, ends of lines, and the longest message. The robot does
+      not write any. No passwords: see decision 15 in content.md.
 - [ ] Battle viewer.
 
 Exit: every order of the original game can be given, or is listed as missing.

@@ -38,8 +38,8 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   engine has the orders and neper takes them as JSON. The interface gives all of them, with production templates and
   warnings before the submission.
 - 2026-12-27: phase 3 done: a robot played 50 years with the interface (`mise r test:game`). Next: phase 4.
-- 2026-12-28: phase 4: the ship and starbase designer, the battle plans and the relations are there. Next: messages
-  to players and passwords.
+- 2026-12-28: phase 4: the ship and starbase designer, the battle plans, the relations and the messages to players are
+  there. Next: the battle viewer.
 
 ## Decisions
 
@@ -80,6 +80,11 @@ Decided by the user:
 13. **No support for the original client** (2026-12-27). This is a full rewrite: who wants `stars.exe` stays on the
     current versions. Never add something only to stay compatible with it.
 14. **neper uses `stars-host` until tycho is ready** (2026-12-27), instead of `stars.exe` in Wine.
+
+15. **No passwords of the original** (proposed on 2026-12-28, the user has not confirmed it yet). There, a password only
+    makes the original client ask for it before it shows a turn: the file is readable without it. With neper, signing in
+    says who the player is, and the server gives them only their own turns. So there is no "Change Password", and
+    the client does not ask for the password of a file.
 
 ## Rules
 

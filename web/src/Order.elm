@@ -1,4 +1,4 @@
-module Order exposing (Leg, Order(..), PlanetSettings, Research, RouteOrder, changesFleets, decoder, deletesBattlePlan, describeAll, encode, encodeRoute, isOfFleet, replaces, replacesInPlace, routeOrder, submission)
+module Order exposing (Leg, Letter, Order(..), PlanetSettings, Research, RouteOrder, changesFleets, decoder, deletesBattlePlan, describeAll, encode, encodeRoute, isOfFleet, replaces, replacesInPlace, routeOrder, submission, takesBack)
 
 {-| What the player decides, as described in engine/game/orders.go. Orders say what the player wants, and not what
 changes: the last one for the same subject is enough.
@@ -29,6 +29,7 @@ type Order
     | DeleteBattlePlan Int
     | UseBattlePlan { fleet : Int, plan : Int }
     | ChangeRelation Relationship
+    | SendMessage Letter
 
 
 {-| Ships and starbases have their own numbers.
@@ -36,6 +37,17 @@ type Order
 type alias DesignId =
     { starbase : Bool
     , number : Int
+    }
+
+
+{-| A message to another player, or to all of them. `reply` is the place in the turn of the one that it answers. Without
+text, there is no message any more.
+-}
+type alias Letter =
+    { id : Int
+    , to : Maybe Int
+    , reply : Maybe Int
+    , text : String
     }
 
 
@@ -113,6 +125,9 @@ replaces new old =
         ( ChangeRelation a, ChangeRelation b ) ->
             a.player == b.player
 
+        ( SendMessage a, SendMessage b ) ->
+            a.id == b.id
+
         _ ->
             False
 
@@ -124,6 +139,18 @@ replacesInPlace new old =
     case ( new, old ) of
         ( ChangeBattlePlan a, ChangeBattlePlan b ) ->
             a.id == b.id
+
+        _ ->
+            False
+
+
+{-| Whether it is only there to remove the older ones that it replaces.
+-}
+takesBack : Order -> Bool
+takesBack order =
+    case order of
+        SendMessage { text } ->
+            String.isEmpty text
 
         _ ->
             False
@@ -385,6 +412,9 @@ describe nameOf turn order =
               ]
             )
 
+        SendMessage { to, text } ->
+            ( "Send Messages", [ "To: " ++ (to |> Maybe.map (Turn.playerName turn) |> Maybe.withDefault "Everybody"), text ] )
+
 
 {-| What the giver of the orders takes, or gives when it is negative.
 -}
@@ -497,6 +527,18 @@ encode order =
         ChangeRelation new ->
             Encode.object [ ( "relation", Turn.encodeRelationship new ) ]
 
+        SendMessage { id, to, reply, text } ->
+            Encode.object
+                [ ( "message"
+                  , Encode.object
+                        [ ( "id", Encode.int id )
+                        , ( "to", nullable Encode.int to )
+                        , ( "reply", nullable Encode.int reply )
+                        , ( "text", Encode.string text )
+                        ]
+                  )
+                ]
+
 
 encodeDesignId : DesignId -> List ( String, Encode.Value )
 encodeDesignId { starbase, number } =
@@ -594,6 +636,14 @@ decoder =
             (Decode.map2 (\id strategy -> ChangeBattlePlan { id = id, strategy = strategy }) (Decode.field "id" Decode.int) Turn.strategy)
         , Decode.field "deleteBattlePlan" (Decode.map DeleteBattlePlan Decode.int)
         , Decode.field "relation" (Decode.map ChangeRelation Turn.relationship)
+        , Decode.field "message"
+            (Decode.map4 Letter
+                (Decode.field "id" Decode.int)
+                (Decode.field "to" (Decode.nullable Decode.int))
+                (Decode.field "reply" (Decode.nullable Decode.int))
+                (Decode.field "text" Decode.string)
+            )
+            |> Decode.map SendMessage
         , Decode.field "useBattlePlan"
             (Decode.map2 (\fleet plan -> UseBattlePlan { fleet = fleet, plan = plan }) (Decode.field "fleet" Decode.int) (Decode.field "plan" Decode.int))
         ]
