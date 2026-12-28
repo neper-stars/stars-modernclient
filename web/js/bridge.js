@@ -44,6 +44,13 @@ export function start({ node, host, engine }) {
     node,
     flags: { settings: host.loadSettings(), choosesTurn: host.choosesTurn, submits: Boolean(host.submit) },
   });
+  // The keys that the interface keeps for itself: it gives the list, the browser must not use them too
+  let own = [];
+  app.ports.ownKeys.subscribe((keys) => { own = keys; });
+  document.addEventListener("keydown", (event) => {
+    const ctrl = event.ctrlKey || event.metaKey;
+    if (own.some((one) => one.key === event.key.toLowerCase() && one.ctrl === ctrl)) event.preventDefault();
+  });
   app.ports.saveSettings.subscribe((settings) => host.saveSettings(settings));
   app.ports.request.subscribe(async ({ id, call, ...args }) => {
     try {

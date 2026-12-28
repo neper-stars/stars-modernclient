@@ -18,6 +18,7 @@ type Edit
     | Move Int Target
     | Delete { previous : Bool }
     | SetWarp { warp : Int, stargate : Bool }
+    | StepWarp Int
     | SetTask (Maybe Task)
     | ChangeTask (Task -> Task)
     | SetRepeat Bool
@@ -138,6 +139,40 @@ edit turn waypoint change fleet =
 
         SetWarp { warp, stargate } ->
             withLeg (\leg -> { leg | warp = warp, stargate = stargate })
+
+        -- Of the next leg when no waypoint is selected. The stargate comes after warp 10, as in the gauge
+        StepWarp by ->
+            let
+                step leg =
+                    let
+                        warp =
+                            clamp 0 11 (by + warpOf leg)
+                    in
+                    { leg
+                        | stargate = warp == 11
+                        , warp =
+                            if warp == 11 then
+                                0
+
+                            else
+                                warp
+                    }
+
+                warpOf leg =
+                    if leg.stargate then
+                        11
+
+                    else
+                        leg.warp
+
+                legs =
+                    replace (max 0 (waypoint - 1)) step route.legs
+            in
+            if legs == route.legs then
+                Nothing
+
+            else
+                done { route | legs = legs }
 
         SetTask task ->
             if waypoint == 0 then

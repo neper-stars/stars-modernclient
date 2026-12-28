@@ -9,7 +9,7 @@ import Test exposing (Test, describe, test)
 
 press : String -> String -> Key
 press code key =
-    { code = code, key = key, shift = False, repeated = False }
+    { code = code, key = key, shift = False, ctrl = False, repeated = False }
 
 
 shifted : Key -> Key

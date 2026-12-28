@@ -1,4 +1,4 @@
-module Format exposing (age, coverage, distance, field, gravity, leftovers, moves, number, production, radiation, schedule, space, temperature, value, waypoint)
+module Format exposing (age, coverage, distance, field, gravity, leftovers, lightYears, moves, number, production, radiation, schedule, space, temperature, value, waypoint)
 
 {-| Numbers as the original game writes them.
 -}
@@ -107,11 +107,23 @@ age years =
 -}
 distance : { x : Int, y : Int } -> { x : Int, y : Int } -> String
 distance a b =
+    exactDistance a b ++ " l.y."
+
+
+{-| The same, where there is room.
+-}
+lightYears : { x : Int, y : Int } -> { x : Int, y : Int } -> String
+lightYears a b =
+    exactDistance a b ++ " light years"
+
+
+exactDistance : { x : Int, y : Int } -> { x : Int, y : Int } -> String
+exactDistance a b =
     let
         hundredths =
             round (100 * sqrt (toFloat ((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2)))
     in
-    String.fromInt (hundredths // 100) ++ "." ++ String.padLeft 2 '0' (String.fromInt (modBy 100 hundredths)) ++ " l.y."
+    String.fromInt (hundredths // 100) ++ "." ++ String.padLeft 2 '0' (String.fromInt (modBy 100 hundredths))
 
 
 {-| From 0 to 100, as in PszCalcGravity of the original: slow near 1g, then fast, and inverted below it.

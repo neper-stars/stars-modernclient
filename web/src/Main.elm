@@ -11,6 +11,7 @@ import Command
 import Designer
 import Dialog
 import Draft exposing (Draft)
+import Find
 import Html exposing (Html, aside, button, div, h1, header, main_, nav, p, text)
 import Html.Attributes exposing (attribute, class, classList, disabled, id)
 import Html.Events exposing (onClick)
@@ -38,6 +39,7 @@ import Settings exposing (Settings)
 import Settings.Storage exposing (Saved)
 import ShipTransfer
 import Slots
+import StatusBar
 import Summary
 import Task
 import Technologies
@@ -134,6 +136,7 @@ type Dialog
     | ZipOrdersDialog ZipOrders.Editor
     | BattlePlansDialog BattlePlans.State
     | RelationsDialog
+    | FindDialog Find.State
     | BattleDialog BattleVcr.State
     | QuestionDialog (Dialog.Question Msg)
 
@@ -246,6 +249,9 @@ type Msg
     | ChangeName String
     | OpenBattlePlans (Maybe Int)
     | OpenRelations
+    | OpenFind
+    | ChangeFind String
+    | AcceptFind
     | ChangeBattlePlans BattlePlans.Msg
     | OpenBattle Turn.Battle
     | PlayBattle BattleVcr.Msg
@@ -265,8 +271,8 @@ subscriptions model =
           else
             Sub.batch
                 [ Sub.map MapMsg Map.subscriptions
-                , if model.page == MapPage && model.dialog == NoDialog then
-                    Sub.map KeyPressed Keyboard.subscription
+                , if model.dialog == NoDialog then
+                    Sub.map KeyPressed (Keyboard.subscription { onMap = model.page == MapPage })
 
                   else
                     escape model.dialog |> Maybe.map Dialog.escape |> Maybe.withDefault Sub.none
@@ -330,7 +336,7 @@ update msg model =
 
         GotAnswer id (Ok (Bridge.Loaded { turn, draft })) ->
             if id == model.opening then
-                open turn draft model
+                open turn draft model |> Tuple.mapSecond (\opening -> Cmd.batch [ opening, Bridge.ownKeys Keyboard.own ])
 
             else
                 ( model, Cmd.none )
@@ -831,6 +837,25 @@ update msg model =
 
             else
                 ( { model | dialog = RelationsDialog }, focusDialog )
+
+        OpenFind ->
+            ( { model | dialog = FindDialog Find.init }, Browser.Dom.focus "find" |> Task.attempt (always NoOp) )
+
+        ChangeFind name ->
+            ( { model | dialog = FindDialog { name = name, failed = False } }, Cmd.none )
+
+        AcceptFind ->
+            case ( model.dialog, model.game ) of
+                ( FindDialog { name }, Just { turn } ) ->
+                    case Find.search turn name of
+                        Just object ->
+                            update (SelectAndReveal object) { model | dialog = NoDialog } |> Tuple.first |> update (MapMsg Map.locate)
+
+                        Nothing ->
+                            ( { model | dialog = FindDialog { name = name, failed = True } }, Browser.Dom.focus "find" |> Task.attempt (always NoOp) )
+
+                _ ->
+                    ( model, Cmd.none )
 
         OpenBattle battle ->
             ( { model | dialog = BattleDialog (BattleVcr.init model.settings.battleSpeed battle) }, focusDialog )
@@ -1559,6 +1584,77 @@ press action model =
         Keyboard.OpenRelations ->
             update OpenRelations model
 
+        Keyboard.OpenFind ->
+            update OpenFind model
+
+        Keyboard.OpenTechnologies ->
+            update (Show TechnologiesPage) model
+
+        Keyboard.OpenNextReport ->
+            update
+                (Show
+                    (ReportPage
+                        (Report.following
+                            (case model.page of
+                                ReportPage kind ->
+                                    Just kind
+
+                                _ ->
+                                    Nothing
+                            )
+                        )
+                    )
+                )
+                model
+
+        Keyboard.OpenResearch ->
+            update (Show ResearchPage) model
+
+        Keyboard.OpenRace ->
+            update (Show RacePage) model
+
+        Keyboard.OpenScores ->
+            update (Show ScoresPage) model
+
+        Keyboard.Rename ->
+            case model.game |> Maybe.andThen (\game -> commandedFleet game |> Maybe.andThen (ifOrders model game)) of
+                Just fleet ->
+                    update (OpenRename fleet) model
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        Keyboard.ChangeProduction ->
+            case model.game |> Maybe.andThen (\game -> Map.commanded game.map |> Maybe.andThen (ifOrders model game)) of
+                Just (Object.Planet planet) ->
+                    update (OpenProduction planet) model
+
+                _ ->
+                    ( model, Cmd.none )
+
+        Keyboard.Step { next, starbase } ->
+            let
+                around game object =
+                    case ( starbase, object ) of
+                        ( True, Object.Planet _ ) ->
+                            Report.starbases game.turn object
+
+                        _ ->
+                            Report.neighbours model.settings.zipOrders game.turn model.report object
+            in
+            goBeside next (model.game |> Maybe.andThen (\game -> Map.commanded game.map |> Maybe.map (around game))) model
+
+        Keyboard.StepOthersFleet { next } ->
+            goBeside next (model.game |> Maybe.map (\game -> Report.othersAround game.turn model.report (Map.selected game.map))) model
+
+        Keyboard.StepWarp by ->
+            case model.game |> Maybe.andThen commandedFleet of
+                Just { number } ->
+                    update (EditRoute number (Route.StepWarp by)) model
+
+                Nothing ->
+                    ( model, Cmd.none )
+
         Keyboard.SelectFirst ->
             case model.game |> Maybe.andThen (\{ turn, map } -> Object.first (Map.selected map) turn) of
                 Just object ->
@@ -1566,6 +1662,25 @@ press action model =
 
                 Nothing ->
                     ( model, Cmd.none )
+
+
+goBeside : Bool -> Maybe ( Maybe Object, Maybe Object ) -> Model -> ( Model, Cmd Msg )
+goBeside next around model =
+    case
+        around
+            |> Maybe.andThen
+                (if next then
+                    Tuple.second
+
+                 else
+                    Tuple.first
+                )
+    of
+        Just object ->
+            update (SelectAndReveal object) model
+
+        Nothing ->
+            ( model, Cmd.none )
 
 
 
@@ -1588,7 +1703,7 @@ view model =
                 text ""
 
               else
-                ViewMenu.view { arrange = Arrange } (Layout.now model.window model.settings.layout) model.settings.layout
+                ViewMenu.view { arrange = Arrange, find = OpenFind } (Layout.now model.window model.settings.layout) model.settings.layout
             , model.game |> Maybe.map (viewOrders model) |> Maybe.withDefault (text "")
             , if model.choosesTurn then
                 viewOpen model "Open..."
@@ -1739,6 +1854,9 @@ viewDialog model game =
         MergeDialog state ->
             MergeFleets.view { change = ChangeMerge, ok = AcceptDialog, cancel = CloseDialog } state
 
+        FindDialog state ->
+            Find.view { change = ChangeFind, ok = AcceptFind, cancel = CloseDialog } state
+
         RenameDialog { name } ->
             Rename.view { title = "Rename Fleet", change = ChangeName, ok = AcceptDialog, cancel = CloseDialog } name
 
@@ -1826,7 +1944,17 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
               else
                 text ""
             ]
-        , div [ class "layout-map max-md:grow min-h-0" ] [ Html.map MapMsg (Map.view settings shown waypoint map) ]
+        , div [ class "layout-map max-md:grow min-h-0 flex flex-col" ]
+            [ div [ class "grow min-h-0 relative" ] [ div [ class "absolute inset-0" ] [ Html.map MapMsg (Map.view settings shown waypoint map) ] ]
+            , div [ class "shrink-0 max-md:hidden" ]
+                [ StatusBar.view turn
+                    { selected = Map.selected map
+                    , commanded = Map.commanded map
+                    , measured = Map.measured map
+                    , waypoint = commandedFleet game |> Maybe.andThen (\fleet -> List.map2 Tuple.pair (List.range 1 (List.length fleet.route)) fleet.route |> List.filter (Tuple.first >> (==) waypoint) |> List.head)
+                    }
+                ]
+            ]
         , div [ class "max-md:h-2/5 max-md:shrink-0 max-md:overflow-y-auto max-md:flex max-md:flex-col md:contents bg-base-200" ]
             [ div [ class "layout-messages bg-base-200 p-2" ]
                 [ if game.writing.isOpen && canWrite model game then
@@ -1874,6 +2002,7 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                             , selectWaypoint = SelectWaypoint
                             , previous = previous
                             , next = next
+                            , starbases = Report.starbases turn object
                             , waypoint = waypoint
                             , production = ifOrders model game { change = OpenProduction, clear = \planet -> Give (Order.ChangeQueue planet.id []), packets = \planet target -> EditPlanet planet.id (SetPacketTarget target) }
                             , route = commandedFleet game |> Maybe.andThen (\{ number } -> ifOrders model game { edit = EditRoute number, zipOrders = ZipOrders.all settings.zipOrders, customize = OpenZipOrders })

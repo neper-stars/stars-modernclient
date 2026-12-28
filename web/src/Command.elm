@@ -20,7 +20,7 @@ import WaypointTask
 import ZipOrders exposing (ZipOrder)
 
 
-{-| `previous` and `next` are the neighbours of the object in the report. `waypoint` is the selected one: 0 is where the
+{-| `previous` and `next` are the neighbours of the object in the report, and `starbases` those of a planet that have a starbase. `waypoint` is the selected one: 0 is where the
 fleet is. `production`, `route` and `fleets` are Nothing when the player cannot change anything. `mode` is what a click on
 the map does. `other` is the chosen one of the fleets at the same place. `small` is for
 the shorter tiles of small screens.
@@ -34,6 +34,7 @@ type alias Config msg =
     , selectWaypoint : Int -> msg
     , previous : Maybe Object
     , next : Maybe Object
+    , starbases : ( Maybe Object, Maybe Object )
     , waypoint : Int
     , mode : MapMode
     , setMode : MapMode -> msg
@@ -97,6 +98,32 @@ action name msg =
     button [ class "grow btn btn-xs pointer-coarse:btn-sm", msg |> Maybe.map onClick |> Maybe.withDefault (disabled True) ] [ text name ]
 
 
+{-| With Shift, it goes to a starbase, if there is another one.
+-}
+move : String -> Maybe msg -> Maybe msg -> Html msg
+move name one withShift =
+    case one of
+        Just msg ->
+            button
+                [ class "grow btn btn-xs pointer-coarse:btn-sm"
+                , on "click"
+                    (Decode.field "shiftKey" Decode.bool
+                        |> Decode.map
+                            (\shift ->
+                                if shift then
+                                    Maybe.withDefault msg withShift
+
+                                else
+                                    msg
+                            )
+                    )
+                ]
+                [ text name ]
+
+        Nothing ->
+            action name Nothing
+
+
 listHeight : Config msg -> String
 listHeight { small } =
     if small then
@@ -118,14 +145,17 @@ only possible msg =
 {-| The picture, and the buttons beside it.
 -}
 identityTile : Config msg -> Turn -> Object -> Maybe (Html msg) -> List (Html msg) -> Tiles.Content msg
-identityTile { select, previous, next } turn object picture others =
+identityTile { select, previous, next, starbases } turn object picture others =
     { title = Object.name turn object
     , main = True
     , content =
         div [ class "flex gap-2 items-center" ]
             [ picture |> Maybe.withDefault (text "")
             , div [ class "grow flex flex-wrap gap-1" ]
-                (action "Prev" (Maybe.map select previous) :: action "Next" (Maybe.map select next) :: others)
+                (move "Prev" (Maybe.map select previous) (Maybe.map select (Tuple.first starbases))
+                    :: move "Next" (Maybe.map select next) (Maybe.map select (Tuple.second starbases))
+                    :: others
+                )
             ]
     }
 

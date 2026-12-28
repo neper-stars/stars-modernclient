@@ -1,4 +1,4 @@
-module Report exposing (Kind(..), State, init, neighbours, view)
+module Report exposing (Kind(..), State, following, init, neighbours, othersAround, starbases, view)
 
 {-| The reports of the original: tables that sort, where a name selects on the map.
 -}
@@ -9,7 +9,7 @@ import Html.Attributes exposing (class, title)
 import Map.Object as Object exposing (Object)
 import Orders
 import Table exposing (Column)
-import Turn exposing (Battle, Economy, Fleet, Installations, Minerals, Planet, PlanetId, Point, ShipClass(..), Turn)
+import Turn exposing (Battle, Economy, Fleet, Installations, Minerals, Planet, PlanetId(..), Point, ShipClass(..), Turn)
 import ZipOrders exposing (ZipOrders)
 
 
@@ -105,6 +105,78 @@ neighbours zips turn state object =
             List.drop (List.length before + 1) objects ++ before
     in
     ( List.reverse others |> List.head, List.head others )
+
+
+{-| The planets of the player that have a starbase with a dock, before and after this one, by their number.
+-}
+starbases : Turn -> Object -> ( Maybe Object, Maybe Object )
+starbases turn object =
+    let
+        hasDock planet =
+            planet.owner == Just turn.player && (planet.economy |> Maybe.andThen .starbase |> Maybe.andThen .dock) /= Nothing
+
+        idOf planet =
+            let
+                (PlanetId id) =
+                    planet.id
+            in
+            id
+    in
+    case object of
+        Object.Planet present ->
+            let
+                ( before, after ) =
+                    turn.planets
+                        |> List.filter (\planet -> hasDock planet && planet.id /= present.id)
+                        |> List.sortBy idOf
+                        |> List.partition (\planet -> idOf planet < idOf present)
+
+                others =
+                    after ++ before |> List.map Object.Planet
+            in
+            ( List.reverse others |> List.head, List.head others )
+
+        _ ->
+            ( Nothing, Nothing )
+
+
+{-| The fleets of the others before and after the selected one, in the order of their report. Without any, the last one and the
+first one.
+-}
+othersAround : Turn -> State -> Maybe Object -> ( Maybe Object, Maybe Object )
+othersAround turn state selected =
+    let
+        fleets =
+            Table.sortRows (othersFleetColumns turn) state.othersFleets (List.filter (\fleet -> fleet.owner /= turn.player) turn.fleets) |> List.map Object.Fleet
+
+        isSelected object =
+            Maybe.map (Object.same object) selected == Just True
+
+        before =
+            takeWhile (isSelected >> not) fleets
+
+        others =
+            List.drop (List.length before + 1) fleets ++ before
+    in
+    ( List.reverse others |> List.head, List.head others )
+
+
+{-| The report after this one, as F3 does it.
+-}
+following : Maybe Kind -> Kind
+following kind =
+    case kind of
+        Nothing ->
+            Planets
+
+        Just Planets ->
+            Fleets
+
+        Just Fleets ->
+            OthersFleets
+
+        Just _ ->
+            Battles
 
 
 takeWhile : (a -> Bool) -> List a -> List a

@@ -23,7 +23,7 @@ test("the scores, the victory conditions and the timeline", async ({ page }) => 
   await expect(chart.locator("polyline")).toHaveCount(1);
   // The values of a year, with the keys then with the pointer
   await chart.press("ArrowRight");
-  const status = page.getByRole("status");
+  const status = page.getByRole("status").filter({ hasText: "Year: " });
   await expect(status).toContainText("143");
   await chart.press("ArrowLeft");
   await expect(status).not.toContainText("143");

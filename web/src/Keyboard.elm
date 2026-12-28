@@ -1,4 +1,4 @@
-module Keyboard exposing (Action(..), Key, action, subscription)
+module Keyboard exposing (Action(..), Key, action, isGlobal, own, subscription)
 
 {-| Keys of the original game (FHandleKey and FHandleChar of stars.c), and Shift with the arrows to move the map:
 the arrows alone are for the messages.
@@ -24,6 +24,17 @@ type Action
     | OpenDesigner
     | OpenBattlePlans
     | OpenRelations
+    | OpenFind
+    | OpenTechnologies
+    | OpenNextReport
+    | OpenResearch
+    | OpenRace
+    | OpenScores
+    | Rename
+    | ChangeProduction
+    | Step { next : Bool, starbase : Bool }
+    | StepWarp Int
+    | StepOthersFleet { next : Bool }
 
 
 {-| `code` is the place of the key on the keyboard, and `key` what it writes.
@@ -32,6 +43,7 @@ type alias Key =
     { code : String
     , key : String
     , shift : Bool
+    , ctrl : Bool
     , repeated : Bool
     }
 
@@ -39,7 +51,20 @@ type alias Key =
 {-| Digits are found by their place, as in the original: on French keyboards they need Shift to be written.
 -}
 action : Key -> Maybe Action
-action { code, key, shift, repeated } =
+action ({ key, ctrl, repeated } as pressed) =
+    if ctrl then
+        if String.toLower key == "f" && not repeated then
+            Just OpenFind
+
+        else
+            Nothing
+
+    else
+        alone pressed
+
+
+alone : Key -> Maybe Action
+alone { code, key, shift, repeated } =
     let
         once result =
             if repeated then
@@ -138,8 +163,17 @@ action { code, key, shift, repeated } =
                 ( "backspace", False ) ->
                     Just (DeleteWaypoint { previous = True })
 
+                ( "f2", False ) ->
+                    once OpenTechnologies
+
+                ( "f3", False ) ->
+                    once OpenNextReport
+
                 ( "f4", False ) ->
                     once OpenDesigner
+
+                ( "f5", False ) ->
+                    once OpenResearch
 
                 ( "f6", False ) ->
                     once OpenBattlePlans
@@ -147,13 +181,68 @@ action { code, key, shift, repeated } =
                 ( "f7", False ) ->
                     once OpenRelations
 
+                ( "f8", False ) ->
+                    once OpenRace
+
+                ( "f10", False ) ->
+                    once OpenScores
+
+                ( "n", _ ) ->
+                    Just (Step { next = True, starbase = shift })
+
+                ( "p", _ ) ->
+                    Just (Step { next = False, starbase = shift })
+
+                ( "r", _ ) ->
+                    once Rename
+
+                ( "q", _ ) ->
+                    once ChangeProduction
+
+                ( ",", _ ) ->
+                    Just (StepWarp -1)
+
+                ( ".", _ ) ->
+                    Just (StepWarp 1)
+
+                ( "[", _ ) ->
+                    Just (StepOthersFleet { next = False })
+
+                ( "]", _ ) ->
+                    Just (StepOthersFleet { next = True })
+
                 _ ->
                     Nothing
 
 
-subscription : Sub Action
-subscription =
-    Browser.Events.onKeyDown decoder
+{-| Those that open something, from any page.
+-}
+isGlobal : Action -> Bool
+isGlobal wanted =
+    List.member wanted [ OpenFind, OpenTechnologies, OpenNextReport, OpenDesigner, OpenResearch, OpenBattlePlans, OpenRelations, OpenRace, OpenScores ]
+
+
+{-| Those that a browser also uses, or could.
+-}
+own : List { key : String, ctrl : Bool }
+own =
+    { key = "f", ctrl = True } :: List.map (\number -> { key = "f" ++ String.fromInt number, ctrl = False }) [ 2, 3, 4, 5, 6, 7, 8, 10 ]
+
+
+{-| With the map, all of them. Without it, only the global ones.
+-}
+subscription : { onMap : Bool } -> Sub Action
+subscription { onMap } =
+    decoder
+        |> Decode.andThen
+            (\wanted ->
+                if onMap || isGlobal wanted then
+                    Decode.succeed wanted
+
+                else
+                    Decode.fail "only for the map"
+            )
+        |> Browser.Events.onKeyDown
 
 
 {-| Fails, so that nothing happens, for other keys, for the shortcuts of the browser and when the player writes
@@ -161,13 +250,10 @@ in a field. Enter also presses the button that has the focus.
 -}
 decoder : Decoder Action
 decoder =
-    Decode.map3 (\ctrl alt meta -> ctrl || alt || meta)
-        (Decode.field "ctrlKey" Decode.bool)
-        (Decode.field "altKey" Decode.bool)
-        (Decode.field "metaKey" Decode.bool)
+    Decode.field "altKey" Decode.bool
         |> Decode.andThen
-            (\modified ->
-                if modified then
+            (\alt ->
+                if alt then
                     Decode.fail "a shortcut of the browser"
 
                 else
@@ -179,10 +265,11 @@ decoder =
                     Decode.fail "a field"
 
                 else
-                    Decode.map4 Key
+                    Decode.map5 Key
                         (Decode.field "code" Decode.string)
                         (Decode.field "key" Decode.string)
                         (Decode.field "shiftKey" Decode.bool)
+                        (Decode.map2 (||) (Decode.field "ctrlKey" Decode.bool) (Decode.field "metaKey" Decode.bool))
                         (Decode.field "repeat" Decode.bool)
                         |> Decode.andThen
                             (\pressed ->

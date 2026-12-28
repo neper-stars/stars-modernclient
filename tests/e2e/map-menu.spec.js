@@ -100,18 +100,18 @@ for (const [name, button, key] of [
     const { map, place, menu, summary } = await open(page);
     const box = await map.boundingBox();
     const [gates, sparta] = [await place(1289, 1239), await place(1201, 1307)];
-    const status = map.getByRole("status");
+    const status = page.getByRole("status");
     const before = await map.getAttribute("data-x");
     await page.mouse.move(box.x + gates.x, box.y + gates.y);
     if (key) await page.keyboard.down(key);
     await page.mouse.down({ button });
     if (key) await page.keyboard.up(key);
-    await expect(status).toBeHidden();
+    await expect(status).toHaveText("");
     // It goes to the planet that is near
     await page.mouse.move(box.x + sparta.x + 5, box.y + sparta.y - 5, { steps: 3 });
-    await expect(status).toHaveText("SpartaX: 1201Y: 1307111.21 l.y.");
+    await expect(status).toHaveText("X: 1201Y: 1307Sparta111.21 light years");
     await page.mouse.up({ button });
-    await expect(status).toBeHidden();
+    await expect(status).toHaveText("");
     // Nothing else happened
     await expect(menu).toBeHidden();
     await expect(summary).toBeHidden();

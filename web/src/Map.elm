@@ -1,4 +1,4 @@
-module Map exposing (Click, Event(..), Model, Msg, click, commanded, init, locate, measureAgain, pan, place, refresh, reveal, select, selected, show, subscriptions, update, view, zoomIn, zoomOut)
+module Map exposing (Click, Event(..), Model, Msg, click, commanded, init, locate, measureAgain, measured, pan, place, refresh, reveal, select, selected, show, subscriptions, update, view, zoomIn, zoomOut)
 
 {-| The map: moving, zooming, selecting.
 
@@ -12,7 +12,6 @@ import Browser.Dom
 import Browser.Events
 import Canvas
 import Dict exposing (Dict)
-import Format
 import Html exposing (Html, button, div, text)
 import Html.Attributes exposing (attribute, class, id, style, tabindex, title, type_)
 import Html.Events exposing (custom, on, onClick, preventDefaultOn)
@@ -193,6 +192,18 @@ locate =
 measureAgain : Msg
 measureAgain =
     Resized
+
+
+{-| The distance that the player measures now.
+-}
+measured : Model -> Maybe { start : Point, place : Point, name : String }
+measured model =
+    case model of
+        Ready { tape } ->
+            tape |> Maybe.andThen (\{ start, end } -> end |> Maybe.map (\other -> { start = start, place = other.place, name = other.name }))
+
+        Measuring _ ->
+            Nothing
 
 
 {-| Shows the whole map, or the place where it was. The orders are for the first object of the player.
@@ -824,7 +835,7 @@ view settings turn waypoint model =
                 ]
 
 
-{-| The line, and at the bottom of the map what the status bar of the original shows.
+{-| The line. The status bar has the distance.
 -}
 viewTape : State -> Html msg
 viewTape { now, tape } =
@@ -847,12 +858,6 @@ viewTape { now, tape } =
                         , Svg.Attributes.stroke "#fff"
                         ]
                         []
-                    ]
-                , div [ class "absolute inset-x-0 bottom-0 flex flex-wrap gap-x-4 px-3 py-1 bg-base-300 text-sm", attribute "role" "status" ]
-                    [ div [ class "font-bold" ] [ text end.name ]
-                    , div [] [ text ("X: " ++ String.fromInt end.place.x) ]
-                    , div [] [ text ("Y: " ++ String.fromInt end.place.y) ]
-                    , div [ class "ml-auto" ] [ text (Format.distance start end.place) ]
                     ]
                 ]
 
