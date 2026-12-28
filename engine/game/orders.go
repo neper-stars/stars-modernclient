@@ -40,6 +40,14 @@ type Order struct {
 	Relation *Relationship `json:"relation,omitempty"`
 
 	Message *Letter `json:"message,omitempty"`
+
+	Detonate *Detonation `json:"detonate,omitempty"`
+}
+
+// Detonation says whether a minefield of the player detonates, next year and then each year.
+type Detonation struct {
+	Minefield  int  `json:"minefield"` // its number
+	Detonating bool `json:"detonating"`
 }
 
 // Letter is a message to other players. They read it next year.

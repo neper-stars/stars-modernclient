@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 31
+const Schema = 32
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -529,6 +529,7 @@ type Changes struct {
 	Packets    []Packet     `json:"packets"`
 	Salvages   []Salvage    `json:"salvages"`
 	Jettisoned []Jettisoned `json:"jettisoned"`
+	Minefields []Minefield  `json:"minefields"` // all of them
 }
 
 // Buildable is something that a planet can add to its queue.
@@ -753,6 +754,12 @@ type Minefield struct {
 	Type   string `json:"type"` // as the game names it
 	// Technology is a part that lays such mines.
 	Technology string `json:"technology"`
+	Mines      int    `json:"mines"`
+	// Decay is how many mines it loses in a year.
+	Decay int `json:"decay"`
+	// CanDetonate is true for the fields that the player can detonate, and Detonating when they will next year.
+	CanDetonate bool `json:"canDetonate"`
+	Detonating  bool `json:"detonating"`
 }
 
 // Packet is minerals thrown by a mass driver. The game shows as much of those of others.

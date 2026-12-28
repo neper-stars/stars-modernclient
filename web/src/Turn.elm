@@ -870,6 +870,7 @@ type alias Changes =
     , packets : List Packet
     , salvages : List Salvage
     , jettisoned : List Jettisoned
+    , minefields : List Minefield
     }
 
 
@@ -1028,6 +1029,10 @@ type alias Minefield =
     , radius : Int
     , kind : String
     , technology : String
+    , mines : Int
+    , decay : Int
+    , canDetonate : Bool
+    , detonating : Bool
     }
 
 
@@ -1124,6 +1129,7 @@ apply new turn =
         , packets = new.packets
         , salvages = new.salvages
         , jettisoned = new.jettisoned
+        , minefields = new.minefields
     }
 
 
@@ -1235,7 +1241,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    31
+    32
 
 
 decoder : Decoder Turn
@@ -1305,6 +1311,7 @@ changes =
         |> field "packets" (Decode.list packet)
         |> field "salvages" (Decode.list salvage)
         |> field "jettisoned" (Decode.list jettisoned)
+        |> field "minefields" (Decode.list minefield)
 
 
 colonies : Decoder Colonies
@@ -2314,13 +2321,17 @@ seenFleet =
 
 minefield : Decoder Minefield
 minefield =
-    Decode.map6 Minefield
+    Decode.map8 Minefield
         point
         (Decode.field "owner" Decode.int)
         (Decode.field "number" Decode.int)
         (Decode.field "radius" Decode.int)
         (Decode.field "type" Decode.string)
         (Decode.field "technology" Decode.string)
+        (Decode.field "mines" Decode.int)
+        (Decode.field "decay" Decode.int)
+        |> field "canDetonate" Decode.bool
+        |> field "detonating" Decode.bool
 
 
 packet : Decoder Packet

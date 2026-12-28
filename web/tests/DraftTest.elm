@@ -91,6 +91,16 @@ suite =
                                 ]
                                 ()
                        )
+        , test "a minefield detonates or not, each on its own" <|
+            \() ->
+                let
+                    detonate minefield detonating =
+                        Detonate { minefield = minefield, detonating = detonating }
+                in
+                Draft.empty
+                    |> Draft.give [ detonate 0 True, detonate 1 True, detonate 0 False ]
+                    |> (\draft -> ( Draft.orders draft, saved draft |> Result.map Draft.orders ))
+                    |> Expect.equal ( [ detonate 1 True, detonate 0 False ], Ok [ detonate 1 True, detonate 0 False ] )
         , test "a message without text takes the older one back" <|
             \() ->
                 let

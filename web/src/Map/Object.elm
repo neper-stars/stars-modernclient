@@ -156,6 +156,9 @@ same one other =
         ( Salvage salvage, Salvage present ) ->
             salvage.owner == present.owner && salvage.number == present.number
 
+        ( Minefield field, Minefield present ) ->
+            field.owner == present.owner && field.number == present.number
+
         _ ->
             one == other
 

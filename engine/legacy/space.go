@@ -9,6 +9,7 @@ import (
 	"github.com/neper-stars/houston/store"
 
 	"github.com/neper-stars/stars-modernclient/engine/game"
+	"github.com/neper-stars/stars-modernclient/engine/rules"
 )
 
 // reader copies what the player may know from the store of houston. The list of
@@ -207,10 +208,15 @@ func (r reader) objects(turn *game.Turn) {
 		place := game.Point{X: o.X, Y: o.Y}
 		switch {
 		case o.IsMinefield():
-			turn.Minefields = append(turn.Minefields, game.Minefield{
+			// As in the original, the traits of the other players are not known
+			expert := r.mine(o.Owner) && r.player.PRT == blocks.PRTSpaceDemolition
+			field := game.Minefield{
 				Point: place, Owner: o.Owner, Number: o.Number, Radius: int(math.Sqrt(float64(o.MineCount))),
 				Type: minefieldTypes[o.MinefieldType], Technology: layers[o.MinefieldType],
-			})
+				Mines: int(o.MineCount), Detonating: o.Detonating, CanDetonate: expert && o.MinefieldType == blocks.MinefieldTypeStandard,
+			}
+			field.Decay = rules.Decay(&field, turn.Planets, expert, o.MinefieldType == blocks.MinefieldTypeSpeedBump)
+			turn.Minefields = append(turn.Minefields, field)
 		case o.IsPacket():
 			turn.Packets = append(turn.Packets, game.Packet{
 				Point: place, Owner: o.Owner, Number: o.Number, Warp: o.PacketWarp, Destination: o.DestinationPlanetID, Minerals: minerals(o), Capacity: capacity(o),

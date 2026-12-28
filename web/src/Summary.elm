@@ -5,26 +5,35 @@ module Summary exposing (view)
 
 import Explain exposing (Subject(..))
 import Format exposing (number)
-import Html exposing (Html, button, div, h2, li, p, span, text, ul)
-import Html.Attributes exposing (class, style)
-import Html.Events exposing (onClick)
+import Html exposing (Html, button, div, h2, input, label, li, p, span, text, ul)
+import Html.Attributes exposing (checked, class, disabled, style, type_)
+import Html.Events exposing (onCheck, onClick)
 import Map.Object as Object exposing (Object)
 import Orders
 import Pane
 import Picture
-import Turn exposing (CargoKind(..), Environment, Fleet, Minerals, Orders, Planet, PlanetId(..), Point, Race, Range, Terraformed, Turn)
+import Turn exposing (CargoKind(..), Environment, Fleet, Minefield, Minerals, Orders, Planet, PlanetId(..), Point, Race, Range, Terraformed, Turn)
+
+
+{-| `detonate` is Nothing when the player cannot give orders.
+-}
+type alias Config msg =
+    { select : Object -> msg
+    , explain : Explain.Shown -> msg
+    , detonate : Maybe ({ minefield : Int, detonating : Bool } -> msg)
+    }
 
 
 {-| `scale` is the amount of minerals that fills a bar, in kT.
 -}
-view : { select : Object -> msg, explain : Explain.Shown -> msg } -> Int -> Turn -> Object -> Html msg
-view { select, explain } scale turn object =
+view : Config msg -> Int -> Turn -> Object -> Html msg
+view ({ select, explain } as config) scale turn object =
     let
         place =
             Object.position object
 
         { facts, graphs } =
-            details explain scale turn object
+            details config scale turn object
     in
     div [ class "@container text-sm" ]
         [ div [ class "grid grid-cols-1 @min-[38rem]:grid-cols-2 gap-x-6 gap-y-2 items-start" ]
@@ -114,8 +123,8 @@ ownerRow explain turn owner =
     Explain.row explain (Player owner) ( "Owner", Turn.playerName turn owner )
 
 
-details : (Explain.Shown -> msg) -> Int -> Turn -> Object -> Details msg
-details explain scale turn object =
+details : Config msg -> Int -> Turn -> Object -> Details msg
+details { explain, detonate } scale turn object =
     case object of
         Object.Planet planet ->
             planetDetails explain scale turn planet
@@ -141,12 +150,58 @@ details explain scale turn object =
         Object.Salvage { owner, minerals } ->
             facts_ (ownerRow explain turn owner :: List.map plain (mineralRows "kT" minerals))
 
-        Object.Minefield { owner, radius, kind, technology } ->
-            facts_
-                [ ownerRow explain turn owner
-                , Explain.row explain (Technology technology) ( "Field Type", kind )
-                , plain ( "Field Radius", String.fromInt radius ++ " l.y." )
+        Object.Minefield field ->
+            minefieldDetails explain detonate turn field
+
+
+{-| Only the Space Demolition race detonates its fields.
+-}
+minefieldDetails : (Explain.Shown -> msg) -> Maybe ({ minefield : Int, detonating : Bool } -> msg) -> Turn -> Minefield -> Details msg
+minefieldDetails explain detonate turn field =
+    let
+        own =
+            List.filter (.owner >> (==) field.owner) turn.minefields
+
+        rank =
+            own |> List.filter (\one -> one.number <= field.number) |> List.length
+    in
+    { facts =
+        [ Pane.rowsOf
+            ([ ownerRow explain turn field.owner
+             , Explain.row explain (Technology field.technology) ( "Field Type", field.kind )
+             , plain ( "Field Radius", String.fromInt field.radius ++ " l.y. (" ++ number field.mines ++ " mines)" )
+             , plain ( "Decay rate", number field.decay ++ " / year" )
+             ]
+                ++ (if field.owner == turn.player then
+                        [ plain ( "Field", String.fromInt rank ++ " of " ++ String.fromInt (List.length own) ) ]
+
+                    else
+                        []
+                   )
+            )
+        , if field.canDetonate then
+            label [ class "flex items-center gap-2 cursor-pointer" ]
+                [ input
+                    (type_ "checkbox"
+                        :: class "checkbox checkbox-xs pointer-coarse:checkbox-md"
+                        :: checked field.detonating
+                        :: (case detonate of
+                                Just change ->
+                                    [ onCheck (\detonating -> change { minefield = field.number, detonating = detonating }) ]
+
+                                Nothing ->
+                                    [ disabled True ]
+                           )
+                    )
+                    []
+                , text "Detonate Mine Field Next Year"
                 ]
+
+          else
+            text ""
+        ]
+    , graphs = []
+    }
 
 
 planetDetails : (Explain.Shown -> msg) -> Int -> Turn -> Planet -> Details msg

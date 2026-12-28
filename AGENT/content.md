@@ -58,6 +58,8 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   The turn also has the damage of the ships and the type of minefields. Found missing: the order "Detonate Mine Field Next Year".
 - 2026-12-29: step 6 done: the menu of the columns of the reports, sorts by one mineral and on two levels, columns to hide, and clicks
   on the cells (`Table.elm`, `Report.elm`). The settings remember the sorts and the columns.
+- 2026-12-29: the order that was missing: a Space Demolition race detonates its standard minefields, and the summary has the mines and
+  the decay of a field, as `stars-host` does it (test game `testdata/demolition`). It needs houston after v0.14.0 too.
 
 ## Decisions
 

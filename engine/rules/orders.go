@@ -34,6 +34,7 @@ func clone(turn *game.Turn) *game.Turn {
 			p.Economy.Queue, p.Economy.Products = slices.Clone(p.Economy.Queue), slices.Clone(p.Economy.Products)
 		}
 	}
+	after.Minefields = slices.Clone(turn.Minefields)
 	after.Packets, after.Salvages, after.Jettisoned = slices.Clone(turn.Packets), slices.Clone(turn.Salvages), slices.Clone(turn.Jettisoned)
 	after.Fleets = slices.Clone(turn.Fleets)
 	for i := range after.Fleets {
@@ -103,6 +104,8 @@ func (w *world) apply(order game.Order) error {
 		return ChangeRelation(&w.Diplomacy, *order.Relation)
 	case order.Message != nil:
 		return CheckLetter(w.Turn, *order.Message)
+	case order.Detonate != nil:
+		return w.detonate(order.Detonate)
 	default:
 		return errors.New("no preview for this order")
 	}

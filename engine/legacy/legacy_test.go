@@ -64,6 +64,8 @@ func TestLoad(t *testing.T) {
 	for _, field := range turn.Minefields {
 		assert.NotEmpty(t, field.Type)
 		assert.NotEmpty(t, field.Technology)
+		assert.GreaterOrEqual(t, field.Mines, field.Radius*field.Radius)
+		assert.Positive(t, field.Decay)
 	}
 	// 4.88g, 64°C and 23mR. The interface converts them.
 	assert.Equal(t, &game.Environment{Gravity: 87, Temperature: 66, Radiation: 23}, sparta.Environment)

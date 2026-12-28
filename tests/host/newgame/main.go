@@ -1,6 +1,6 @@
 // Command newgame makes games of testdata with stars-host.
 //
-// usage: STARS_HOST=... newgame thief|gatling FOLDER
+// usage: STARS_HOST=... newgame thief|gatling|demolition FOLDER
 package main
 
 import (
@@ -43,9 +43,9 @@ const patience = 40
 var errTooLong = errors.New("it lasts too long")
 
 func main() {
-	games := map[string]func(world) error{"thief": world.thief, "gatling": world.gatling}
+	games := map[string]func(world) error{"thief": world.thief, "gatling": world.gatling, "demolition": world.demolition}
 	if len(os.Args) != 3 || games[os.Args[1]] == nil {
-		fmt.Fprintln(os.Stderr, "usage: STARS_HOST=... newgame thief|gatling FOLDER")
+		fmt.Fprintln(os.Stderr, "usage: STARS_HOST=... newgame thief|gatling|demolition FOLDER")
 		os.Exit(1)
 	}
 	w := world{dir: os.Args[2], host: os.Getenv("STARS_HOST")}

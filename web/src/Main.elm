@@ -2057,7 +2057,7 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
             , aside [ class "layout-summary bg-base-200 p-2" ]
                 [ case Map.selected map of
                     Just object ->
-                        Summary.view { select = Select, explain = Explain } settings.mineralScale turn object
+                        Summary.view { select = Select, explain = Explain, detonate = ifOrders model game (Order.Detonate >> Give) } settings.mineralScale turn object
 
                     Nothing ->
                         p [ class "font-bold" ] [ text (Turn.playerName turn turn.player) ]

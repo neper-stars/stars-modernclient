@@ -31,6 +31,7 @@ type Order
     | UseBattlePlan { fleet : Int, plan : Int }
     | ChangeRelation Relationship
     | SendMessage Letter
+    | Detonate { minefield : Int, detonating : Bool }
 
 
 {-| Ships and starbases have their own numbers.
@@ -128,6 +129,9 @@ replaces new old =
 
         ( SendMessage a, SendMessage b ) ->
             a.id == b.id
+
+        ( Detonate a, Detonate b ) ->
+            a.minefield == b.minefield
 
         _ ->
             False
@@ -412,6 +416,18 @@ describe nameOf turn order =
         UseBattlePlan { fleet, plan } ->
             ( fleetName fleet, [ "Battle Plan: " ++ nameOf.plan plan ] )
 
+        Detonate { minefield, detonating } ->
+            ( "Mine Field #" ++ String.fromInt (minefield + 1)
+            , [ "Detonate Mine Field Next Year: "
+                    ++ (if detonating then
+                            "Yes"
+
+                        else
+                            "No"
+                       )
+              ]
+            )
+
         ChangeRelation { player, relation } ->
             ( "Player Relations"
             , [ Turn.playerName turn player
@@ -541,6 +557,9 @@ encode order =
         UseBattlePlan { fleet, plan } ->
             Encode.object [ ( "useBattlePlan", Encode.object [ ( "fleet", Encode.int fleet ), ( "plan", Encode.int plan ) ] ) ]
 
+        Detonate { minefield, detonating } ->
+            Encode.object [ ( "detonate", Encode.object [ ( "minefield", Encode.int minefield ), ( "detonating", Encode.bool detonating ) ] ) ]
+
         ChangeRelation new ->
             Encode.object [ ( "relation", Turn.encodeRelationship new ) ]
 
@@ -653,6 +672,8 @@ decoder =
             (Decode.map2 (\id strategy -> ChangeBattlePlan { id = id, strategy = strategy }) (Decode.field "id" Decode.int) Turn.strategy)
         , Decode.field "deleteBattlePlan" (Decode.map DeleteBattlePlan Decode.int)
         , Decode.field "relation" (Decode.map ChangeRelation Turn.relationship)
+        , Decode.field "detonate"
+            (Decode.map2 (\number detonating -> Detonate { minefield = number, detonating = detonating }) (Decode.field "minefield" Decode.int) (Decode.field "detonating" Decode.bool))
         , Decode.field "message"
             (Decode.map4 Letter
                 (Decode.field "id" Decode.int)
