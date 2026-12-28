@@ -100,6 +100,8 @@ func (w *world) apply(order game.Order) error {
 		return w.useBattlePlan(order.UseBattlePlan)
 	case order.Relation != nil:
 		return ChangeRelation(&w.Diplomacy, *order.Relation)
+	case order.Message != nil:
+		return CheckLetter(w.Turn, *order.Message)
 	default:
 		return errors.New("no preview for this order")
 	}

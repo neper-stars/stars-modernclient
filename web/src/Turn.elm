@@ -294,10 +294,12 @@ type alias Player =
 
 
 {-| The relations are with all the other players of the game. The player cannot change them when they are `fixed`.
+`longestMessage` is 0 when they cannot write to the others. The end of a line counts for two characters.
 -}
 type alias Diplomacy =
     { relations : List Relationship
     , fixed : Bool
+    , longestMessage : Int
     }
 
 
@@ -1106,7 +1108,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    27
+    28
 
 
 decoder : Decoder Turn
@@ -1136,7 +1138,7 @@ turnDecoder =
         |> field "player" Decode.int
         |> field "race" race
         |> field "players" (Decode.list player)
-        |> field "diplomacy" (Decode.map2 Diplomacy (Decode.field "relations" (Decode.list relationship)) (Decode.field "fixed" Decode.bool))
+        |> field "diplomacy" (Decode.map3 Diplomacy (Decode.field "relations" (Decode.list relationship)) (Decode.field "fixed" Decode.bool) (Decode.field "longestMessage" Decode.int))
         |> field "designs" (Decode.list design)
         |> field "starbaseDesigns" (Decode.list design)
         |> field "otherDesigns" (Decode.list design)

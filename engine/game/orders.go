@@ -38,6 +38,19 @@ type Order struct {
 	UseBattlePlan    *PlanOfFleet `json:"useBattlePlan,omitempty"`
 
 	Relation *Relationship `json:"relation,omitempty"`
+
+	Message *Letter `json:"message,omitempty"`
+}
+
+// Letter is a message to other players. They read it next year.
+type Letter struct {
+	// ID tells apart the messages that the player writes this year. Nobody else sees it.
+	ID int `json:"id"`
+	// To is a player, that can be the one who writes. It is nil for all the others.
+	To *int `json:"to"`
+	// Reply is the place, in the messages of the turn, of the one that it answers. The receiver does not know it.
+	Reply *int   `json:"reply"`
+	Text  string `json:"text"`
 }
 
 // Research changes the share of the resources for research, and its fields.

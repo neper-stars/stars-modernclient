@@ -2,6 +2,7 @@ package legacy
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/neper-stars/houston/blocks"
 	"github.com/neper-stars/houston/data"
@@ -75,7 +76,7 @@ func (r reader) messages(planets []game.Planet) []game.Message {
 	add(r.lastItems(planets)...)
 	for _, m := range r.store.AllMessages() {
 		from := m.SenderId
-		message := game.Message{Text: m.Message, From: &from}
+		message := game.Message{Text: strings.ReplaceAll(m.Message, endOfLine, "\n"), From: &from}
 		if !m.IsBroadcast() {
 			to := m.ReceiverId - 1
 			message.To = &to

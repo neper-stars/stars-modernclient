@@ -13,7 +13,7 @@ import (
 func TestRelations(t *testing.T) {
 	p := newParty(t, "engine")
 	before := p.turn(t)
-	assert.Equal(t, game.Diplomacy{Relations: []game.Relationship{{Player: 1, Relation: game.Neutral}}}, before.Diplomacy, "two humans who never met")
+	assert.Equal(t, game.Diplomacy{Relations: []game.Relationship{{Player: 1, Relation: game.Neutral}}, LongestMessage: 968}, before.Diplomacy, "two humans who never met")
 	for _, relation := range []game.Relation{game.Enemy, game.Friend, game.Neutral} {
 		order := game.Order{Relation: &game.Relationship{Player: 1, Relation: relation}}
 		expected, err := rules.Preview(p.turn(t), []game.Order{order})

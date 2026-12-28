@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 27
+const Schema = 28
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -291,6 +291,9 @@ type Diplomacy struct {
 	Relations []Relationship `json:"relations"`
 	// Fixed is true when the player cannot change them: in a game without other humans.
 	Fixed bool `json:"fixed"`
+	// LongestMessage is how many characters the player can write in a message, and 0 when they cannot send any. The end
+	// of a line counts for two.
+	LongestMessage int `json:"longestMessage"`
 }
 
 // Relationship is the relation with a player.

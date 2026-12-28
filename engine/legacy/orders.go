@@ -84,7 +84,7 @@ func (c *compiler) add(o game.Order) error {
 	for _, field := range []bool{
 		o.Research != nil, o.Colonies != nil, o.Settings != nil, o.Production != nil, o.Route != nil,
 		o.Rename != nil, o.Transfer != nil, o.Gift != nil, o.Ships != nil, o.Merge != nil, o.Design != nil, o.DeleteDesign != nil,
-		o.BattlePlan != nil, o.DeleteBattlePlan != nil, o.UseBattlePlan != nil, o.Relation != nil,
+		o.BattlePlan != nil, o.DeleteBattlePlan != nil, o.UseBattlePlan != nil, o.Relation != nil, o.Message != nil,
 	} {
 		if field {
 			set++
@@ -127,6 +127,8 @@ func (c *compiler) add(o game.Order) error {
 		return c.useBattlePlan(o.UseBattlePlan)
 	case o.Relation != nil:
 		return c.relation(o.Relation)
+	case o.Message != nil:
+		return c.letter(o.Message)
 	default:
 		return c.merge(o.Merge)
 	}
