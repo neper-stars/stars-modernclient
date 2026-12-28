@@ -14,6 +14,7 @@ import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
 import Layout
 import Map.Viewport exposing (Place)
+import Report
 import Settings exposing (Settings, View(..))
 import Templates exposing (Templates)
 import Tiles
@@ -98,6 +99,7 @@ encode { settings, games } =
         , ( "zipOrders", ZipOrders.encode settings.zipOrders )
         , ( "tiles", Tiles.encode settings.tiles )
         , ( "layout", Layout.encode settings.layout )
+        , ( "reports", Report.encode settings.reports )
         , ( "games", Encode.list encodeGame games )
         ]
 
@@ -180,6 +182,7 @@ decodeSettings value =
     , zipOrders = read "zipOrders" ZipOrders.decoder first.zipOrders
     , tiles = read "tiles" Tiles.decoder first.tiles
     , layout = read "layout" Layout.decoder first.layout
+    , reports = read "reports" Report.decoder first.reports
     }
 
 

@@ -19,6 +19,7 @@ module Settings exposing
 
 import Choice exposing (Choice)
 import Layout
+import Report
 import Tiles
 import Turn exposing (Fleet, Relation(..), ShipClass, Turn)
 import ZipOrders exposing (ZipOrders)
@@ -46,6 +47,7 @@ type alias Settings =
     , zipOrders : ZipOrders
     , tiles : Tiles.Arrangements
     , layout : Layout.Arrangement
+    , reports : Report.State
     }
 
 
@@ -91,6 +93,7 @@ init =
     , zipOrders = ZipOrders.init
     , tiles = Tiles.init
     , layout = Layout.init
+    , reports = Report.init
     }
 
 

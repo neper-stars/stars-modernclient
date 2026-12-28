@@ -1,15 +1,20 @@
-module Report exposing (Kind(..), State, following, init, neighbours, othersAround, starbases, view)
+module Report exposing (Click(..), Kind(..), State, decoder, encode, following, init, neighbours, othersAround, starbases, update, view)
 
 {-| The reports of the original: tables that sort, where a name selects on the map.
 -}
 
+import Explain
 import Format exposing (number)
-import Html exposing (Html, span, text)
-import Html.Attributes exposing (class, title)
+import Html exposing (Html, button, span, text)
+import Html.Attributes exposing (class, title, type_)
+import Html.Events exposing (onClick)
+import Json.Decode as Decode exposing (Decoder)
+import Json.Encode as Encode
 import Map.Object as Object exposing (Object)
 import Orders
+import Pane
 import Table exposing (Column)
-import Turn exposing (Battle, Economy, Fleet, Installations, Minerals, Planet, PlanetId(..), Point, ShipClass(..), Turn)
+import Turn exposing (Battle, CargoKind(..), Economy, Fleet, Installations, Minerals, Planet, PlanetId(..), Point, ShipClass(..), Turn)
 import ZipOrders exposing (ZipOrders)
 
 
@@ -20,7 +25,7 @@ type Kind
     | Battles
 
 
-{-| How each report is sorted.
+{-| How each report is sorted, and the columns that it hides.
 -}
 type alias State =
     { planets : Table.State
@@ -35,38 +40,69 @@ init =
     { planets = Table.sortedBy "Planet Name", fleets = Table.sortedBy "Fleet Name", othersFleets = Table.sortedBy "Fleet Name", battles = Table.sortedBy "Location" }
 
 
-{-| `select` is for something of the map, `show` for a place, and `replay` for the recording of a battle.
+{-| What a click on a cell does (ExecuteReportClick in reportui.c of the original). `ShowNext` is for where a fleet goes.
 -}
-view : { sort : State -> msg, select : Object -> msg, show : Point -> msg, replay : Battle -> msg } -> ZipOrders -> Turn -> State -> Kind -> Html msg
-view { sort, select, show, replay } zips turn state kind =
+type Click
+    = Explained Explain.Shown
+    | ChangeProduction Planet
+    | ChangeCargo Fleet
+    | ShowNext Fleet
+
+
+update : Kind -> Table.Msg -> State -> Maybe Table.Menu -> { state : State, menu : Maybe Table.Menu, cmd : Cmd Table.Msg }
+update kind msg reports menu =
+    let
+        with get set =
+            let
+                done =
+                    Table.update msg (get reports) menu
+            in
+            { state = set done.state, menu = done.menu, cmd = done.cmd }
+    in
     case kind of
         Planets ->
-            Table.view (\planets -> sort { state | planets = planets })
-                (.planet >> Object.Planet >> select)
-                (planetColumns turn)
-                (planetRows turn)
-                state.planets
+            with .planets (\planets -> { reports | planets = planets })
 
         Fleets ->
-            Table.view (\fleets -> sort { state | fleets = fleets })
-                (Object.Fleet >> select)
-                (fleetColumns zips turn)
-                (ownFleets turn)
-                state.fleets
+            with .fleets (\fleets -> { reports | fleets = fleets })
 
         OthersFleets ->
-            Table.view (\othersFleets -> sort { state | othersFleets = othersFleets })
-                (Object.Fleet >> select)
-                (othersFleetColumns turn)
-                (List.filter (\fleet -> fleet.owner /= turn.player) turn.fleets)
-                state.othersFleets
+            with .othersFleets (\othersFleets -> { reports | othersFleets = othersFleets })
 
         Battles ->
-            Table.viewWith (\battles -> sort { state | battles = battles })
-                { select = .position >> show, action = Just ( "View", replay ) }
-                (battleColumns turn)
-                turn.battles
-                state.battles
+            with .battles (\battles -> { reports | battles = battles })
+
+
+{-| `select` is for something of the map, `show` for a place, and `replay` for the recording of a battle.
+-}
+type alias Config msg =
+    { change : Table.Msg -> msg
+    , click : Click -> msg
+    , select : Object -> msg
+    , show : Point -> msg
+    , replay : Battle -> msg
+    , window : { width : Float, height : Float }
+    }
+
+
+view : Config msg -> ZipOrders -> Turn -> State -> Maybe Table.Menu -> Kind -> Html msg
+view { change, click, select, show, replay, window } zips turn state menu kind =
+    let
+        table selectRow action =
+            Table.view { change = change, click = click, select = selectRow, action = action, window = window }
+    in
+    case kind of
+        Planets ->
+            table (.planet >> Object.Planet >> select) Nothing (planetColumns turn) (planetRows turn) state.planets menu
+
+        Fleets ->
+            table (Object.Fleet >> select) Nothing (fleetColumns zips turn) (ownFleets turn) state.fleets menu
+
+        OthersFleets ->
+            table (Object.Fleet >> select) Nothing (othersFleetColumns turn) (List.filter (\fleet -> fleet.owner /= turn.player) turn.fleets) state.othersFleets menu
+
+        Battles ->
+            table (.position >> show) (Just ( "View", replay )) (battleColumns turn) turn.battles state.battles menu
 
 
 planetRows : Turn -> List PlanetRow
@@ -202,38 +238,104 @@ type alias PlanetRow =
     }
 
 
-fleetColumns : ZipOrders -> Turn -> List (Column Fleet)
+{-| The column with its values as buttons.
+-}
+withClick : (row -> Maybe click) -> Column row click -> Column row click
+withClick toClick column =
+    let
+        cell row =
+            case toClick row of
+                Just click ->
+                    [ button [ type_ "button", class "cursor-pointer hover:underline decoration-dotted underline-offset-4", onClick click ] (column.cell row) ]
+
+                Nothing ->
+                    column.cell row
+    in
+    { column | cell = cell }
+
+
+{-| The column where a value explains itself.
+-}
+explaining : (row -> Maybe Explain.Subject) -> Column row Click -> Column row Click
+explaining toSubject column =
+    let
+        cell row =
+            case toSubject row of
+                Just subject ->
+                    [ Explain.link Explained subject (column.cell row) ]
+
+                Nothing ->
+                    column.cell row
+    in
+    { column | cell = cell }
+
+
+ofShips : Fleet -> Maybe Explain.Subject
+ofShips { owner, number } =
+    Just (Explain.Ships { owner = owner, number = number })
+
+
+{-| Where a fleet goes, when it goes somewhere.
+-}
+toNext : Fleet -> Maybe Click
+toNext fleet =
+    if List.isEmpty fleet.route then
+        Nothing
+
+    else
+        Just (ShowNext fleet)
+
+
+{-| Only the fleets that can carry something.
+-}
+toCargo : Fleet -> Maybe Click
+toCargo fleet =
+    if (fleet.orders |> Maybe.map .cargoCapacity |> Maybe.withDefault 0) > 0 then
+        Just (ChangeCargo fleet)
+
+    else
+        Nothing
+
+
+fleetColumns : ZipOrders -> Turn -> List (Column Fleet Click)
 fleetColumns zips turn =
     [ Table.words "Fleet Name" "" .name
     , Table.amount "ID" "" (\fleet -> fleet.number + 1) String.fromInt
     , Table.words "Location" "" (location turn)
-    , Table.words "Destination" "" (Orders.destination turn)
+    , Table.words "Destination" "" (Orders.destination turn) |> withClick toNext
     , { name = "ETA"
       , description = ""
       , numeric = True
       , key = Orders.years turn >> Table.Amount
+      , parts = []
       , cell = \fleet -> [ text (Orders.eta turn fleet) ]
       }
-    , Table.words "Task" "" (Orders.task (ZipOrders.nameOf zips) turn)
-    , Table.amount "Fuel" "" (.cargo >> Maybe.map .fuel >> Maybe.withDefault 0) (\fuel -> number fuel ++ "mg")
+        |> withClick toNext
+    , Table.words "Task" "" (Orders.task (ZipOrders.nameOf zips) turn) |> withClick toNext
+    , Table.amount "Fuel" "" (.cargo >> Maybe.map .fuel >> Maybe.withDefault 0) (\fuel -> number fuel ++ "mg") |> withClick toCargo
     , { name = "Cargo"
       , description = ""
       , numeric = True
       , key = .cargo >> Maybe.map (\cargo -> cargo.minerals.ironium + cargo.minerals.boranium + cargo.minerals.germanium + cargo.colonists // 100) >> Maybe.withDefault 0 >> Table.Amount
+      , parts =
+            mineralKeys (.cargo >> Maybe.map .minerals)
+                ++ [ ( "Colonists", .cargo >> Maybe.map (\cargo -> cargo.colonists // 100) >> Maybe.withDefault 0 >> Table.Amount ) ]
       , cell =
             \fleet ->
                 case fleet.cargo of
                     Just cargo ->
-                        mineralParts cargo.minerals ++ [ cargoPart "Colonists" "" (cargo.colonists // 100) ]
+                        List.map (\( kind, value ) -> cargoPart kind value) (kindsOf cargo.minerals ++ [ ( Colonists, cargo.colonists // 100 ) ])
 
                     Nothing ->
                         []
       }
+        |> withClick toCargo
     , composition
     , { name = "Cloak"
       , description = ""
       , numeric = True
       , key = .orders >> Maybe.map .cloak >> Maybe.withDefault 0 >> Table.Amount
+      , parts = []
       , cell =
             \{ orders } ->
                 case Maybe.withDefault 0 (Maybe.map .cloak orders) of
@@ -248,7 +350,7 @@ fleetColumns zips turn =
     ]
 
 
-othersFleetColumns : Turn -> List (Column Fleet)
+othersFleetColumns : Turn -> List (Column Fleet Click)
 othersFleetColumns turn =
     let
         ships name classes =
@@ -280,7 +382,7 @@ othersFleetColumns turn =
 
 {-| The left ones are counted as in the original.
 -}
-battleColumns : Turn -> List (Column Battle)
+battleColumns : Turn -> List (Column Battle Click)
 battleColumns turn =
     let
         count name description get =
@@ -350,7 +452,7 @@ location turn fleet =
 
 {-| The design with the most ships, and + when there are others.
 -}
-composition : Column Fleet
+composition : Column Fleet Click
 composition =
     Table.words "Composition"
         ""
@@ -370,33 +472,49 @@ composition =
                 _ ->
                     ""
         )
+        |> explaining ofShips
 
 
-planetColumns : Turn -> List (Column PlanetRow)
+planetColumns : Turn -> List (Column PlanetRow Click)
 planetColumns turn =
+    let
+        people { planet } =
+            Just (Explain.People planet.id)
+    in
     [ Table.words "Planet Name" "" (.planet >> .name)
-    , Table.words "Starbase" "" (.planet >> .starbaseDesign)
-    , Table.amount "Population" "Current population." (.planet >> .population) number
+    , Table.words "Starbase" "" (.planet >> .starbaseDesign) |> explaining (\{ planet } -> planet.starbaseId |> Maybe.map (\id -> Explain.Starbase { owner = turn.player, id = id }))
+    , Table.amount "Population" "Current population." (.planet >> .population) number |> explaining people
     , Table.amount "Cap" "Percentage of planetary population capacity." (.planet >> Turn.capacity) percent
     , { name = "Value"
       , description = "Shows the maximum population percentage relative to maximum growth under optimal conditions (100%). An accompanying number in parentheses indicates the value after terraforming using your current technology."
       , numeric = True
       , key = \{ planet } -> Table.Amount (Maybe.withDefault 0 planet.value)
+      , parts = []
       , cell = \{ planet } -> [ text (Format.value (Maybe.withDefault 0 planet.value) planet.terraformed) ]
       }
-    , Table.words "Production" "The item at the top of that planet's production queue." (.economy >> .queue >> List.filter (\item -> item.last > 0) >> List.head >> Maybe.map Format.production >> Maybe.withDefault "--- Queue is Empty ---")
-    , Table.amount "Mine" "Number of mines in existence." (.installations >> .mines) number
-    , Table.amount "Fact" "Number of factories in existence." (.installations >> .factories) number
+        |> explaining people
+    , Table.words "Production" "The item at the top of that planet's production queue." (.economy >> .queue >> List.filter (\item -> item.last > 0) >> List.head >> Maybe.map Format.production >> Maybe.withDefault "--- Queue is Empty ---") |> withClick (.planet >> ChangeProduction >> Just)
+    , Table.amount "Mine" "Number of mines in existence." (.installations >> .mines) number |> explaining (.planet >> .id >> Explain.Mines >> Just)
+    , Table.amount "Fact" "Number of factories in existence." (.installations >> .factories) number |> explaining (.planet >> .id >> Explain.Factories >> Just)
     , { name = "Defense"
       , description = "Def Coverage"
       , numeric = True
       , key = \{ economy } -> Table.Amount (round (economy.coverage * 10000))
+      , parts = []
       , cell = \{ economy } -> [ text (Format.coverage economy.coverage) ]
       }
+        |> explaining
+            (\{ economy, installations } ->
+                if installations.defenses == 0 || economy.defenseType == "" then
+                    Nothing
+
+                else
+                    Just (Explain.Technology economy.defenseType)
+            )
     , minerals "Minerals" "Number in kT of each type of Mineral on the planet surface." (.planet >> .surface)
     , minerals "Mining Rate" "Mining rate of each mineral in kT/year." (.planet >> .mined)
     , minerals "Min Conc" "Mineral concentration for each type of mineral." (.planet >> .concentration)
-    , Table.amount "Resources" "Total resources generated by the planet." (.economy >> .resources) number
+    , Table.amount "Resources" "Total resources generated by the planet." (.economy >> .resources) number |> explaining (.planet >> .id >> Explain.Resources >> Just)
     , Table.words "Driver Dest"
         "Destination for the starbase's mass driver."
         (.economy >> .packets >> Maybe.map (\{ planet, warp } -> planetName turn planet ++ " Warp " ++ String.fromInt warp) >> Maybe.withDefault "")
@@ -414,7 +532,7 @@ planetName turn id =
     Turn.planetWith id turn |> Maybe.map .name |> Maybe.withDefault "Unknown"
 
 
-minerals : String -> String -> (PlanetRow -> Maybe Minerals) -> Column PlanetRow
+minerals : String -> String -> (PlanetRow -> Maybe Minerals) -> Column PlanetRow Click
 minerals name description get =
     let
         known =
@@ -424,18 +542,43 @@ minerals name description get =
     , description = description
     , numeric = True
     , key = \row -> known row |> (\{ ironium, boranium, germanium } -> Table.Amount (ironium + boranium + germanium))
-    , cell = known >> mineralParts
+    , parts = mineralKeys get
+    , cell = \row -> known row |> kindsOf |> List.map (\( kind, value ) -> Explain.link Explained (Explain.Mineral row.planet.id kind) [ cargoPart kind value ])
     }
 
 
-mineralParts : Minerals -> List (Html msg)
-mineralParts { ironium, boranium, germanium } =
-    [ cargoPart "Ironium" "text-blue-400" ironium
-    , cargoPart "Boranium" "text-green-400" boranium
-    , cargoPart "Germanium" "text-yellow-300" germanium
-    ]
+{-| To sort by one of them.
+-}
+mineralKeys : (row -> Maybe Minerals) -> List ( String, row -> Table.Key )
+mineralKeys get =
+    [ ( Ironium, .ironium ), ( Boranium, .boranium ), ( Germanium, .germanium ) ]
+        |> List.map (\( kind, amount ) -> ( Orders.cargoName kind, get >> Maybe.map amount >> Maybe.withDefault 0 >> Table.Amount ))
 
 
-cargoPart : String -> String -> Int -> Html msg
-cargoPart label color value =
-    span [ class "inline-block min-w-12 text-right", class color, title label ] [ text (number value) ]
+kindsOf : Minerals -> List ( CargoKind, Int )
+kindsOf { ironium, boranium, germanium } =
+    [ ( Ironium, ironium ), ( Boranium, boranium ), ( Germanium, germanium ) ]
+
+
+cargoPart : CargoKind -> Int -> Html msg
+cargoPart kind value =
+    span [ class "inline-block min-w-12 text-right", class (Pane.mineralText kind), title (Orders.cargoName kind) ] [ text (number value) ]
+
+
+encode : State -> Encode.Value
+encode { planets, fleets, othersFleets, battles } =
+    Encode.object
+        [ ( "planets", Table.encode planets )
+        , ( "fleets", Table.encode fleets )
+        , ( "othersFleets", Table.encode othersFleets )
+        , ( "battles", Table.encode battles )
+        ]
+
+
+decoder : Decoder State
+decoder =
+    Decode.map4 State
+        (Decode.field "planets" Table.decoder)
+        (Decode.field "fleets" Table.decoder)
+        (Decode.field "othersFleets" Table.decoder)
+        (Decode.field "battles" Table.decoder)

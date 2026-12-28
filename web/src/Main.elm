@@ -42,6 +42,7 @@ import ShipTransfer
 import Slots
 import StatusBar
 import Summary
+import Table
 import Task
 import Technologies
 import Templates exposing (Templates)
@@ -77,7 +78,7 @@ init flags =
             Decode.decodeValue (Decode.field "submits" Decode.bool) flags |> Result.withDefault False
 
         model =
-            { choosesTurn = choosesTurn, submits = submits, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, drawing = Bridge.first, waiting = False, plotting = Nothing, queued = [], submitting = Nothing, dialog = NoDialog, explained = Nothing, mode = MapMode.Select, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init, scores = Scores.init, research = Research.init, technologies = Technologies.init, designer = Designer.init, drag = Nothing, border = Nothing, window = { width = 1280, height = 720 } }
+            { choosesTurn = choosesTurn, submits = submits, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, drawing = Bridge.first, waiting = False, plotting = Nothing, queued = [], submitting = Nothing, dialog = NoDialog, explained = Nothing, mode = MapMode.Select, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, columnMenu = Nothing, scores = Scores.init, research = Research.init, technologies = Technologies.init, designer = Designer.init, drag = Nothing, border = Nothing, window = { width = 1280, height = 720 } }
 
         measured =
             Browser.Dom.getViewport |> Task.perform (\{ viewport } -> Resized viewport.width viewport.height)
@@ -115,7 +116,7 @@ type alias Model =
     , settings : Settings
     , game : Maybe Game
     , page : Page
-    , report : Report.State
+    , columnMenu : Maybe Table.Menu
     , scores : Scores.State
     , research : Research.State
     , technologies : Technologies.State
@@ -204,7 +205,8 @@ type Msg
     | GoTo Messages.Target
     | Follow Messages.Target
     | Show Page
-    | SortReport Report.State
+    | ChangeReport Report.Kind Table.Msg
+    | ClickInReport Report.Click
     | ChangeScores Scores.State
     | ChangeResearch Research.State
     | DecideResearch Research.Decision
@@ -533,8 +535,46 @@ update msg model =
         Show page ->
             ( { model | page = page }, Cmd.none )
 
-        SortReport report ->
-            ( { model | report = report }, Cmd.none )
+        ChangeReport kind change ->
+            let
+                settings =
+                    model.settings
+
+                { state, menu, cmd } =
+                    Report.update kind change settings.reports model.columnMenu
+
+                ( changed, saving ) =
+                    if state == settings.reports then
+                        ( { model | columnMenu = menu }, Cmd.none )
+
+                    else
+                        save { model | columnMenu = menu, settings = { settings | reports = state } }
+            in
+            ( changed, Cmd.batch [ saving, Cmd.map (ChangeReport kind) cmd ] )
+
+        ClickInReport click ->
+            case ( click, model.game ) of
+                ( Report.Explained shown, _ ) ->
+                    update (Explain shown) model
+
+                ( Report.ChangeProduction planet, Just game ) ->
+                    ifOrders model game (OpenProduction planet) |> Maybe.map (\opening -> update opening model) |> Maybe.withDefault ( model, Cmd.none )
+
+                ( Report.ChangeCargo fleet, Just game ) ->
+                    ifOrders model game () |> Maybe.andThen (\_ -> openingHold game.turn fleet) |> Maybe.map (\opening -> update opening model) |> Maybe.withDefault ( model, Cmd.none )
+
+                ( Report.ShowNext fleet, _ ) ->
+                    let
+                        ( shown, showing ) =
+                            update (SelectAndReveal (Object.Fleet fleet)) model
+
+                        ( selected, selecting ) =
+                            update (SelectWaypoint 1) shown
+                    in
+                    ( selected, Cmd.batch [ showing, selecting ] )
+
+                _ ->
+                    ( model, Cmd.none )
 
         ChangeScores scores ->
             ( { model | scores = scores }, Cmd.none )
@@ -1068,6 +1108,30 @@ focusDialog =
 
 
 -- WAYPOINTS
+
+
+{-| What a click on the cargo of a fleet opens. Nothing for a fleet that carries nothing, and in deep space where there are
+already minerals.
+-}
+openingHold : Turn -> Turn.Fleet -> Maybe Msg
+openingHold turn fleet =
+    let
+        carries =
+            (fleet.orders |> Maybe.map .cargoCapacity |> Maybe.withDefault 0) > 0
+    in
+    case ( carries, Turn.planetAt fleet.position turn ) of
+        ( True, Just planet ) ->
+            Just (OpenCargo fleet (Object.Planet planet))
+
+        ( True, Nothing ) ->
+            if List.any Object.isMinerals (Object.at fleet.position turn) then
+                Nothing
+
+            else
+                Just (OpenJettison fleet)
+
+        ( False, _ ) ->
+            Nothing
 
 
 {-| The route that the player can change on the map.
@@ -1653,12 +1717,12 @@ press action model =
                             Report.starbases game.turn object
 
                         _ ->
-                            Report.neighbours model.settings.zipOrders game.turn model.report object
+                            Report.neighbours model.settings.zipOrders game.turn model.settings.reports object
             in
             goBeside next (model.game |> Maybe.andThen (\game -> Map.commanded game.map |> Maybe.map (around game))) model
 
         Keyboard.StepOthersFleet { next } ->
-            goBeside next (model.game |> Maybe.map (\game -> Report.othersAround game.turn model.report (Map.selected game.map))) model
+            goBeside next (model.game |> Maybe.map (\game -> Report.othersAround game.turn model.settings.reports (Map.selected game.map))) model
 
         Keyboard.StepWarp by ->
             case model.game |> Maybe.andThen commandedFleet of
@@ -1740,7 +1804,7 @@ view model =
                             text ""
 
                         ReportPage kind ->
-                            div [ class "absolute inset-0 z-10" ] [ Report.view { sort = SortReport, select = SelectAndReveal, show = Messages.Place >> GoTo, replay = OpenBattle } model.settings.zipOrders game.turn model.report kind ]
+                            div [ class "absolute inset-0 z-10" ] [ Report.view { change = ChangeReport kind, click = ClickInReport, select = SelectAndReveal, show = Messages.Place >> GoTo, replay = OpenBattle, window = model.window } model.settings.zipOrders game.turn model.settings.reports model.columnMenu kind ]
 
                         ScoresPage ->
                             div [ class "absolute inset-0 z-10" ] [ Scores.view ChangeScores game.turn model.scores ]
@@ -1880,7 +1944,7 @@ viewDialog model game =
                     Turn.planetWith planet.id game.turn |> Maybe.withDefault planet
 
                 ( previous, next ) =
-                    Report.neighbours model.settings.zipOrders game.turn model.report (Object.Planet now)
+                    Report.neighbours model.settings.zipOrders game.turn model.settings.reports (Object.Planet now)
 
                 goTo object =
                     case object of
@@ -1940,8 +2004,8 @@ panes are under the map, in a single column.
 viewGame : Model -> Game -> Html Msg
 viewGame model ({ turn, shown, map, messages, waypoint } as game) =
     let
-        { settings, report } =
-            model
+        settings =
+            model.settings
 
         layout =
             Layout.now model.window settings.layout
@@ -2003,7 +2067,7 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                     Just object ->
                         let
                             ( previous, next ) =
-                                Report.neighbours settings.zipOrders turn report object
+                                Report.neighbours settings.zipOrders turn settings.reports object
                         in
                         Command.view
                             { tiles = { arrangement = arrangementOf model settings.tiles, drag = model.drag, toMsg = ChangeTiles }
@@ -2021,7 +2085,7 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                             , waypoint = waypoint
                             , production = ifOrders model game { change = OpenProduction, clear = \planet -> Give (Order.ChangeQueue planet.id []), packets = \planet target -> EditPlanet planet.id (SetPacketTarget target) }
                             , route = commandedFleet game |> Maybe.andThen (\{ number } -> ifOrders model game { edit = EditRoute number, zipOrders = ZipOrders.all settings.zipOrders, customize = OpenZipOrders })
-                            , fleets = ifOrders model game { cargo = OpenCargo, jettison = OpenJettison, gift = OpenGift, ships = OpenShips, splitAll = SplitAll, merge = OpenMerge, rename = OpenRename, battlePlan = \{ number } plan -> Give (Order.UseBattlePlan { fleet = number, plan = plan }), battlePlans = .number >> Just >> OpenBattlePlans }
+                            , fleets = ifOrders model game { cargo = OpenCargo, jettison = OpenJettison, hold = openingHold turn, gift = OpenGift, ships = OpenShips, splitAll = SplitAll, merge = OpenMerge, rename = OpenRename, battlePlan = \{ number } plan -> Give (Order.UseBattlePlan { fleet = number, plan = plan }), battlePlans = .number >> Just >> OpenBattlePlans }
                             }
                             turn
                             object

@@ -46,6 +46,7 @@ type alias Config msg =
         Maybe
             { cargo : Fleet -> Object -> msg
             , jettison : Fleet -> msg
+            , hold : Fleet -> Maybe msg
             , gift : Planet -> Fleet -> msg
             , ships : Fleet -> Maybe Fleet -> msg
             , splitAll : Fleet -> msg
@@ -442,7 +443,7 @@ fleetTile config turn fleet orders cargo wanted =
         Tiles.FuelAndCargo ->
             tile "Fuel & Cargo"
                 [ Pane.fuelGauge fleet
-                , cargoButton config turn fleet orders (Pane.cargoGauge fleet)
+                , cargoButton config fleet (Pane.cargoGauge fleet)
                 , if config.small then
                     text ""
 
@@ -471,22 +472,13 @@ fleetTile config turn fleet orders cargo wanted =
 
 {-| A click on the gauge of the cargo opens the transfer, as in the original.
 -}
-cargoButton : Config msg -> Turn -> Fleet -> Orders -> Html msg -> Html msg
-cargoButton config turn fleet { cargoCapacity } content =
-    let
-        opening { cargo, jettison } =
-            case Turn.planetAt fleet.position turn of
-                Just planet ->
-                    Just (cargo fleet (Object.Planet planet))
-
-                Nothing ->
-                    only (not (List.any Object.isMinerals (Object.at fleet.position turn))) (jettison fleet)
-    in
-    case ( cargoCapacity > 0, Maybe.andThen opening config.fleets ) of
-        ( True, Just msg ) ->
+cargoButton : Config msg -> Fleet -> Html msg -> Html msg
+cargoButton config fleet content =
+    case config.fleets |> Maybe.andThen (\{ hold } -> hold fleet) of
+        Just msg ->
             button [ type_ "button", class "w-full cursor-pointer", onClick msg ] [ content ]
 
-        _ ->
+        Nothing ->
             content
 
 

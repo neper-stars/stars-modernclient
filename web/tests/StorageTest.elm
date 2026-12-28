@@ -10,6 +10,7 @@ import Layout
 import Settings exposing (Settings, View(..))
 import Settings.Storage as Storage exposing (Saved)
 import Slots
+import Table
 import Templates
 import Test exposing (Test, describe, test)
 import Tiles
@@ -73,6 +74,12 @@ suite =
                                 |> ZipOrders.accept
                         , tiles = { fleet = first.tiles.fleet |> Tiles.toggle Tiles.Location, planet = first.tiles.planet |> Tiles.toggle Tiles.Status }
                         , layout = { chosen = Just Layout.Small, toolbar = False, large = { width = 300, messages = 200, summary = 250 }, medium = { width = 500, messages = 180, summary = 130 } }
+                        , reports =
+                            { planets = { sort = { column = "Minerals", part = "Boranium", descending = True }, before = Just { column = "Cap", part = "", descending = False }, hidden = [ "Mine", "Fact" ] }
+                            , fleets = Table.sortedBy "Mass"
+                            , othersFleets = Table.sortedBy "Warp"
+                            , battles = Table.sortedBy "Sides"
+                            }
                         }
                 in
                 settingsAgain settings |> Expect.equal settings
