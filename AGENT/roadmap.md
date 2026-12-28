@@ -45,7 +45,7 @@ The files of the original game were then separated from the rest, before writing
       comma, period and Delete (waypoints, phase 3), Ctrl+F and F1 to F10.
 - [x] One finger moves, two fingers zoom, a tap selects. On phones, the summary is under the map.
 - [x] Right-click on the map (2026-12-28): the menu of the original, with the planet, the fleets and the rest of the place.
-      A finger that stays opens it too, as in craig-stars. It was forgotten in this plan.
+      Press, go to an object and release; or click, then click the object. A finger that stays opens it too, as in craig-stars. It was forgotten in this plan.
 - [x] Measuring distances on the map (2026-12-28): the middle button, or Shift and the right button, as in the original.
       Firefox always opens its own menu with Shift and the right button: only the middle one measures there.
 - [ ] The menus of the original on the titles of reports, on the squares of a battle and on the parts of a design:

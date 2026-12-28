@@ -54,6 +54,31 @@ test("a right click lists what is there", async ({ page }) => {
   await expect(menu).toBeHidden();
 });
 
+test("the right button held chooses when it is released", async ({ page }) => {
+  const { map, place, menu, pane } = await open(page);
+  const [box, gates] = [await map.boundingBox(), await place(1289, 1239)];
+  const press = async () => {
+    await page.mouse.move(box.x + gates.x, box.y + gates.y);
+    await page.mouse.down({ button: "right" });
+    await expect(menu).toBeVisible();
+  };
+  const fleet = menu.getByRole("menuitemradio", { name: "Santa Maria #12" });
+  await press();
+  const item = await fleet.boundingBox();
+  await page.mouse.move(item.x + item.width / 2, item.y + item.height / 2, { steps: 3 });
+  await expect(fleet).toBeFocused();
+  await page.mouse.up({ button: "right" });
+  await expect(menu).toBeHidden();
+  await expect(pane).toHaveText("Santa Maria #12");
+
+  // Released elsewhere: nothing is chosen
+  await press();
+  await page.mouse.move(box.x + gates.x + 60, box.y + gates.y + (item.y > box.y + gates.y ? -60 : 60), { steps: 3 });
+  await page.mouse.up({ button: "right" });
+  await expect(menu).toBeHidden();
+  await expect(pane).toHaveText("Santa Maria #12");
+});
+
 test("a click elsewhere only closes the menu", async ({ page }) => {
   const { click, menu, summary } = await open(page);
   await click(1289, 1239);

@@ -142,6 +142,8 @@ type Msg
     | FlashEnded
     | HeldFor Int
     | OpenMenu Pointer
+    | RightButtonUp Pointer
+    | PointAt Int
     | MoveInMenu Int
     | Choose Object
     | CloseMenu
@@ -501,6 +503,24 @@ updateReady turn stops msg state =
 
         OpenMenu one ->
             openMenu turn one.at (reach one) state
+
+        -- As in the original: press, go to an object, release. A click without moving leaves the menu open
+        RightButtonUp one ->
+            let
+                released =
+                    release one.id state
+
+                isAway menu =
+                    distance menu.at one.at > tremble one
+            in
+            if Maybe.map isAway state.menu == Just True then
+                ( { released | menu = Nothing }, Cmd.none )
+
+            else
+                ( released, Cmd.none )
+
+        PointAt item ->
+            ( { state | menu = Maybe.map (\menu -> { menu | current = Just item }) state.menu }, focus (itemId item) )
 
         MoveInMenu step ->
             case state.menu of
@@ -959,6 +979,8 @@ viewMenu turn state { at, objects } =
                     , tabindex -1
                     , class "flex gap-2 w-full px-2 py-1 pointer-coarse:py-2 text-left whitespace-nowrap cursor-pointer hover:bg-primary focus:bg-primary outline-none"
                     , onClick (Choose object)
+                    , on "pointerup" (withButton 2 (Decode.succeed (Choose object)))
+                    , on "pointerenter" (Decode.succeed (PointAt number))
                     ]
                     [ div [ class "w-3 shrink-0", attribute "aria-hidden" "true" ]
                         [ text
@@ -1067,26 +1089,16 @@ viewButtons =
 -}
 pointerEvents : Bool -> List (Html.Attribute Msg)
 pointerEvents hasMenu =
-    [ on "pointerdown" (Decode.oneOf [ mainButton (Decode.map PointerDown pointer), measuringButton (Decode.map StartTape pointer) ])
+    [ on "pointerdown" (Decode.oneOf [ mainButton (Decode.map PointerDown pointer), measuringButton (Decode.map StartTape pointer), withButton 2 (Decode.map OpenMenu pointer) ])
 
     -- The middle button does not scroll
     , preventDefaultOn "mousedown" (withButton 1 (Decode.succeed ( Ignored, True )))
     , on "pointermove" (Decode.map PointerMoved pointer)
-    , on "pointerup" (Decode.map PointerUp pointerId)
+    , on "pointerup" (Decode.oneOf [ withButton 2 (Decode.map RightButtonUp pointer), Decode.map PointerUp pointerId ])
     , on "pointerleave" (Decode.map PointerLost pointerId)
     , on "pointercancel" (Decode.map PointerLost pointerId)
     , preventDefaultOn "touchend" (Decode.succeed ( Ignored, hasMenu ))
-    , preventDefaultOn "contextmenu"
-        (Decode.map
-            (\one ->
-                if one.keys.shift then
-                    ( Ignored, True )
-
-                else
-                    ( OpenMenu one, True )
-            )
-            rightClick
-        )
+    , preventDefaultOn "contextmenu" (Decode.succeed ( Ignored, True ))
     , preventDefaultOn "wheel" (Decode.map2 (\point delta -> ( Wheel point delta, True )) offset wheelDelta)
     ]
 
@@ -1098,16 +1110,6 @@ pointer =
         (Decode.field "pointerType" (Decode.map ((==) "touch") Decode.string))
         offset
         (Decode.map3 Keys (Decode.field "shiftKey" Decode.bool) (Decode.field "ctrlKey" Decode.bool) (Decode.field "altKey" Decode.bool))
-
-
-{-| Some browsers do not tell what made it: then it is not a finger.
--}
-rightClick : Decoder Pointer
-rightClick =
-    Decode.map3 (\touch at keys -> { id = 0, touch = touch, at = at, keys = keys })
-        (Decode.maybe (Decode.field "pointerType" Decode.string) |> Decode.map ((==) (Just "touch")))
-        offset
-        (Decode.map (\shift -> { shift = shift, ctrl = False, alt = False }) (Decode.field "shiftKey" Decode.bool))
 
 
 pointerId : Decoder Int
