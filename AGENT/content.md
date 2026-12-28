@@ -60,6 +60,10 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   on the cells (`Table.elm`, `Report.elm`). The settings remember the sorts and the columns.
 - 2026-12-29: the order that was missing: a Space Demolition race detonates its standard minefields, and the summary has the mines and
   the decay of a field, as `stars-host` does it (test game `testdata/demolition`). It needs houston after v0.14.0 too.
+- 2026-12-29: step 7 done, and with it the plan of `interface.md`: the menu "View" (player colors, zooms, game parameters, print,
+  dumps, keys) and parts dragged in the designer. The dumps (`Dump.elm`) are identical to those of `stars-host` for the 21 test
+  turns that it opens. Printing and downloads are not tested in the window of astrum. What a player has is named with the singular
+  of the race (`Turn.ownerName`), as in the original.
 
 ## Decisions
 

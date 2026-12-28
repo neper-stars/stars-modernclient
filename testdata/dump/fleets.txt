@@ -1,0 +1,15 @@
+Fleet Name	X	Y	Planet	Destination	Battle Plan	Ship Cnt	Iron	Bora	Germ	Col	Fuel
+MineMonger Smaugarian Peeping Tom #1	1023	1084	Wood Shed	-- 	Default	1	0	0	0	0	119
+MineMonger Medium Freighter #2	1051	1323		Status	Default	1	0	0	0	210	79
+MineMonger Little Hen #3	1260	1255		-- 	Default	1	0	0	0	0	377
+MineMonger Speed Turtle #4	1308	1204		-- 	Default	1	0	0	0	0	315
+MineMonger Medium Freighter #5	1337	1225		Kidney	Default	1	0	0	0	210	380
+MineMonger Smaugarian Peeping Tom #7	1123	1064	Chunk	-- 	Default	2	0	0	0	0	396
+MineMonger Santa Maria #12	1289	1239	Gates	-- 	Default	1	0	0	0	0	200
+Halfling Scout #1	1150	1176	Woody			1	0	0	0	0	0
+Halfling Scout #2	1245	1203				1	0	0	0	0	0
+Halfling Medium Freighter #4	1150	1176	Woody			1	0	0	0	0	0
+Halfling Destroyer #5	1150	1176	Woody			1	0	0	0	0	0
+Halfling Mini-Miner #6	1150	1176	Woody			1	0	0	0	0	0
+Halfling Scout #7	1150	1176	Woody			1	0	0	0	0	0
+Halfling Scout #8	1150	1176	Woody			1	0	0	0	0	0

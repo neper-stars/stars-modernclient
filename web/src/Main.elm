@@ -11,7 +11,9 @@ import Command
 import Designer
 import Dialog
 import Draft exposing (Draft)
+import Dump
 import Explain
+import File.Download
 import Find
 import Html exposing (Html, aside, button, div, h1, header, main_, nav, p, text)
 import Html.Attributes exposing (attribute, class, classList, disabled, id)
@@ -40,6 +42,7 @@ import Scores
 import Settings exposing (Settings)
 import Settings.Storage exposing (Saved)
 import ShipTransfer
+import Shortcuts
 import Slots
 import StatusBar
 import Summary
@@ -142,6 +145,7 @@ type Dialog
     | RelationsDialog
     | FindDialog Find.State
     | ParametersDialog
+    | ShortcutsDialog
     | BattleDialog BattleVcr.State
     | QuestionDialog (Dialog.Question Msg)
 
@@ -916,6 +920,26 @@ update msg model =
                 ViewMenu.ShowParameters ->
                     ( { model | dialog = ParametersDialog }, focusDialog )
 
+                ViewMenu.Print ->
+                    ( model, Bridge.print () )
+
+                ViewMenu.DumpToFile kind ->
+                    ( model
+                    , case model.game of
+                        Just { turn } ->
+                            let
+                                { name, content } =
+                                    Dump.file turn kind
+                            in
+                            File.Download.string name "text/tab-separated-values" content
+
+                        Nothing ->
+                            Cmd.none
+                    )
+
+                ViewMenu.ShowShortcuts ->
+                    ( { model | dialog = ShortcutsDialog }, focusDialog )
+
         OpenFind ->
             ( { model | dialog = FindDialog Find.init }, Browser.Dom.focus "find" |> Task.attempt (always NoOp) )
 
@@ -1689,6 +1713,9 @@ press action model =
         Keyboard.OpenFind ->
             update OpenFind model
 
+        Keyboard.OpenShortcuts ->
+            update (FromViewMenu ViewMenu.ShowShortcuts) model
+
         Keyboard.OpenTechnologies ->
             update (Show TechnologiesPage) model
 
@@ -1959,6 +1986,9 @@ viewDialog model game =
 
         ParametersDialog ->
             Parameters.view CloseDialog game.turn
+
+        ShortcutsDialog ->
+            Shortcuts.view CloseDialog
 
         FindDialog state ->
             Find.view { change = ChangeFind, ok = AcceptFind, cancel = CloseDialog } state

@@ -1,0 +1,25 @@
+Planet Name	Owner	Starbase Type	Report Age	Population	Value	Production Queue	Mines	Factories	Def %	S Iron	S Bora	S Germ	Iron MR	Bora MR	Germ MR	Iron MC	Bora MC	Germ MC	Resources
+Wood Shed			0		31%					0	0	0				100	100	100	
+Status	MineMonger		0	3600	58%	*    1Factory	0	2	0.0%	15	6	8	0	0	0	100	100	100	7
+Chunk			0		76%					0	0	0				100	100	100	
+Woody	Halfling	Space Station	0	1157600	87%					0	0	0				80	80	80	
+Sparta	MineMonger		0	134000	69%	*"   1Factories	78	112	0.0%	1183	1179	853	70	70	70	91	91	91	316
+Kosciusko			0		41%					0	0	0				163	100	100	
+Oasis	MineMonger		0	121400	78%	*"   1Factories	69	81	0.0%	851	845	548	64	64	64	94	94	94	256
+Sagittarius			0		32%					0	0	0				100	100	100	
+Bones			0		55%					0	0	0				100	100	100	
+Huckleberry			0		35%					0	0	0				100	100	100	
+Elder	MineMonger		0	48900	54%	*"   1Factories	34	71	0.0%	551	542	341	32	32	32	96	96	96	161
+Lambda			0		40%					0	0	0				100	100	100	
+Applegate	MineMonger		0	167600	22%	*"   1Factories	117	168	0.0%	3440	3420	2929	88	88	88	76	76	76	438
+Gates	MineMonger	Starbase	0	832800	100%	*"  10Factories	584	1252	9.56%	12751	13451	8749	215	215	215	37	37	37	2799
+Naledi	MineMonger		0	147900	72%	*"   1Factories	80	113	0.0%	1224	1212	885	72	72	72	91	91	91	334
+Reagan	MineMonger		0	18900	56%	      --- Queue is Empty ---	22	48	0.0%	1396	402	748	23	12	21	178	97	163	63
+April	MineMonger		0	179200	78%	*"   1Factories	85	121	0.0%	1412	3000	1048	76	128	76	90	151	90	381
+98053	MineMonger		0	218700	66%	*"   1Factories	95	107	0.0%	2747	2649	1153	146	141	84	154	149	89	404
+LGM 4	MineMonger		0	13800	24%	*"   1Factories	9	20	0.0%	287	280	232	8	8	8	98	98	98	45
+Raisa	MineMonger		0	360700	77%	*"   1Factories	119	150	0.0%	2301	2289	2027	99	99	109	84	84	92	625
+Kidney	MineMonger		0	281800	36%	*"   1Factories	119	133	0.0%	2193	2183	1797	99	99	99	84	84	84	513
+Utopia			0		-4%					0	0	0				100	100	100	
+Muspell			0		79%					0	0	0				100	100	100	
+Data			0		37%					0	0	0				112	100	100	

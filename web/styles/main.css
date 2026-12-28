@@ -94,3 +94,26 @@
     & .layout-summary { grid-area: 2 / 3 / 3 / 4; top: auto; height: var(--lower); }
   }
 }
+
+/* "Print Map" of the original: nothing else of the page */
+@media print {
+  @page {
+    size: landscape;
+    margin: 1cm;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  #map {
+    position: fixed;
+    inset: 0;
+    print-color-adjust: exact;
+  }
+
+  #map,
+  #map canvas {
+    visibility: visible;
+  }
+}

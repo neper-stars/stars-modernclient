@@ -25,6 +25,7 @@ type Action
     | OpenBattlePlans
     | OpenRelations
     | OpenFind
+    | OpenShortcuts
     | OpenTechnologies
     | OpenNextReport
     | OpenResearch
@@ -163,6 +164,9 @@ alone { code, key, shift, repeated } =
                 ( "backspace", False ) ->
                     Just (DeleteWaypoint { previous = True })
 
+                ( "f1", False ) ->
+                    once OpenShortcuts
+
                 ( "f2", False ) ->
                     once OpenTechnologies
 
@@ -219,14 +223,14 @@ alone { code, key, shift, repeated } =
 -}
 isGlobal : Action -> Bool
 isGlobal wanted =
-    List.member wanted [ OpenFind, OpenTechnologies, OpenNextReport, OpenDesigner, OpenResearch, OpenBattlePlans, OpenRelations, OpenRace, OpenScores ]
+    List.member wanted [ OpenFind, OpenShortcuts, OpenTechnologies, OpenNextReport, OpenDesigner, OpenResearch, OpenBattlePlans, OpenRelations, OpenRace, OpenScores ]
 
 
 {-| Those that a browser also uses, or could.
 -}
 own : List { key : String, ctrl : Bool }
 own =
-    { key = "f", ctrl = True } :: List.map (\number -> { key = "f" ++ String.fromInt number, ctrl = False }) [ 2, 3, 4, 5, 6, 7, 8, 10 ]
+    { key = "f", ctrl = True } :: List.map (\number -> { key = "f" ++ String.fromInt number, ctrl = False }) [ 1, 2, 3, 4, 5, 6, 7, 8, 10 ]
 
 
 {-| With the map, all of them. Without it, only the global ones.

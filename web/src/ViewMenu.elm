@@ -3,6 +3,7 @@ module ViewMenu exposing (Action(..), view)
 {-| The menu View of the original: what is on the screen, and the parameters of the game.
 -}
 
+import Dump
 import Html exposing (Html, button, div, fieldset, input, label, legend, text)
 import Html.Attributes exposing (attribute, checked, class, id, name, style, type_)
 import Html.Events exposing (on, onCheck, onClick)
@@ -16,6 +17,9 @@ type Action
     | Find
     | Zoom Int
     | ShowParameters
+    | Print
+    | DumpToFile Dump.Kind
+    | ShowShortcuts
 
 
 {-| The browser opens and closes it. `layout` is the present one, also when the player did not choose any.
@@ -56,6 +60,10 @@ view { layout, arrangement, playerColors } =
                 (legend [ class "font-bold opacity-70" ] [ text "Window Layout" ] :: List.map choice Layout.layouts)
             , opening "Find..." Find
             , opening "Game Parameters..." ShowParameters
+            , opening "Print Map" Print
+            , fieldset [ class "mt-2" ]
+                (legend [ class "font-bold opacity-70" ] [ text "Dump to Text File" ] :: List.map (\kind -> opening (Dump.title kind) (DumpToFile kind)) Dump.kinds)
+            , opening "Keyboard Shortcuts" ShowShortcuts
             ]
         ]
 

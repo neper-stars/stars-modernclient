@@ -51,6 +51,7 @@ export function start({ node, host, engine }) {
     const ctrl = event.ctrlKey || event.metaKey;
     if (own.some((one) => one.key === event.key.toLowerCase() && one.ctrl === ctrl)) event.preventDefault();
   });
+  app.ports.print.subscribe(() => window.print());
   app.ports.saveSettings.subscribe((settings) => host.saveSettings(settings));
   app.ports.request.subscribe(async ({ id, call, ...args }) => {
     try {

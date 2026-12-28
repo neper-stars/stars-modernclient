@@ -1,4 +1,4 @@
-port module Bridge exposing (Answer(..), Error, RequestId, draw, first, loadTurn, next, ownKeys, plot, preview, responses, saveDraft, saveSettings, submit)
+port module Bridge exposing (Answer(..), Error, RequestId, draw, first, loadTurn, next, ownKeys, plot, preview, print, responses, saveDraft, saveSettings, submit)
 
 {-| Calls to the host and to the engine, through web/js/bridge.js.
 
@@ -25,6 +25,11 @@ port saveSettings : Encode.Value -> Cmd msg
 {-| The browser does nothing with these keys, that the interface uses: Browser.Events cannot stop it.
 -}
 port ownKeys : List { key : String, ctrl : Bool } -> Cmd msg
+
+
+{-| The page, whose style only leaves the map.
+-}
+port print : () -> Cmd msg
 
 
 port response : (Decode.Value -> msg) -> Sub msg
