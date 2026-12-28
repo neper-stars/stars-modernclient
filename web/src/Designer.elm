@@ -1,18 +1,20 @@
-module Designer exposing (Msg(..), Shown(..), State, accepted, figured, init, newName, sketch, update, view, viewSheet)
+module Designer exposing (Msg(..), Over(..), Shown(..), State, accepted, figured, init, newName, sketch, subscriptions, update, view, viewSheet)
 
 {-| The ship and starbase designer (SlotDlg in buildui.c of the original).
 
-The player puts parts in the slots with two clicks, in any order: they work on a phone too. The original drags them.
+The player drags the parts to the slots with the mouse, as in the original, or puts them there with two clicks, in any order:
+these work on a phone too.
 
 -}
 
+import Browser.Events
 import Dialog
 import Dict
 import Format exposing (number)
 import Html exposing (Html, button, div, fieldset, h2, input, label, legend, li, option, p, select, span, text, ul)
 import Html.Attributes exposing (attribute, checked, class, classList, disabled, maxlength, name, selected, style, title, type_, value)
-import Html.Events exposing (on, onCheck, onClick, onInput)
-import Json.Decode as Decode
+import Html.Events exposing (on, onCheck, onClick, onInput, preventDefaultOn)
+import Json.Decode as Decode exposing (Decoder)
 import Order exposing (Order)
 import Pane
 import Picture
@@ -41,7 +43,8 @@ type Shown
     | Components
 
 
-{-| `number` is Nothing for a new design. `part` waits for a click on a slot, and `slot` for a click on a part.
+{-| `number` is Nothing for a new design. `part` waits for a click on a slot, and `slot` for a click on a part. `last` is
+the slot of the last part that was dragged: the page tells what it has, and nothing waits.
 -}
 type alias Editing =
     { number : Maybe Int
@@ -49,7 +52,28 @@ type alias Editing =
     , part : Maybe String
     , slot : Maybe Int
     , category : Maybe String
+    , drag : Maybe Drag
+    , last : Maybe Int
     }
+
+
+{-| A part under the mouse, from the list or from a slot. Until the mouse moves away, it can be a click.
+-}
+type alias Drag =
+    { part : String
+    , from : Maybe Int
+    , count : Int
+    , start : ( Float, Float )
+    , now : ( Float, Float )
+    , over : Over
+    , moves : Bool
+    }
+
+
+type Over
+    = OverSlot Int
+    | OverParts
+    | Elsewhere
 
 
 init : State
@@ -70,6 +94,10 @@ type Msg
     | ClickPart String
     | ClickSlot Int { shift : Bool, ctrl : Bool }
     | Put Int Int
+    | Press { part : String, from : Maybe Int, count : Int } ( Float, Float )
+    | Move { pressed : Bool } Over ( Float, Float )
+    | Release Over
+    | StopNativeDrag
 
 
 {-| What the engine must calculate for the page, Nothing when the turn has it already.
@@ -358,7 +386,7 @@ update turn msg state =
 
 edit : Maybe Int -> Blueprint -> Editing
 edit id plan =
-    { number = id, plan = plan, part = Nothing, slot = Nothing, category = Nothing }
+    { number = id, plan = plan, part = Nothing, slot = Nothing, category = Nothing, drag = Nothing, last = Nothing }
 
 
 change : Turn -> Hull -> Msg -> Editing -> State -> State
@@ -484,14 +512,214 @@ change turn hull msg ({ plan } as editing) state =
         Put index count ->
             edited { editing | plan = put index (fittingAt index).part count }
 
+        Press { part, from, count } place ->
+            edited { editing | drag = Just { part = part, from = from, count = count, start = place, now = place, over = Elsewhere, moves = False } }
+
+        Move { pressed } over (( x, y ) as place) ->
+            case ( pressed, editing.drag ) of
+                ( True, Just drag ) ->
+                    let
+                        ( startX, startY ) =
+                            drag.start
+                    in
+                    edited { editing | drag = Just { drag | now = place, over = over, moves = drag.moves || abs (x - startX) + abs (y - startY) > 4 } }
+
+                -- The button was released outside the window
+                _ ->
+                    edited { editing | drag = Nothing }
+
+        Release over ->
+            let
+                dropped =
+                    { editing | drag = Nothing }
+            in
+            case ( editing.drag, over ) of
+                ( Just drag, OverSlot index ) ->
+                    let
+                        present =
+                            fittingAt index
+
+                        room =
+                            (slotAt index |> Maybe.map .count |> Maybe.withDefault 0) - present.count
+
+                        added =
+                            min room drag.count
+
+                        without from slots =
+                            List.indexedMap (setSlot from drag.part ((fittingAt from).count - added)) slots
+
+                        filled =
+                            put index drag.part (present.count + added)
+                    in
+                    if not drag.moves || drag.from == Just index then
+                        edited dropped
+
+                    else if Dict.member drag.part hull.refuses then
+                        { state | editing = Just dropped, said = Dict.get drag.part hull.refuses }
+
+                    else if not (fits drag.part index) || added <= 0 || (present.count > 0 && present.part /= drag.part) then
+                        edited dropped
+
+                    else
+                        edited
+                            { dropped
+                                | part = Nothing
+                                , slot = Nothing
+                                , last = Just index
+                                , plan = { filled | slots = drag.from |> Maybe.map (\from -> without from filled.slots) |> Maybe.withDefault filled.slots }
+                            }
+
+                -- Back where the parts come from
+                ( Just drag, OverParts ) ->
+                    case ( drag.moves, drag.from ) of
+                        ( True, Just index ) ->
+                            edited { dropped | last = Just index, plan = put index drag.part (removed (slotAt index) drag (fittingAt index).count) }
+
+                        _ ->
+                            edited dropped
+
+                _ ->
+                    edited dropped
+
         _ ->
             state
+
+
+{-| What stays in a slot. The engines of a ship go together.
+-}
+removed : Maybe Slot -> Drag -> Int -> Int
+removed slot drag count =
+    if Maybe.map .required slot == Just True then
+        0
+
+    else
+        count - drag.count
 
 
 accepts : Hull -> Slot -> Technology -> Bool
 accepts hull slot technology =
     not (Dict.member technology.name hull.refuses)
         && (technology.part |> Maybe.map (\kind -> List.member kind slot.kinds) |> Maybe.withDefault False)
+
+
+
+-- DRAGGING
+
+
+{-| While a part is under the mouse.
+-}
+subscriptions : State -> Sub Msg
+subscriptions state =
+    if (state.editing |> Maybe.andThen .drag) == Nothing then
+        Sub.none
+
+    else
+        Sub.batch
+            [ Browser.Events.onMouseMove
+                (Decode.map3 (\buttons -> Move { pressed = buttons /= 0 })
+                    (Decode.field "buttons" Decode.int)
+                    (Decode.field "target" over_)
+                    position
+                )
+            , Browser.Events.onMouseUp (Decode.map Release (Decode.field "target" over_))
+            ]
+
+
+position : Decoder ( Float, Float )
+position =
+    Decode.map2 Tuple.pair (Decode.field "clientX" Decode.float) (Decode.field "clientY" Decode.float)
+
+
+{-| The slot, or the list, that has this node.
+-}
+over_ : Decoder Over
+over_ =
+    Decode.oneOf
+        [ Decode.field "id" Decode.string
+            |> Decode.andThen
+                (\found ->
+                    if found == partsId then
+                        Decode.succeed OverParts
+
+                    else if String.startsWith slotId found then
+                        String.dropLeft (String.length slotId) found |> String.toInt |> Maybe.map (OverSlot >> Decode.succeed) |> Maybe.withDefault (Decode.fail "not a slot")
+
+                    else
+                        Decode.fail "not a place for a part"
+                )
+        , Decode.field "parentElement" (Decode.lazy (\_ -> over_))
+        , Decode.succeed Elsewhere
+        ]
+
+
+partsId : String
+partsId =
+    "design-parts"
+
+
+slotId : String
+slotId =
+    "design-slot-"
+
+
+{-| The left button on a part. One of them, up to 4 with Shift, and all of them with Ctrl.
+-}
+onPress : { part : String, from : Maybe Int, all : Int } -> Html.Attribute Msg
+onPress { part, from, all } =
+    on "mousedown"
+        (Decode.map4 (\_ shift ctrl -> Press { part = part, from = from, count = taken shift ctrl all })
+            (Decode.field "button" Decode.int
+                |> Decode.andThen
+                    (\number_ ->
+                        if number_ == 0 then
+                            Decode.succeed ()
+
+                        else
+                            Decode.fail "another button"
+                    )
+            )
+            (Decode.field "shiftKey" Decode.bool)
+            (Decode.field "ctrlKey" Decode.bool)
+            position
+        )
+
+
+taken : Bool -> Bool -> Int -> Int
+taken shift ctrl all =
+    if ctrl then
+        all
+
+    else if shift then
+        min 4 all
+
+    else
+        min 1 all
+
+
+{-| Or the browser drags the picture itself.
+-}
+noNativeDrag : msg -> Html.Attribute msg
+noNativeDrag msg =
+    preventDefaultOn "dragstart" (Decode.succeed ( msg, True ))
+
+
+viewDragged : Turn -> Editing -> Html msg
+viewDragged turn { drag } =
+    case drag of
+        Just { part, now, moves } ->
+            if moves then
+                div
+                    [ class "fixed z-50 pointer-events-none -translate-x-1/2 -translate-y-1/2 opacity-80 bg-base-300 rounded p-0.5 text-xs"
+                    , style "left" (String.fromFloat (Tuple.first now) ++ "px")
+                    , style "top" (String.fromFloat (Tuple.second now) ++ "px")
+                    ]
+                    [ technologyNamed turn part |> Maybe.andThen Picture.technology |> Maybe.map (Picture.view "size-12") |> Maybe.withDefault (text part) ]
+
+            else
+                text ""
+
+        Nothing ->
+            text ""
 
 
 
@@ -853,6 +1081,7 @@ viewEditor config give turn state editing hull =
             [ viewSelection config turn editing hull
             , figures |> Maybe.map (viewFigures { bare = False, name = plan.name } turn hull.starbase) |> Maybe.withDefault (text "")
             ]
+        , viewDragged turn editing
         ]
 
 
@@ -909,12 +1138,15 @@ viewParts config turn editing hull =
                          else
                             "false"
                         )
+                    , class "select-none"
                     , onClick (config.change (ClickPart technology.name))
+                    , onPress { part = technology.name, from = Nothing, all = 1000 } |> Html.Attributes.map config.change
+                    , noNativeDrag (config.change StopNativeDrag)
                     ]
                     [ thumbnail technology, text technology.name ]
                 ]
     in
-    div [ class "flex flex-col gap-2 min-w-0" ]
+    div [ class "flex flex-col gap-2 min-w-0", Html.Attributes.id partsId ]
         [ viewCategories config possible editing.category
         , ul [ class "menu menu-sm p-0 w-full flex-nowrap bg-base-200 h-96 max-md:h-48 overflow-y-auto" ] (List.map line (inCategory editing.category possible))
         ]
@@ -967,7 +1199,12 @@ viewSelection config turn editing hull =
                     [ found ]
 
                 Nothing ->
-                    editing.part |> Maybe.andThen (technologyNamed turn) |> Maybe.map (viewPart config 1) |> Maybe.withDefault []
+                    case editing.part |> Maybe.andThen (technologyNamed turn) of
+                        Just technology ->
+                            viewPart config 1 technology
+
+                        Nothing ->
+                            editing.last |> Maybe.andThen slotOf |> Maybe.map List.singleton |> Maybe.withDefault []
     in
     div [ class "bg-base-200 p-2 min-h-36 flex flex-col gap-1" ] content
 
@@ -1232,14 +1469,34 @@ viewSlot turn hull editor index slot fitting =
     case editor of
         Just ( msg, editing ) ->
             let
+                -- What the mouse drags, or what the player clicked
+                waiting =
+                    case editing.drag of
+                        Just drag ->
+                            if drag.moves then
+                                Just drag.part
+
+                            else
+                                editing.part
+
+                        Nothing ->
+                            editing.part
+
                 isWaiting =
-                    editing.part |> Maybe.andThen (technologyNamed turn) |> Maybe.map (accepts hull slot) |> Maybe.withDefault False
+                    waiting |> Maybe.andThen (technologyNamed turn) |> Maybe.map (accepts hull slot) |> Maybe.withDefault False
             in
             button
                 [ type_ "button"
+                , Html.Attributes.id (slotId ++ String.fromInt index)
                 , shape
                 , title content
-                , class "bg-base-300 cursor-pointer"
+                , class "bg-base-300 cursor-pointer select-none"
+                , noNativeDrag (msg StopNativeDrag)
+                , if fitting.count > 0 then
+                    onPress { part = fitting.part, from = Just index, all = fitting.count } |> Html.Attributes.map msg
+
+                  else
+                    class ""
                 , classList [ ( "border-accent", isWaiting || editing.slot == Just index ), ( "border-base-content/30", not isWaiting && editing.slot /= Just index ) ]
                 , attribute "aria-label" (content ++ ", " ++ count)
                 , attribute "aria-pressed"

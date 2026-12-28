@@ -274,6 +274,7 @@ subscriptions model =
     Sub.batch
         [ Bridge.responses GotAnswer GotInvalidAnswer
         , Browser.Events.onResize (\width height -> Resized (toFloat width) (toFloat height))
+        , Sub.map ChangeDesigner (Designer.subscriptions model.designer)
         , if model.game == Nothing then
             Sub.none
 

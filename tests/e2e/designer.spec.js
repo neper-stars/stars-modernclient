@@ -116,3 +116,28 @@ test("starbases, components and the ships of others", async ({ page }) => {
   await button("Copy Selected Design").click();
   await expect(button("Cancel").or(page.getByText("You can't copy this ship design"))).toBeVisible();
 });
+
+test("the mouse drags the parts", async ({ page }) => {
+  const { button, design, figure } = await open(page);
+  await page.getByLabel("Available Hull Types").check();
+  await design.selectOption("Destroyer");
+  await button("Copy Selected Design").click();
+  const drag = async (from, to) => {
+    await from.hover();
+    await page.mouse.down();
+    await to.hover({ force: true });
+    await page.mouse.up();
+  };
+  await drag(button("Long Hump 6"), button("Engine, needs 1"));
+  await expect(button("Long Hump 6, 1 of 1")).toBeVisible();
+  await page.keyboard.down("Control");
+  await drag(button("Tritanium"), button("Armor, up to 2"));
+  await page.keyboard.up("Control");
+  await expect(button("Tritanium, 2 of 2")).toBeVisible();
+  await expect(figure("Armor:")).toHaveText("300dp");
+  await drag(button("Tritanium, 2 of 2"), page.getByRole("combobox", { name: "Technology category" }));
+  await expect(button("Tritanium, 1 of 2")).toBeVisible();
+  // A click still works after that
+  await button("Remove Tritanium").click();
+  await expect(button("Armor, up to 2")).toBeVisible();
+});

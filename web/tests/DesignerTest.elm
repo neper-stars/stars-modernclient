@@ -1,6 +1,6 @@
 module DesignerTest exposing (suite)
 
-import Designer exposing (Msg(..), Shown(..), State)
+import Designer exposing (Msg(..), Over(..), Shown(..), State)
 import Example
 import Expect
 import Json.Decode as Decode
@@ -37,6 +37,11 @@ click index =
     ClickSlot index { shift = False, ctrl = False }
 
 
+drag : { part : String, from : Maybe Int, count : Int } -> Over -> List Msg
+drag what to =
+    [ Press what ( 0, 0 ), Move { pressed = True } to ( 50, 50 ), Release to ]
+
+
 frigate : List Msg
 frigate =
     [ Show Hulls, Choose "Frigate", Copy ]
@@ -60,6 +65,39 @@ suite =
                     ]
                         |> List.map (\clicks -> after turn (frigate ++ ClickPart "Tritanium" :: clicks) |> plan |> Tuple.second |> List.map Tuple.second)
                         |> Expect.equal [ [ 0, 0, 0, 1 ], [ 0, 0, 0, 2 ], [ 0, 0, 3, 0 ], [ 0, 0, 0, 2 ], [ 0, 0, 0, 0 ] ]
+                )
+        , test "the mouse drags parts from the list, between slots and out of them" <|
+            withTurn
+                (\turn ->
+                    let
+                        armor from count =
+                            drag { part = "Tritanium", from = from, count = count }
+
+                        full =
+                            armor Nothing 1000 (OverSlot 2)
+                    in
+                    [ full
+                    , armor Nothing 1 (OverSlot 2)
+                    , full ++ armor (Just 2) 1 (OverSlot 3)
+                    , full ++ armor (Just 2) 3 (OverSlot 3)
+                    , full ++ armor (Just 2) 3 OverParts
+                    , full ++ armor (Just 2) 1 OverParts
+
+                    -- Not a slot, one that cannot have it, a full one, the same one, and a click
+                    , full ++ armor (Just 2) 3 Elsewhere
+                    , full ++ armor (Just 2) 3 (OverSlot 1)
+                    , full ++ armor Nothing 1 (OverSlot 2)
+                    , full ++ armor (Just 2) 1 (OverSlot 2)
+                    , full ++ [ Press { part = "Tritanium", from = Just 2, count = 1 } ( 0, 0 ), Release (OverSlot 3) ]
+
+                    -- The button was released outside the window
+                    , full ++ [ Press { part = "Tritanium", from = Just 2, count = 1 } ( 0, 0 ), Move { pressed = False } (OverSlot 3) ( 50, 50 ), Release (OverSlot 3) ]
+                    ]
+                        |> List.map (\moves -> after turn (frigate ++ moves) |> plan |> Tuple.second |> List.map Tuple.second)
+                        |> Expect.equal
+                            ([ [ 0, 0, 3, 0 ], [ 0, 0, 1, 0 ], [ 0, 0, 2, 1 ], [ 0, 0, 1, 2 ], [ 0, 0, 0, 0 ], [ 0, 0, 2, 0 ] ]
+                                ++ List.repeat 6 [ 0, 0, 3, 0 ]
+                            )
                 )
         , test "a slot gets all that it can have of the part that is chosen after it" <|
             withTurn
