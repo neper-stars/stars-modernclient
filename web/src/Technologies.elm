@@ -9,6 +9,7 @@ import Html exposing (Html, article, button, div, h2, h3, input, label, li, opti
 import Html.Attributes exposing (attribute, checked, class, classList, scope, selected, style, type_, value)
 import Html.Events exposing (onCheck, onClick, onInput)
 import Pane
+import Picture
 import Research
 import Turn exposing (Technology, Turn)
 
@@ -195,14 +196,17 @@ viewName change state shown technology =
 viewTechnology : Turn -> Technology -> Html msg
 viewTechnology turn technology =
     article [ class "min-w-0 grow max-w-2xl flex flex-col gap-4" ]
-        [ div [ class "flex flex-wrap gap-x-4 gap-y-1 items-baseline" ]
-            [ h2 [ class "text-xl font-bold" ] [ text technology.name ]
-            , span [ class "opacity-70" ] [ text technology.category ]
-            , if technology.bleedingEdge then
-                span [ class "badge badge-warning badge-sm" ] [ text "Bleeding Edge" ]
+        [ div [ class "flex gap-4 items-center" ]
+            [ Picture.technology technology |> Maybe.map (Picture.view "size-24 shrink-0") |> Maybe.withDefault (text "")
+            , div [ class "flex flex-wrap gap-x-4 gap-y-1 items-baseline" ]
+                [ h2 [ class "text-xl font-bold" ] [ text technology.name ]
+                , span [ class "opacity-70" ] [ text technology.category ]
+                , if technology.bleedingEdge then
+                    span [ class "badge badge-warning badge-sm" ] [ text "Bleeding Edge" ]
 
-              else
-                text ""
+                  else
+                    text ""
+                ]
             ]
         , div [ class "grid gap-x-8 gap-y-4 sm:grid-cols-2" ]
             [ viewCost technology

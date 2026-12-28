@@ -20,6 +20,11 @@ test("a new design goes to the queue of a planet, then changes and disappears", 
   await expect(name).toHaveValue("Destroyer");
   await expect(button("OK")).toBeDisabled();
 
+  // The empty slots have their drawing
+  const drawing = button("Engine, needs 1").locator("img");
+  await expect(drawing).toHaveAttribute("src", "pictures/slots/engine.svg");
+  await expect.poll(() => drawing.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+
   // A part, then its slot: the engine calculates the ship
   await button("Long Hump 6").click();
   await button("Engine, needs 1").click();

@@ -13,6 +13,9 @@ dependencies
 node_modules
 elm-stuff
 
+# which pictures there are, made by tools/pictures
+web/generated
+
 # list of the ports of astrum, made for each test
 web/lobby/tests/AstrumPorts.elm
 
@@ -26,6 +29,7 @@ artwork/original
 tests-coverage.*
 
 # special editor cruft
+*~
 .idea
 *.swp
 

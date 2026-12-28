@@ -15,6 +15,7 @@ import Html.Events exposing (on, onCheck, onClick, onInput)
 import Json.Decode as Decode
 import Order exposing (Order)
 import Pane
+import Picture
 import Technologies
 import Turn exposing (Blueprint, Design, Fitting, Hull, Slot, Technology, Turn)
 
@@ -65,6 +66,7 @@ type Msg
     | Edit
     | Cancel
     | SetName String
+    | SetPicture Int
     | ClickPart String
     | ClickSlot Int { shift : Bool, ctrl : Bool }
     | Put Int Int
@@ -407,6 +409,9 @@ change turn hull msg ({ plan } as editing) state =
         SetName new ->
             edited { editing | plan = { plan | name = new } }
 
+        SetPicture new ->
+            edited { editing | plan = { plan | picture = new } }
+
         ClickPart part ->
             case ( Dict.get part hull.refuses, editing.slot ) of
                 ( Just why, _ ) ->
@@ -741,13 +746,13 @@ viewItem config turn state =
         shown =
             case present of
                 Just (OfPlayer design) ->
-                    [ viewSchematic turn design.hull (Maybe.withDefault [] design.slots) Nothing (Just design)
+                    [ viewHull design.hull design.picture (viewSchematic turn design.hull (Maybe.withDefault [] design.slots) Nothing (Just design))
                     , p [ class "text-center", title "Existing / Built" ] [ text (number design.existing ++ " / " ++ number design.built) ]
                     , viewFigures { bare = False, name = design.name } turn state.starbases design
                     ]
 
                 Just (OfOther design) ->
-                    [ viewSchematic turn design.hull (Maybe.withDefault [] design.slots) Nothing (Just design)
+                    [ viewHull design.hull design.picture (viewSchematic turn design.hull (Maybe.withDefault [] design.slots) Nothing (Just design))
                     , viewFigures { bare = design.slots == Nothing, name = design.name } turn state.starbases design
                     ]
 
@@ -756,7 +761,7 @@ viewItem config turn state =
                         figures =
                             figuresOf technology.name state
                     in
-                    [ viewSchematic turn technology.name [] Nothing figures
+                    [ viewHull technology.name 0 (viewSchematic turn technology.name [] Nothing figures)
                     , figures |> Maybe.map (viewFigures { bare = True, name = technology.name } turn state.starbases) |> Maybe.withDefault (text "")
                     ]
 
@@ -834,6 +839,7 @@ viewEditor config give turn state editing hull =
                 , button [ type_ "button", class "btn btn-sm btn-primary", ok |> Maybe.map onClick |> Maybe.withDefault (disabled True) ] [ text "OK" ]
                 , button [ type_ "button", class "btn btn-sm", onClick (config.change Cancel) ] [ text "Cancel" ]
                 ]
+            , Html.map config.change (viewPictures turn plan)
             , viewSchematic turn plan.hull plan.slots (Just ( config.change, editing )) figures
             , viewSaid state
             , if noEngines then
@@ -905,13 +911,18 @@ viewParts config turn editing hull =
                         )
                     , onClick (config.change (ClickPart technology.name))
                     ]
-                    [ text technology.name ]
+                    [ thumbnail technology, text technology.name ]
                 ]
     in
     div [ class "flex flex-col gap-2 min-w-0" ]
         [ viewCategories config possible editing.category
         , ul [ class "menu menu-sm p-0 w-full flex-nowrap bg-base-200 h-96 max-md:h-48 overflow-y-auto" ] (List.map line (inCategory editing.category possible))
         ]
+
+
+thumbnail : Technology -> Html msg
+thumbnail technology =
+    Picture.technology technology |> Maybe.map (Picture.view "size-8 shrink-0") |> Maybe.withDefault (text "")
 
 
 inCategory : Maybe String -> List Technology -> List Technology
@@ -1076,6 +1087,51 @@ kindName turn count kind =
 -- BOTH
 
 
+{-| A hull, with its picture if there is one.
+-}
+viewHull : String -> Int -> Html msg -> Html msg
+viewHull name_ number_ schematic =
+    case Picture.hull name_ number_ of
+        Just picture ->
+            div [ class "flex gap-3 items-start max-sm:flex-col max-sm:items-center" ]
+                [ Picture.view "size-16 shrink-0" picture, div [ class "grow min-w-0 max-sm:w-full" ] [ schematic ] ]
+
+        Nothing ->
+            schematic
+
+
+{-| The player chooses one of those of the hull. Without any, there is nothing to see: the design keeps the one that it has.
+-}
+viewPictures : Turn -> Blueprint -> Html Msg
+viewPictures turn { hull, picture } =
+    let
+        all =
+            List.range 0 (turn.designRules.pictures - 1) |> List.map (\one -> ( one, Picture.hull hull one ))
+
+        choice ( one, found ) =
+            button
+                [ type_ "button"
+                , class "size-16 border-2 cursor-pointer flex items-center justify-center"
+                , classList [ ( "border-accent", one == picture ), ( "border-transparent hover:border-base-content/30", one /= picture ) ]
+                , attribute "aria-label" ("Picture " ++ String.fromInt (one + 1))
+                , attribute "aria-pressed"
+                    (if one == picture then
+                        "true"
+
+                     else
+                        "false"
+                    )
+                , onClick (SetPicture one)
+                ]
+                [ found |> Maybe.map (Picture.view "size-full") |> Maybe.withDefault (text (String.fromInt (one + 1))) ]
+    in
+    if List.all (Tuple.second >> (==) Nothing) all then
+        text ""
+
+    else
+        div [ class "flex gap-1 justify-center" ] (List.map choice all)
+
+
 {-| The slots can be chosen with an editor.
 -}
 viewSchematic : Turn -> String -> List Fitting -> Maybe ( Msg -> msg, Editing ) -> Maybe Design -> Html msg
@@ -1149,10 +1205,29 @@ viewSlot turn hull editor index slot fitting =
                 "up to " ++ String.fromInt slot.count
 
         shape =
-            class "w-full h-full flex flex-col justify-between items-center p-0.5 border overflow-hidden text-center text-[0.65rem] leading-tight"
+            class "relative w-full h-full flex flex-col justify-between items-center p-0.5 border overflow-hidden text-center text-[0.65rem] leading-tight"
+
+        picture =
+            if fitting.count > 0 then
+                technologyNamed turn fitting.part |> Maybe.andThen Picture.technology
+
+            else
+                Picture.slot slot.kinds
 
         inside =
-            [ span [ classList [ ( "opacity-60", fitting.count == 0 ) ] ] [ text content ], span [ class "whitespace-nowrap" ] [ text count ] ]
+            case picture of
+                Just found ->
+                    [ Picture.view "absolute inset-0 size-full" found
+                    , span [ class "sr-only" ] [ text content ]
+                    , span
+                        [ class "absolute bottom-0.5 whitespace-nowrap px-0.5"
+                        , classList [ ( "bg-base-300/80 rounded", fitting.count > 0 ) ]
+                        ]
+                        [ text count ]
+                    ]
+
+                Nothing ->
+                    [ span [ classList [ ( "opacity-60", fitting.count == 0 ) ] ] [ text content ], span [ class "whitespace-nowrap" ] [ text count ] ]
     in
     case editor of
         Just ( msg, editing ) ->
@@ -1163,6 +1238,7 @@ viewSlot turn hull editor index slot fitting =
             button
                 [ type_ "button"
                 , shape
+                , title content
                 , class "bg-base-300 cursor-pointer"
                 , classList [ ( "border-accent", isWaiting || editing.slot == Just index ), ( "border-base-content/30", not isWaiting && editing.slot /= Just index ) ]
                 , attribute "aria-label" (content ++ ", " ++ count)
@@ -1182,7 +1258,7 @@ viewSlot turn hull editor index slot fitting =
                 inside
 
         Nothing ->
-            div [ shape, class "bg-base-300 border-base-content/30" ] inside
+            div [ shape, title content, class "bg-base-300 border-base-content/30" ] inside
 
 
 viewHold : Hull -> Maybe Design -> Html msg
@@ -1212,7 +1288,7 @@ viewCost { minerals, resources } =
 viewSheet : Turn -> Bool -> Design -> Html msg
 viewSheet turn starbase design =
     div [ class "flex flex-col gap-4" ]
-        [ viewSchematic turn design.hull (Maybe.withDefault [] design.slots) Nothing (Just design)
+        [ viewHull design.hull design.picture (viewSchematic turn design.hull (Maybe.withDefault [] design.slots) Nothing (Just design))
         , viewFigures { bare = design.slots == Nothing, name = design.name } turn starbase design
         ]
 
@@ -1307,7 +1383,7 @@ viewComponents config turn state =
                     , classList [ ( "menu-active", Just technology.name == Maybe.map .name present ) ]
                     , onClick (config.change (Choose technology.name))
                     ]
-                    [ text technology.name ]
+                    [ thumbnail technology, text technology.name ]
                 ]
     in
     div [ class "grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]" ]

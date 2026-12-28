@@ -10,6 +10,7 @@ import Html.Events exposing (onClick)
 import Map.Object as Object exposing (Object)
 import Orders
 import Pane
+import Picture
 import Population
 import Turn exposing (Cargo, Environment, Fleet, Minerals, Orders, Planet, PlanetId(..), Point, Race, Range, Terraformed, Turn)
 
@@ -23,13 +24,26 @@ view select scale turn object =
             Object.position object
     in
     div [ class "flex flex-col gap-4" ]
-        [ div []
-            [ h2 [ class "text-lg font-bold" ] [ text (Object.name turn object ++ homeworld object) ]
-            , div [ class "text-sm opacity-70" ] [ text (subtitle object ++ "X: " ++ String.fromInt place.x ++ " Y: " ++ String.fromInt place.y) ]
+        [ div [ class "flex gap-3 items-center" ]
+            [ picture turn object
+            , div [ class "min-w-0" ]
+                [ h2 [ class "text-lg font-bold" ] [ text (Object.name turn object ++ homeworld object) ]
+                , div [ class "text-sm opacity-70" ] [ text (subtitle object ++ "X: " ++ String.fromInt place.x ++ " Y: " ++ String.fromInt place.y) ]
+                ]
             ]
         , details scale turn object
         , others select turn object
         ]
+
+
+picture : Turn -> Object -> Html msg
+picture turn object =
+    case object of
+        Object.Fleet fleet ->
+            Picture.fleet turn fleet |> Maybe.map (Picture.view "size-16 shrink-0") |> Maybe.withDefault (text "")
+
+        _ ->
+            text ""
 
 
 subtitle : Object -> String

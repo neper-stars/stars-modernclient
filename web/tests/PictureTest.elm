@@ -1,0 +1,61 @@
+module PictureTest exposing (suite)
+
+import Artwork
+import Example
+import Expect
+import Json.Decode as Decode
+import Picture
+import Set
+import Test exposing (Test, describe, test)
+import Turn exposing (Technology)
+
+
+{-| None if the turn cannot be read.
+-}
+technologies : List Technology
+technologies =
+    Decode.decodeString Turn.decoder Example.turn |> Result.map .technologies |> Result.withDefault []
+
+
+missing : List String -> List String
+missing wanted =
+    Set.diff (Set.fromList wanted) (Set.fromList Artwork.names) |> Set.toList
+
+
+suite : Test
+suite =
+    describe "Picture"
+        [ test "every technology has its place in the list of the artwork" <|
+            \() ->
+                Expect.all
+                    [ List.length >> Expect.atLeast 200
+                    , List.map Picture.technologyName >> missing >> Expect.equal []
+                    ]
+                    technologies
+        , test "so do the four pictures of every hull" <|
+            \() ->
+                technologies
+                    |> List.filterMap (\one -> one.hull |> Maybe.map (\hull -> List.range 0 3 |> List.map (Picture.hullName hull.starbase one.name)))
+                    |> List.concat
+                    |> missing
+                    |> Expect.equal []
+        , test "and every slot of a hull" <|
+            \() ->
+                technologies
+                    |> List.filterMap .hull
+                    |> List.concatMap .slots
+                    |> List.map (\{ kinds } -> Picture.slotName kinds |> Maybe.map ((++) "slots/") |> Maybe.withDefault (String.join " " kinds))
+                    |> missing
+                    |> Expect.equal []
+        , test "names become names of files" <|
+            \() ->
+                [ ( "Engines", "Settler's Delight" ), ( "Orbital", "Stargate any/300" ), ( "Terraforming", "Total Terraform ±10" ), ( "Beam Weapons", "X-Ray Laser" ), ( "Ship Hulls", "B-17 Bomber" ) ]
+                    |> List.map (\( category, name ) -> Picture.technologyName { category = category, name = name })
+                    |> Expect.equal
+                        [ "technologies/engines/settlers-delight"
+                        , "technologies/orbital/stargate-any-300"
+                        , "technologies/terraforming/total-terraform-10"
+                        , "technologies/beam-weapons/x-ray-laser"
+                        , "ships/b-17-bomber-1"
+                        ]
+        ]

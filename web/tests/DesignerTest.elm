@@ -68,6 +68,14 @@ suite =
                         |> plan
                         |> Expect.equal ( "Frigate", [ ( "Quick Jump 5", 1 ), ( "", 0 ), ( "Tritanium", 2 ), ( "", 0 ) ] )
                 )
+        , test "the player chooses the picture" <|
+            withTurn
+                (\turn ->
+                    after turn (frigate ++ [ SetPicture 2, ClickPart "Tritanium", click 2 ])
+                        |> .editing
+                        |> Maybe.map (.plan >> .picture)
+                        |> Expect.equal (Just 2)
+                )
         , test "another part replaces the one of the slot" <|
             withTurn
                 (\turn ->

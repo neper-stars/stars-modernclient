@@ -12,6 +12,7 @@ import Map.Object as Object exposing (Object)
 import MapMode exposing (MapMode)
 import Orders
 import Pane
+import Picture
 import Route
 import Turn exposing (Cargo, Economy, Fleet, Installations, Orders, PacketTarget, Planet, PlanetId, PlanetScanner, Starbase, TargetKind(..), TransportOrder, Turn, Waypoint)
 import WaypointTask
@@ -50,7 +51,15 @@ view : Config msg -> Turn -> Object -> Html msg
 view config turn object =
     section [ class "flex flex-col gap-4", attribute "aria-label" "Command pane" ]
         (div []
-            [ h2 [ class "text-lg font-bold" ] [ text (Object.name turn object) ]
+            [ div [ class "flex gap-3 items-center mb-1" ]
+                [ case object of
+                    Object.Fleet fleet ->
+                        Picture.fleet turn fleet |> Maybe.map (Picture.view "size-16 shrink-0") |> Maybe.withDefault (text "")
+
+                    _ ->
+                        text ""
+                , h2 [ class "text-lg font-bold min-w-0" ] [ text (Object.name turn object) ]
+                ]
             , div [ class "join w-full" ]
                 [ neighbour config "Prev" config.previous
                 , neighbour config "Next" config.next

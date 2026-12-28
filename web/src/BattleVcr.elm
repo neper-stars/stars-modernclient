@@ -13,6 +13,7 @@ import Html exposing (Html, button, div, p, section, span, text)
 import Html.Attributes exposing (attribute, class, classList, disabled, title, type_)
 import Html.Events exposing (on, onClick)
 import Json.Decode as Decode exposing (Decoder)
+import Picture
 import Strategies
 import Svg exposing (Svg, circle, g, line, path, polygon, rect, svg)
 import Svg.Attributes as Svg exposing (cx, cy, d, fill, height, points, r, stroke, strokeWidth, transform, viewBox, width, x, x1, x2, y, y1, y2)
@@ -356,7 +357,7 @@ viewSquare turn state square =
 
         corner place count =
             if count > 1 then
-                span [ class "absolute top-0 px-0.5 text-[0.6rem] leading-none pt-0.5", class place, attribute "aria-hidden" "true" ] [ text (String.fromInt count) ]
+                span [ class "absolute top-0 px-0.5 bg-black/60 text-[0.6rem] leading-none pt-0.5", class place, attribute "aria-hidden" "true" ] [ text (String.fromInt count) ]
 
             else
                 text ""
@@ -378,7 +379,7 @@ viewSquare turn state square =
             )
         , onClick (LookAt square)
         ]
-        [ shown |> Maybe.map (\( _, { token } ) -> drawing (colorOf turn token.owner) token) |> Maybe.withDefault (text "")
+        [ shown |> Maybe.map (\( _, { token } ) -> viewShips turn token) |> Maybe.withDefault (text "")
         , corner "left-0" (List.length there)
         , corner "right-0" (there |> List.map (Tuple.second >> count_) |> List.sum)
         ]
@@ -708,7 +709,26 @@ colorOf turn owner =
             "#ff4040"
 
 
-{-| A shape for each class of ships, until there are pictures of the hulls.
+{-| The square in the color of the owner is instead of the emblem of their race.
+-}
+viewShips : Turn -> Token -> Html msg
+viewShips turn token =
+    let
+        color =
+            colorOf turn token.owner
+    in
+    case Picture.hull token.hull (designOf turn token |> Maybe.map .picture |> Maybe.withDefault 0) of
+        Just picture ->
+            span []
+                [ Picture.view "absolute inset-0 size-full p-[4%]" picture
+                , span [ class "absolute bottom-0.5 left-0.5 size-1.5", attribute "style" ("background:" ++ color) ] []
+                ]
+
+        Nothing ->
+            drawing color token
+
+
+{-| A shape for each class of ships, without a picture of the hull.
 -}
 drawing : String -> Token -> Html msg
 drawing color token =

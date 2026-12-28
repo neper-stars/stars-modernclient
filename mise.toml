@@ -31,8 +31,13 @@ depends = ["build:elm", "build:engine", "build:styles", "build:static", "build:l
 
 [tasks."build:elm"]
 description = "Build the interface"
+depends = ["build:pictures"]
 dir = "web"
 run = "elm make src/Main.elm --optimize --output=../dist/elm.js"
+
+[tasks."build:pictures"]
+description = "Copy the pictures of artwork/new, and tell the interface which ones there are"
+run = "go run ./tools/pictures"
 
 [tasks."build:engine"]
 description = "Build the engine (WebAssembly)"
@@ -83,7 +88,7 @@ mkdir -p build/neper/js
 cp dist/play.html build/neper/index.html
 cp dist/styles.css dist/elm.js dist/elm-canvas.js dist/wasm_exec.js build/neper/
 cp -r dist/js/. build/neper/js/
-cp -r dist/lobby build/neper/
+cp -r dist/lobby dist/pictures build/neper/
 rm build/neper/js/host/file.js
 GOOS=js GOARCH=wasm go build -tags neper -trimpath -ldflags='-s -w' -o build/neper/engine.wasm ./engine/cmd/wasm
 """
@@ -111,6 +116,7 @@ run = "go test ./..."
 
 [tasks."test:elm"]
 description = "Test the interface"
+depends = ["build:pictures"]
 dir = "web"
 run = "elm-test"
 
@@ -173,7 +179,7 @@ run = ["node tests/host/run.js", "go test -count=1 ./tests/host"]
 
 [tasks."bench:build"]
 description = "Build the benchmark of the map in build/bench"
-depends = ["install"]
+depends = ["install", "build:pictures"]
 run = """
 mkdir -p build/bench
 (cd web && elm make bench/Bench.elm --optimize --output=../build/bench/bench.js)
