@@ -75,7 +75,7 @@ planets, fleets and scanners. Minefields, packets, salvage, wormholes and trader
       all the test turns that it opens.
 - [x] Technology browser (2026-12-27): levels, costs and research are those of the original engine for all the test turns,
       and the texts are its own. The parts of the Mystery Trader are hidden until the player has them.
-      With the pictures (2026-12-28), except those of terraforming, not drawn yet.
+      With the pictures (2026-12-28).
 - [x] Race (2026-12-27): all the pages of the original's "View Race" on one. The advantage points and the odds of
       habitable planets are those of the original engine.
 - [x] Memory of old reports, from the history (`.h`) of the original: optional file, `engine/legacy/history.go`.

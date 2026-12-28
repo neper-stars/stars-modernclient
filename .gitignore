@@ -21,6 +21,8 @@ web/lobby/tests/AstrumPorts.elm
 
 # pictures of the original game, extracted by tools/artwork.py: they are not ours
 artwork/original
+# the terraforming pictures as the user drew them, before their rings and signs were corrected
+artwork/before-rings
 
 # order files contain the registration of a player
 *.x[0-9]
