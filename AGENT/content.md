@@ -21,6 +21,7 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
 | [porting.md](porting.md) | What to take from craig-stars, screen by screen, and what to leave |
 | [lobby.md](lobby.md) | Everything around the turns in neper: astrum's interface in the browser |
 | [roadmap.md](roadmap.md) | Phases, each with its exit criteria |
+| [interface.md](interface.md) | **Current plan**: what the interface of the original has and ours not, step by step |
 | [requests.md](requests.md) | Changes needed in houston, neper and astrum |
 
 ## Status
@@ -44,6 +45,8 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
 - 2026-12-28: phase 5 done: a newcomer with only a browser played with a player of astrum (roadmap.md). neper v0.14.0
   serves the client v0.2.0, but its tests failed on GitHub and it was not published. N9, N10 and its CI are fixed in its
   local `master`, without Wine any more: the next release needs them, and a new release of this client.
+- 2026-12-28: the interface of the original was read again: tiles, layouts and more are missing. The plan is in
+  [interface.md](interface.md), and its steps 1 and 2 come before the next release of the client.
 
 ## Decisions
 

@@ -41,15 +41,13 @@ The files of the original game were then separated from the rest, before writing
       fleet of others was and will be, for five years.
 - [x] Keys of the original for what exists: views (1 to 6), switches (7, 8, 9, 0, Shift+0), zoom (+ and -), V, F.
       Shift with the arrows moves the map (ours).
-- [ ] The other keys, with what they act on: arrows, Home and End (messages, phase 2), brackets (fleets of enemies),
-      comma, period and Delete (waypoints, phase 3), Ctrl+F and F1 to F10.
+- [ ] The other keys: step 4 of interface.md. Those of the messages, Delete, F4, F6 and F7 are done.
 - [x] One finger moves, two fingers zoom, a tap selects. On phones, the summary is under the map.
 - [x] Right-click on the map (2026-12-28): the menu of the original, with the planet, the fleets and the rest of the place.
       Press, go to an object and release; or click, then click the object. A finger that stays opens it too, as in craig-stars. It was forgotten in this plan.
 - [x] Measuring distances on the map (2026-12-28): the middle button, or Shift and the right button, as in the original.
       Firefox always opens its own menu with Shift and the right button: only the middle one measures there.
-- [ ] The menus of the original on the titles of reports, on the squares of a battle and on the parts of a design:
-      compare each with what the client has.
+- [ ] The menu of the original on the titles of reports: step 6 of interface.md. Its other menus have an equivalent.
 - [ ] Try on a real phone: only tested with simulated touches.
 - [x] Our own packets scan around them, for the race of the packets (`scan.c`, radius (warp + 4)²).
 - [x] Speed with a huge game, in WebKitGTK: 60 frames per second (assessment.md).
@@ -121,8 +119,8 @@ Exit: a player can follow a complete game without opening the original, except t
 - [x] Warnings before the submission (`Warnings.elm`): tasks that cannot be done, not enough fuel for the next flight,
       dangerous stargates, and packets that our planets cannot catch.
 
-Not in the orders yet: cargo thrown away in space or taken from packets and salvage, battle plans of fleets (the turn
-only has their names), and transfers of more than 32 767 kT at once.
+Not in the orders yet: cargo thrown away in space or taken from packets and salvage, and transfers of more than
+32 767 kT at once (step 3 of interface.md).
 
 Exit: a complete game of 50 years against computer players, played only with this client. After each
 turn, a tool compares the orders with their effect. **Checked** (2026-12-27) with `mise r test:game`: about 9 000
@@ -189,7 +187,8 @@ players of astrum. A manager creates and runs this game from a browser too.
 
 ## Phase 6: comfort (M)
 
-- [ ] Search, tooltips, phones, saved plans, accessibility, translations.
+- [ ] What the interface of the original has and ours not: [interface.md](interface.md), 7 steps.
+- [ ] Phones, accessibility, translations.
 
 ## Later, maybe
 
