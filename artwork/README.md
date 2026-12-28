@@ -7,13 +7,13 @@
 - `index.html`: open it in a browser to see the old and the new ones side by side.
 
 `python3 tools/artwork.py` extracts the originals again (it reads `../stars`), renews the list and the page, and tells
-what is still missing. It never changes `new/`.
+what is still missing. It never changes `new/`: only `tools/slots.py` writes there, in `slots/`.
 
 | Folder | What |
 |---|---|
 | `ships/`, `starbases/` | 4 pictures for each hull: the player chooses one for each design. `-1` is the one of the technology browser |
 | `technologies/` | The parts, and what planets use |
-| `slots/` | The empty slots of the ship designer. The client writes their names for now: these are optional |
+| `slots/` | The empty slots of the ship designer. Done: `python3 tools/slots.py` draws them (needs fontTools). Nothing in their bottom quarter, where the designer writes the count |
 
 For the new ones: square, with a transparent background (the client is dark, and the originals are on black for the
 ships and on gray for the parts). 256 x 256 or more for `.png` and `.webp`: the client makes them smaller, also for the
