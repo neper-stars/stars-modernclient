@@ -24,7 +24,7 @@ pushed nor released. For houston see [content.md](content.md). For the other pro
 | # | Request | Why | Needed for |
 |---|---------|-----|-----------|
 | N2 | **Done** on the branch `lobby` of neper. Accept the WebSocket of a browser: it gives its token as a protocol | A browser cannot send `Authorization` there | Phase 5, polling possible before |
-| N3 | Serve the client at `/play/` from a `go:embed` directory. **Done** on the branch `turn-state` of neper, with a copy of `build/neper`. To do when the client has releases: fetch it with vendir | Embedding | Phase 2 |
+| N3 | Serve the client at `/play/` from a `go:embed` directory. **Done** on the branch `turn-state` of neper, with the archive of our release whose version is in its `go.mod` (`mise r fetch-client` there; `fetch-client-local` copies `build/neper`) | Embedding | Phase 2 |
 | N6 | Generate turns with `stars-host`, natively, instead of `stars.exe` in Wine. **Done** on the branch `turn-state` of neper, with the option `--stars-host` (`STARS_HOST`). `stars.exe` stays the default | Decision 14: faster, no Wine, no registration | With N5 |
 | N7 | Remove the serial keys: the table and the embedded list, `load-serials`, their assignment to users, `serial_key` in `userinfo`, and "Serial Key" in the user menu of astrum | They only serve the original game. Confirmed by the user (2026-12-28) | When neither `stars.exe` nor the original client is used any more, with A2 |
 | N8 | Problems found by the security review: races of others, tokens renewed for ever, e-mail addresses, serial keys in the logs, size of the requests, NATS on the network. **Done** (2026-12-28) | They existed before the client | Phase 5 |
@@ -43,15 +43,11 @@ players, now without Wine around it, so neper must run with few rights.
 
 N1 (registration added to a submitted `.x`) and H2 (read an `.x` back) are dropped: players no longer send files.
 
-Released on 2026-12-28: houston v0.14.0 and this client v0.1.0, as a Go module only. neper uses both, without `replace`.
-**The builds of v0.1.0 on GitHub failed**, so it has no archive: it still had the `replace` of houston, and the
-lobby took the interface of astrum from `../astrum/frontend`. What remains, in this order:
+Released on 2026-12-28: houston v0.14.0, astrum v0.14.0 and this client v0.2.0 (v0.1.0 has no archive, its build failed).
+neper fetches the client during its release build and in its Docker image, not released yet.
 
-1. **Done**: astrum v0.14.0 is released with `browser-host`.
-2. This client: `vendir.yml` takes astrum from that release (**done**), then a new release. It publishes
-   `stars-modernclient-neper-vX.Y.Z.tar.gz`, what neper serves.
-3. neper: `fetch-client` takes that archive, and its workflows and Docker image run it before the build. Without it,
-   `/play/` answers 404. Then release neper.
+**For each release of the client**, in neper: change its version in `go.mod` and the checksum in
+`webclient/client.sha256`, together. `vendir.yml` here has the version of astrum whose interface is the lobby.
 
 ## astrum
 
