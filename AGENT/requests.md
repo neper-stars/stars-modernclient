@@ -28,8 +28,8 @@ pushed nor released. For houston see [content.md](content.md). For the other pro
 | N6 | Generate turns with `stars-host`, natively, instead of `stars.exe` in Wine. **Done** on the branch `turn-state` of neper, with the option `--stars-host` (`STARS_HOST`). `stars.exe` stays the default | Decision 14: faster, no Wine, no registration | With N5 |
 | N7 | Remove the serial keys: the table and the embedded list, `load-serials`, their assignment to users, `serial_key` in `userinfo`, and "Serial Key" in the user menu of astrum | They only serve the original game. Confirmed by the user (2026-12-28) | When neither `stars.exe` nor the original client is used any more, with A2 |
 | N8 | Problems found by the security review: races of others, tokens renewed for ever, e-mail addresses, serial keys in the logs, size of the requests, NATS on the network. **Done** (2026-12-28) | They existed before the client | Phase 5 |
-| **N10** | **`PUT /sessions/{id}/reorder_players` changes the order of these players in all their sessions**, also those already started, and accepts users who are not in the session. Filter on the session, refuse a started one, unknown players and bots given by their common user | Any user can take the place of another player in a running game and see their turns: proven on 2026-12-28 | Urgent, before other people play |
-| N9 | Put the human players before the bots when a game starts, or refuse with a clear message | The engine refuses a bot as first player (`create.c`): a game whose bot was added first does not start, with an error 500 | Phase 5 |
+| **N10** | **`PUT /sessions/{id}/reorder_players` changes the order of these players in all their sessions**, also those already started, and accepts users who are not in the session. Filter on the session, refuse a started one, unknown players and bots given by their common user | Any user can take the place of another player in a running game and see their turns: proven on 2026-12-28 | **Done** in the local `master` of neper, to be released |
+| N9 | Put the human players before the bots when a game starts, or refuse with a clear message | The engine refuses a bot as first player (`create.c`): a game whose bot was added first does not start, with an error 500 | **Done** in the local `master` of neper: the first human takes the first place |
 | N4 | Optional: replace orders until the turn is generated | A mistake cannot be corrected today | Optional |
 | **N5** | **Give turns and accept orders as JSON** (`engine/game`). Until tycho, neper converts them itself with `engine/legacy` | No file nor registration outside neper. MCP can start | **Done** on the branch `turn-state` of neper: `GET /v1/sessions/{id}/turn/{year}/state` and `/turn/latest/state`, `PUT /v1/sessions/{id}/turn/{year}/orders` (only with `stars-host`) |
 
@@ -38,6 +38,9 @@ registration, so neper no longer has to keep serials. `stars.exe` marks such pla
 **The status of `stars-host` is 1 when a turn is generated, and 0 for a missing file** (see `docs/TOTALHOST.md` in
 `stars`): the usual test would take a failure for a success. Also check that the year advanced.
 After starting a game (`-a game.def`) the status is always 0: look for the files.
+
+Wine is still in neper: without `NEPER_SERVE_STARS_HOST` it uses `stars.exe`. The CI of neper uses `stars-host` since
+2026-12-28 (Wine did not start there, so v0.14.0 was never published).
 
 All the tests of neper pass with `stars-host`, also those that change the bots and that look for the orders blocking a
 turn. The image of neper has it, used when

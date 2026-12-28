@@ -180,7 +180,7 @@ players of astrum. A manager creates and runs this game from a browser too.
       below. A manager and a newcomer in browsers, and a player with the code of astrum, went from the registration to 3
       played years, only through the screens. Their orders and messages reached the next turns.
 - [x] Found and fixed: a newcomer was disconnected when their registration was approved.
-- [ ] Found in neper, not fixed: requests N9 and N10. **N10 is serious.**
+- [x] Found and fixed in neper: requests N9 and N10
 
 ## Phase 6: comfort (M)
 

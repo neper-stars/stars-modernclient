@@ -42,7 +42,8 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   the battle viewer are there.
 - 2026-12-28: phase 5: the lobby runs in a browser with a simulated neper. Then neper serves it, with notifications. The race builder is there too. Compared with astrum, and security review of the client done. What the review found in neper is fixed (N8).
 - 2026-12-28: phase 5 done: a newcomer with only a browser played with a player of astrum (roadmap.md). neper v0.14.0
-  serves the client v0.2.0. Two problems remain in neper: N9 and N10.
+  serves the client v0.2.0, but its tests failed on GitHub and it was not published. N9, N10 and its CI are fixed in its
+  local `master`: the next release needs them, and a new release of this client.
 
 ## Decisions
 
