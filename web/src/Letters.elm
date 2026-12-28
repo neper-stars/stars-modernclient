@@ -212,7 +212,7 @@ view toMsg envelope turn letters { letter } =
         button_ name attributes =
             button (type_ "button" :: class "join-item grow btn btn-sm" :: attributes) [ text name ]
     in
-    section [ class "flex flex-col gap-2 pb-4", attribute "aria-label" "Messages" ]
+    section [ class "flex flex-col gap-1 h-full overflow-y-auto", attribute "aria-label" "Messages" ]
         [ div [ class "flex items-center gap-1" ]
             [ p [ class "grow text-sm opacity-70" ]
                 [ text ("Send Messages (" ++ String.fromInt (place + 1) ++ " of " ++ String.fromInt (List.length letters) ++ ")") ]
@@ -227,7 +227,7 @@ view toMsg envelope turn letters { letter } =
             ]
         , textarea
             [ id "letter"
-            , class "textarea w-full min-h-28"
+            , class "textarea w-full max-md:min-h-28 md:grow min-h-12"
             , attribute "aria-label" "Send Messages"
             , maxlength turn.diplomacy.longestMessage
             , value letter.text

@@ -18,6 +18,7 @@ module Settings exposing
 -}
 
 import Choice exposing (Choice)
+import Layout
 import Tiles
 import Turn exposing (Fleet, Relation(..), ShipClass, Turn)
 import ZipOrders exposing (ZipOrders)
@@ -44,6 +45,7 @@ type alias Settings =
     , battleSpeed : Int
     , zipOrders : ZipOrders
     , tiles : Tiles.Arrangements
+    , layout : Layout.Arrangement
     }
 
 
@@ -88,6 +90,7 @@ init =
     , battleSpeed = 2
     , zipOrders = ZipOrders.init
     , tiles = Tiles.init
+    , layout = Layout.init
     }
 
 

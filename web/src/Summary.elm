@@ -22,17 +22,26 @@ view select scale turn object =
     let
         place =
             Object.position object
+
+        { facts, graphs } =
+            details scale turn object
     in
-    div [ class "flex flex-col gap-4" ]
-        [ div [ class "flex gap-3 items-center" ]
-            [ picture turn object
-            , div [ class "min-w-0" ]
-                [ h2 [ class "text-lg font-bold" ] [ text (Object.name turn object ++ homeworld object) ]
-                , div [ class "text-sm opacity-70" ] [ text (subtitle object ++ "X: " ++ String.fromInt place.x ++ " Y: " ++ String.fromInt place.y) ]
-                ]
+    div [ class "@container text-sm" ]
+        [ div [ class "grid grid-cols-1 @min-[38rem]:grid-cols-2 gap-x-6 gap-y-2 items-start" ]
+            [ div [ class "grid grid-cols-1 @min-[24rem]:grid-cols-2 gap-x-4 gap-y-2 min-w-0 items-start" ]
+                (div [ class "flex gap-3 items-center" ]
+                    [ picture turn object
+                    , div [ class "min-w-0" ]
+                        [ h2 [ class "text-base font-bold" ] [ text (Object.name turn object ++ homeworld object) ]
+                        , div [ class "opacity-70" ] [ text (subtitle object ++ "X: " ++ String.fromInt place.x ++ " Y: " ++ String.fromInt place.y) ]
+                        , age turn object
+                        ]
+                    ]
+                    :: facts
+                )
+            , div [ class "flex flex-col gap-2 min-w-0 empty:hidden" ] graphs
+            , others select turn object
             ]
-        , details scale turn object
-        , others select turn object
         ]
 
 
@@ -77,7 +86,18 @@ homeworld object =
             ""
 
 
-details : Int -> Turn -> Object -> Html msg
+{-| Beside each other when there is the place.
+-}
+type alias Details msg =
+    { facts : List (Html msg), graphs : List (Html msg) }
+
+
+facts_ : List ( String, String ) -> Details msg
+facts_ rows =
+    { facts = [ Pane.rows rows ], graphs = [] }
+
+
+details : Int -> Turn -> Object -> Details msg
 details scale turn object =
     case object of
         Object.Planet planet ->
@@ -87,13 +107,13 @@ details scale turn object =
             fleetDetails turn fleet
 
         Object.Wormhole { destination } ->
-            Pane.rows [ ( "Destination", destination |> Maybe.map point |> Maybe.withDefault "Unknown" ) ]
+            facts_ [ ( "Destination", destination |> Maybe.map point |> Maybe.withDefault "Unknown" ) ]
 
         Object.Trader { warp } ->
-            Pane.rows [ ( "Traveling at Warp", String.fromInt warp ) ]
+            facts_ [ ( "Traveling at Warp", String.fromInt warp ) ]
 
         Object.Packet { owner, warp, destination, minerals } ->
-            Pane.rows
+            facts_
                 ([ ( "Owner", Turn.playerName turn owner )
                  , ( "Traveling at Warp", String.fromInt warp )
                  , ( "Destination", Turn.planetWith destination turn |> Maybe.map .name |> Maybe.withDefault "Unknown" )
@@ -102,25 +122,24 @@ details scale turn object =
                 )
 
         Object.Salvage { owner, minerals } ->
-            Pane.rows (( "Owner", Turn.playerName turn owner ) :: mineralRows "kT" minerals)
+            facts_ (( "Owner", Turn.playerName turn owner ) :: mineralRows "kT" minerals)
 
         Object.Minefield { owner, radius } ->
-            Pane.rows
+            facts_
                 [ ( "Owner", Turn.playerName turn owner )
                 , ( "Field Radius", String.fromInt radius ++ " l.y." )
                 ]
 
 
-planetDetails : Int -> Turn -> Planet -> Html msg
+planetDetails : Int -> Turn -> Planet -> Details msg
 planetDetails scale turn planet =
     case planet.reported of
         Nothing ->
-            div [ class "opacity-70" ] [ text "???" ]
+            { facts = [ div [ class "opacity-70" ] [ text "???" ] ], graphs = [] }
 
-        Just year ->
-            div [ class "flex flex-col gap-4" ]
-                [ report (turn.year - year)
-                , div []
+        Just _ ->
+            { facts =
+                [ div []
                     [ Pane.rows
                         (List.filterMap identity
                             [ Maybe.map (\owner -> ( "Owner", Turn.playerName turn owner )) planet.owner
@@ -130,13 +149,26 @@ planetDetails scale turn planet =
                         )
                     , population turn planet
                     ]
-                , planet.environment |> Maybe.map (environmentBars turn.race planet.terraformed) |> Maybe.withDefault (text "")
+                ]
+            , graphs =
+                [ planet.environment |> Maybe.map (environmentBars turn.race planet.terraformed) |> Maybe.withDefault (text "")
                 , if planet.value == Nothing then
                     text ""
 
                   else
                     mineralBars scale planet
                 ]
+            }
+
+
+age : Turn -> Object -> Html msg
+age turn object =
+    case object of
+        Object.Planet { reported } ->
+            reported |> Maybe.map (\year -> report (turn.year - year)) |> Maybe.withDefault (text "")
+
+        _ ->
+            text ""
 
 
 {-| Red after five years, as in the original.
@@ -256,12 +288,10 @@ graph =
 
 graphRow : String -> String -> List (Html msg) -> List String -> Html msg
 graphRow name description parts values =
-    div [ title description ]
-        [ div [ class "flex gap-2" ]
-            (span [ class "opacity-70 grow" ] [ text name ]
-                :: List.map (\value -> span [ class "text-right min-w-8" ] [ text value ]) values
-            )
-        , div [ class "relative h-2 bg-black" ] parts
+    div [ class "flex items-center gap-2", title description ]
+        [ span [ class "opacity-70 w-20 shrink-0" ] [ text name ]
+        , div [ class "relative grow h-2.5 bg-black" ] parts
+        , div [ class "flex gap-2 w-36 shrink-0" ] (List.map2 (\width value -> span [ class ("text-right " ++ width) ] [ text value ]) [ "w-18", "w-9", "w-5" ] values)
         ]
 
 
@@ -318,27 +348,28 @@ flag condition value =
         Nothing
 
 
-fleetDetails : Turn -> Fleet -> Html msg
+fleetDetails : Turn -> Fleet -> Details msg
 fleetDetails turn fleet =
     case fleet.orders of
         Just orders ->
             ownFleet fleet orders
 
         Nothing ->
-            div [ class "flex flex-col gap-4" ]
+            { facts =
                 [ Pane.rows
                     (( "Owner", Turn.playerName turn fleet.owner )
                         :: ( "Ship Count", number fleet.ships )
                         :: (fleet.seen |> Maybe.map (\{ mass, warp } -> [ ( "Fleet Mass", number mass ++ " kT" ), ( "Warp Speed", warpSpeed warp ) ]) |> Maybe.withDefault [])
                     )
                 , Pane.section "Fleet Composition" (ul [] (List.map (\{ name, ships } -> li [] [ text (name ++ " " ++ number ships) ]) fleet.composition))
-                , Pane.section "Fuel & Cargo" (fleet.cargo |> Maybe.map (.minerals >> mineralRows "kT" >> Pane.rows) |> Maybe.withDefault (text "Unknown"))
                 ]
+            , graphs = [ Pane.section "Fuel & Cargo" (fleet.cargo |> Maybe.map (.minerals >> mineralRows "kT" >> Pane.rows) |> Maybe.withDefault (text "Unknown")) ]
+            }
 
 
 {-| The command pane has the rest.
 -}
-ownFleet : Fleet -> Orders -> Html msg
+ownFleet : Fleet -> Orders -> Details msg
 ownFleet fleet orders =
     let
         next =
@@ -351,9 +382,8 @@ ownFleet fleet orders =
             else
                 p [] [ text ("This fleet can " ++ verb ++ " " ++ number amount ++ " mines per year.") ]
     in
-    div [ class "flex flex-col gap-4" ]
-        [ div [ class "flex flex-col gap-1" ] [ Pane.fuelGauge fleet, Pane.cargoGauge fleet ]
-        , Pane.rows
+    { facts =
+        [ Pane.rows
             [ ( "Ship Count", number fleet.ships )
             , ( "Fleet Mass", number orders.mass ++ "kT" )
             , ( "Next Waypoint", next |> Maybe.map Format.waypoint |> Maybe.withDefault "(none)" )
@@ -371,9 +401,13 @@ ownFleet fleet orders =
                     |> Maybe.withDefault "(stopped)"
               )
             ]
+        ]
+    , graphs =
+        [ div [ class "flex flex-col gap-1" ] [ Pane.fuelGauge fleet, Pane.cargoGauge fleet ]
         , mines "destroy up to" orders.sweeps
         , mines "lay" orders.mines
         ]
+    }
 
 
 warpSpeed : Int -> String

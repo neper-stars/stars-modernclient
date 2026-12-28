@@ -5,17 +5,19 @@ import BattleVcr
 import Bridge exposing (RequestId)
 import Browser
 import Browser.Dom
+import Browser.Events
 import Cargo
 import Command
 import Designer
 import Dialog
 import Draft exposing (Draft)
 import Html exposing (Html, aside, button, div, h1, header, main_, nav, p, text)
-import Html.Attributes exposing (attribute, class, classList, disabled)
+import Html.Attributes exposing (attribute, class, classList, disabled, id)
 import Html.Events exposing (onClick)
 import Html.Lazy
 import Json.Decode as Decode
 import Keyboard
+import Layout
 import Letters
 import Map
 import Map.Object as Object exposing (Object)
@@ -43,6 +45,7 @@ import Templates exposing (Templates)
 import Tiles
 import Toolbar
 import Turn exposing (Economy, Planet, Turn)
+import ViewMenu
 import ZipOrders
 
 
@@ -71,13 +74,16 @@ init flags =
             Decode.decodeValue (Decode.field "submits" Decode.bool) flags |> Result.withDefault False
 
         model =
-            { choosesTurn = choosesTurn, submits = submits, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, drawing = Bridge.first, waiting = False, plotting = Nothing, queued = [], submitting = Nothing, dialog = NoDialog, mode = MapMode.Select, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init, scores = Scores.init, research = Research.init, technologies = Technologies.init, designer = Designer.init, drag = Nothing }
+            { choosesTurn = choosesTurn, submits = submits, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, drawing = Bridge.first, waiting = False, plotting = Nothing, queued = [], submitting = Nothing, dialog = NoDialog, mode = MapMode.Select, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init, scores = Scores.init, research = Research.init, technologies = Technologies.init, designer = Designer.init, drag = Nothing, border = Nothing, window = { width = 1280, height = 720 } }
+
+        measured =
+            Browser.Dom.getViewport |> Task.perform (\{ viewport } -> Resized viewport.width viewport.height)
     in
     if choosesTurn then
-        ( model, Cmd.none )
+        ( model, measured )
 
     else
-        update OpenTurn model
+        update OpenTurn model |> Tuple.mapSecond (\opening -> Cmd.batch [ measured, opening ])
 
 
 {-| `opening` is the last request for a turn, and `previewing` the last one for a preview, `drawing` the last one for the
@@ -112,6 +118,8 @@ type alias Model =
     , technologies : Technologies.State
     , designer : Designer.State
     , drag : Maybe Tiles.Drag
+    , border : Maybe Layout.Drag
+    , window : { width : Float, height : Float }
     }
 
 
@@ -185,6 +193,9 @@ type Msg
     | SelectWaypoint Int
     | ChooseOther Object
     | ChangeTiles Tiles.Msg
+    | Resized Float Float
+    | Arrange Layout.Arrangement
+    | ChangeBorder Layout.Msg
     | GoTo Messages.Target
     | Follow Messages.Target
     | Show Page
@@ -246,6 +257,7 @@ subscriptions : Model -> Sub Msg
 subscriptions model =
     Sub.batch
         [ Bridge.responses GotAnswer GotInvalidAnswer
+        , Browser.Events.onResize (\width height -> Resized (toFloat width) (toFloat height))
         , if model.game == Nothing then
             Sub.none
 
@@ -430,6 +442,41 @@ update msg model =
                         save { model | drag = drag, settings = { settings | tiles = setArrangement model arrangement settings.tiles } }
             in
             ( changed, Cmd.batch [ saving, Cmd.map ChangeTiles cmd ] )
+
+        -- Without a chosen layout, the window gives one
+        Resized width height ->
+            update (MapMsg Map.measureAgain) { model | window = { width = width, height = height } }
+
+        Arrange layout ->
+            let
+                settings =
+                    model.settings
+
+                ( saved, saving ) =
+                    save { model | settings = { settings | layout = layout } }
+            in
+            update (MapMsg Map.measureAgain) saved |> Tuple.mapSecond (\measuring -> Cmd.batch [ saving, measuring ])
+
+        ChangeBorder change ->
+            let
+                settings =
+                    model.settings
+
+                { arrangement, drag, cmd, isDone } =
+                    Layout.update panesId (Layout.now model.window settings.layout) change settings.layout model.border
+
+                changed =
+                    { model | border = drag, settings = { settings | layout = arrangement } }
+
+                -- The map is only drawn again at the end
+                ( done, doing ) =
+                    if isDone then
+                        update (Arrange arrangement) changed
+
+                    else
+                        ( changed, Cmd.none )
+            in
+            ( done, Cmd.batch [ doing, Cmd.map ChangeBorder cmd ] )
 
         SelectAndReveal object ->
             update (Select object) { model | page = MapPage } |> Tuple.first |> update (MapMsg Map.reveal)
@@ -965,6 +1012,11 @@ setArrangement model arrangement tiles =
 isFleetCommanded : Model -> Bool
 isFleetCommanded { game } =
     game |> Maybe.andThen (.map >> Map.commanded) |> Maybe.map Object.isFleet |> Maybe.withDefault False
+
+
+panesId : String
+panesId =
+    "panes"
 
 
 focusDialog : Cmd Msg
@@ -1527,7 +1579,12 @@ view model =
                 text ""
 
               else
-                nav [ class "join max-md:order-last max-w-full overflow-x-auto" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets", viewTab model.page (ReportPage Report.Battles) "Battles", viewTab model.page ScoresPage "Score", viewTab model.page ResearchPage "Research", viewTab model.page DesignerPage "Ship Design", button [ class "join-item btn btn-sm", onClick (OpenBattlePlans Nothing) ] [ text "Battle Plans" ], button [ class "join-item btn btn-sm", disabled (relationsAreFixed model), onClick OpenRelations ] [ text "Player Relations" ], viewTab model.page TechnologiesPage "Technology Browser", viewTab model.page RacePage "Race" ]
+                nav [ class "join max-md:order-last max-w-full overflow-x-auto" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets", viewTab model.page (ReportPage Report.Battles) "Battles", viewTab model.page ScoresPage "Score", viewTab model.page ResearchPage "Research", viewTab model.page DesignerPage "Ship Design", button [ class "join-item btn btn-sm max-[90rem]:px-2", onClick (OpenBattlePlans Nothing) ] [ text "Battle Plans" ], button [ class "join-item btn btn-sm max-[90rem]:px-2", disabled (relationsAreFixed model), onClick OpenRelations ] [ text "Player Relations" ], viewTab model.page TechnologiesPage "Technology Browser", viewTab model.page RacePage "Race" ]
+            , if model.game == Nothing then
+                text ""
+
+              else
+                ViewMenu.view { arrange = Arrange } (Layout.now model.window model.settings.layout) model.settings.layout
             , model.game |> Maybe.map (viewOrders model) |> Maybe.withDefault (text "")
             , if model.choosesTurn then
                 viewOpen model "Open..."
@@ -1727,7 +1784,7 @@ viewOpen model name =
 viewTab : Page -> Page -> String -> Html Msg
 viewTab current page name =
     button
-        [ class "join-item btn btn-sm"
+        [ class "join-item btn btn-sm max-[90rem]:px-2"
         , classList [ ( "btn-primary", current == page ) ]
         , attribute "aria-current"
             (if current == page then
@@ -1741,22 +1798,33 @@ viewTab current page name =
         [ text name ]
 
 
-{-| The command pane is on the left of wide screens, and under the summary of the others.
+{-| Where each pane is depends on the layout, only in the styles: the map stays the same element. On small screens, the
+panes are under the map, in a single column.
 -}
 viewGame : Model -> Game -> Html Msg
 viewGame model ({ turn, shown, map, messages, waypoint } as game) =
     let
         { settings, report } =
             model
+
+        layout =
+            Layout.now model.window settings.layout
+
+        border one =
+            Html.map ChangeBorder (Layout.viewBorder layout settings.layout one)
     in
-    main_ [ class "grow min-h-0 flex max-md:flex-col" ]
-        [ div [ class "grow min-w-0 min-h-0 flex flex-col xl:order-2" ]
-            [ -- Lazy, or a movement of the mouse on the map erases what the player types in a field
-              Html.map SetSettings (Html.Lazy.lazy2 Toolbar.view turn.designs settings)
-            , div [ class "grow min-h-0" ] [ Html.map MapMsg (Map.view settings shown waypoint map) ]
+    main_ (id panesId :: class "grow min-h-0 max-md:flex max-md:flex-col" :: Layout.attributes layout settings.layout)
+        [ div [ class "layout-toolbar" ]
+            [ if settings.layout.toolbar then
+                -- Lazy, or a movement of the mouse on the map erases what the player types in a field
+                Html.map SetSettings (Html.Lazy.lazy2 Toolbar.view turn.designs settings)
+
+              else
+                text ""
             ]
-        , div [ class "md:w-80 max-md:h-2/5 shrink-0 overflow-y-auto bg-base-200 xl:contents" ]
-            [ aside [ class "p-4 xl:order-3 xl:w-80 xl:shrink-0 xl:overflow-y-auto xl:bg-base-200" ]
+        , div [ class "layout-map max-md:grow min-h-0" ] [ Html.map MapMsg (Map.view settings shown waypoint map) ]
+        , div [ class "max-md:h-2/5 max-md:shrink-0 max-md:overflow-y-auto max-md:flex max-md:flex-col md:contents bg-base-200" ]
+            [ div [ class "layout-messages bg-base-200 p-2" ]
                 [ if game.writing.isOpen && canWrite model game then
                     Letters.view Write (Messages.envelope True (Write Letters.Done)) turn (Draft.letters game.draft) game.writing
 
@@ -1775,22 +1843,25 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                         }
                         turn
                         messages
-                , case Map.selected map of
+                ]
+            , aside [ class "layout-summary bg-base-200 p-2" ]
+                [ case Map.selected map of
                     Just object ->
                         Summary.view Select settings.mineralScale turn object
 
                     Nothing ->
                         p [ class "font-bold" ] [ text (Turn.playerName turn turn.player) ]
                 ]
-            , case Map.commanded map of
-                Just object ->
-                    let
-                        ( previous, next ) =
-                            Report.neighbours model.settings.zipOrders turn report object
-                    in
-                    div [ class "p-1 xl:order-1 xl:w-108 xl:shrink-0 xl:overflow-y-auto xl:bg-base-200" ]
-                        [ Command.view
+            , div [ class "layout-command bg-base-200 p-1" ]
+                [ case Map.commanded map of
+                    Just object ->
+                        let
+                            ( previous, next ) =
+                                Report.neighbours settings.zipOrders turn report object
+                        in
+                        Command.view
                             { tiles = { arrangement = arrangementOf model settings.tiles, drag = model.drag, toMsg = ChangeTiles }
+                            , small = Layout.isSmall layout
                             , other = game.other
                             , chooseOther = ChooseOther
                             , mode = model.mode
@@ -1801,14 +1872,18 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                             , next = next
                             , waypoint = waypoint
                             , production = ifOrders model game { change = OpenProduction, clear = \planet -> Give (Order.ChangeQueue planet.id []), packets = \planet target -> EditPlanet planet.id (SetPacketTarget target) }
-                            , route = commandedFleet game |> Maybe.andThen (\{ number } -> ifOrders model game { edit = EditRoute number, zipOrders = ZipOrders.all model.settings.zipOrders, customize = OpenZipOrders })
+                            , route = commandedFleet game |> Maybe.andThen (\{ number } -> ifOrders model game { edit = EditRoute number, zipOrders = ZipOrders.all settings.zipOrders, customize = OpenZipOrders })
                             , fleets = ifOrders model game { cargo = OpenCargo, gift = OpenGift, ships = OpenShips, splitAll = SplitAll, merge = OpenMerge, rename = OpenRename, battlePlan = \{ number } plan -> Give (Order.UseBattlePlan { fleet = number, plan = plan }), battlePlans = .number >> Just >> OpenBattlePlans }
                             }
                             turn
                             object
-                        ]
 
-                Nothing ->
-                    text ""
+                    Nothing ->
+                        text ""
+                ]
             ]
+        , border Layout.Beside
+        , border Layout.OverMessages
+        , border Layout.OverSummary
+        , Html.map ChangeBorder (Layout.viewCover model.border)
         ]

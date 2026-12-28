@@ -257,7 +257,7 @@ view messages turn state =
         can direction =
             (move turn.messages direction state).shown /= state.shown
     in
-    section [ class "flex flex-col gap-2 pb-4", attribute "aria-label" "Messages" ]
+    section [ class "flex flex-col gap-1 h-full", attribute "aria-label" "Messages" ]
         [ div [ class "flex items-center gap-1" ]
             [ case shown |> Maybe.andThen (\message -> onlyFromGame message) of
                 Just message ->
@@ -287,7 +287,7 @@ view messages turn state =
                 text ""
             , messages.write |> Maybe.map (envelope False) |> Maybe.withDefault (text "")
             ]
-        , div [ class "min-h-20 max-h-40 overflow-y-auto bg-base-100 p-2 whitespace-pre-line", attribute "aria-live" "polite" ]
+        , div [ class "max-md:min-h-20 max-md:max-h-40 md:grow min-h-0 overflow-y-auto bg-base-100 px-2 py-1 text-sm whitespace-pre-line", attribute "aria-live" "polite" ]
             (case shown of
                 Just message ->
                     [ if filtered then

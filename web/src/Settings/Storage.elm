@@ -12,6 +12,7 @@ import Choice exposing (Choice)
 import Dict exposing (Dict)
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
+import Layout
 import Map.Viewport exposing (Place)
 import Settings exposing (Settings, View(..))
 import Templates exposing (Templates)
@@ -96,6 +97,7 @@ encode { settings, games } =
         , ( "battleSpeed", Encode.int settings.battleSpeed )
         , ( "zipOrders", ZipOrders.encode settings.zipOrders )
         , ( "tiles", Tiles.encode settings.tiles )
+        , ( "layout", Layout.encode settings.layout )
         , ( "games", Encode.list encodeGame games )
         ]
 
@@ -177,6 +179,7 @@ decodeSettings value =
     , battleSpeed = read "battleSpeed" (only (\speed -> speed >= 1 && speed <= 5) Decode.int) first.battleSpeed
     , zipOrders = read "zipOrders" ZipOrders.decoder first.zipOrders
     , tiles = read "tiles" Tiles.decoder first.tiles
+    , layout = read "layout" Layout.decoder first.layout
     }
 
 

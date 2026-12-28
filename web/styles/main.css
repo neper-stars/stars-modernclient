@@ -44,3 +44,53 @@
     --btn-color: #4b5058;
   }
 }
+
+/* The window layouts: Layout.elm gives the sizes. Each pane is at its place in the grid, whatever is around it. */
+@media (width >= 48rem) {
+  .layout {
+    --lower: min(var(--summary-size), 50%);
+    --middle: min(var(--messages-size), 40%);
+    --border-size: 6px;
+    position: relative;
+    display: grid;
+    grid-template-columns: min(var(--width-size), 70%) var(--border-size) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .layout-map,
+  .layout-command,
+  .layout-messages,
+  .layout-summary,
+  .layout-border {
+    position: absolute;
+    inset: 0;
+  }
+
+  .layout-command,
+  .layout-messages,
+  .layout-summary {
+    overflow-y: auto;
+  }
+
+  .layout-large {
+    & > .layout-toolbar { grid-area: 1 / 3 / 2 / 4; }
+    & > .layout-map { grid-area: 2 / 3 / 3 / 4; }
+    & > .layout-beside { grid-area: 1 / 2 / 3 / 3; }
+    & .layout-command { grid-area: 1 / 1 / 3 / 2; bottom: calc(var(--lower) + var(--middle) + 2 * var(--border-size)); }
+    & > .layout-over-messages { grid-area: 1 / 1 / 3 / 2; top: auto; bottom: calc(var(--lower) + var(--middle) + var(--border-size)); height: var(--border-size); }
+    & .layout-messages { grid-area: 1 / 1 / 3 / 2; top: auto; bottom: calc(var(--lower) + var(--border-size)); height: var(--middle); }
+    & > .layout-over-summary { grid-area: 1 / 1 / 3 / 2; top: auto; bottom: var(--lower); height: var(--border-size); }
+    & .layout-summary { grid-area: 1 / 1 / 3 / 2; top: auto; height: var(--lower); }
+  }
+
+  .layout-medium {
+    & > .layout-toolbar { grid-area: 1 / 1 / 2 / 4; }
+    & > .layout-map { grid-area: 2 / 3 / 3 / 4; bottom: calc(var(--lower) + var(--border-size)); }
+    & > .layout-beside { grid-area: 2 / 2 / 3 / 3; }
+    & .layout-command { grid-area: 2 / 1 / 3 / 2; bottom: calc(var(--middle) + var(--border-size)); }
+    & > .layout-over-messages { grid-area: 2 / 1 / 3 / 2; top: auto; bottom: var(--middle); height: var(--border-size); }
+    & .layout-messages { grid-area: 2 / 1 / 3 / 2; top: auto; height: var(--middle); }
+    & > .layout-over-summary { grid-area: 2 / 3 / 3 / 4; top: auto; bottom: var(--lower); height: var(--border-size); }
+    & .layout-summary { grid-area: 2 / 3 / 3 / 4; top: auto; height: var(--lower); }
+  }
+}

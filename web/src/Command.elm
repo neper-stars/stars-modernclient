@@ -22,11 +22,13 @@ import ZipOrders exposing (ZipOrder)
 
 {-| `previous` and `next` are the neighbours of the object in the report. `waypoint` is the selected one: 0 is where the
 fleet is. `production`, `route` and `fleets` are Nothing when the player cannot change anything. `mode` is what a click on
-the map does. `other` is the chosen one of the fleets at the same place.
+the map does. `other` is the chosen one of the fleets at the same place. `small` is for
+the shorter tiles of small screens.
 -}
 type alias Config msg =
     { select : Object -> msg
     , tiles : { arrangement : Tiles.Arrangement, drag : Maybe Tiles.Drag, toMsg : Tiles.Msg -> msg }
+    , small : Bool
     , other : Maybe Object
     , chooseOther : Object -> msg
     , selectWaypoint : Int -> msg
@@ -92,6 +94,15 @@ actions =
 action : String -> Maybe msg -> Html msg
 action name msg =
     button [ class "grow btn btn-xs pointer-coarse:btn-sm", msg |> Maybe.map onClick |> Maybe.withDefault (disabled True) ] [ text name ]
+
+
+listHeight : Config msg -> String
+listHeight { small } =
+    if small then
+        "max-h-15"
+
+    else
+        "max-h-32"
 
 
 only : Bool -> msg -> Maybe msg
@@ -226,7 +237,10 @@ planetName turn id =
 
 production : Config msg -> Turn -> Planet -> Economy -> List (Html msg)
 production config turn planet { queue, route, researchGetsLeftovers } =
-    [ div [ class "bg-base-100 px-1 min-h-10 max-h-32 overflow-y-auto" ]
+    [ div
+        [ class "bg-base-100 px-1 min-h-10 overflow-y-auto"
+        , class (listHeight config)
+        ]
         [ if List.isEmpty queue then
             text "--- Queue is Empty ---"
 
@@ -347,12 +361,16 @@ fleetTile config turn fleet orders cargo wanted =
             tile "Fuel & Cargo"
                 [ Pane.fuelGauge fleet
                 , Pane.cargoGauge fleet
-                , Pane.minerals
-                    [ ( "Ironium", cargo.minerals.ironium )
-                    , ( "Boranium", cargo.minerals.boranium )
-                    , ( "Germanium", cargo.minerals.germanium )
-                    , ( "Colonists", cargo.colonists // 100 )
-                    ]
+                , if config.small then
+                    text ""
+
+                  else
+                    Pane.minerals
+                        [ ( "Ironium", cargo.minerals.ironium )
+                        , ( "Boranium", cargo.minerals.boranium )
+                        , ( "Germanium", cargo.minerals.germanium )
+                        , ( "Colonists", cargo.colonists // 100 )
+                        ]
                 ]
 
         Tiles.Composition ->
@@ -471,7 +489,11 @@ waypoints config turn fleet orders cargo =
                 ]
     in
     div [ class "flex flex-col gap-1" ]
-        [ ul [ class "bg-base-100 max-h-32 overflow-y-auto" ] (List.indexedMap (\index stop -> line index (Format.waypoint stop)) stops)
+        [ ul
+            [ class "bg-base-100 overflow-y-auto"
+            , class (listHeight config)
+            ]
+            (List.indexedMap (\index stop -> line index (Format.waypoint stop)) stops)
         , case fleet.route |> List.drop (to - 1) |> List.head of
             Just waypoint ->
                 div []
@@ -655,8 +677,8 @@ fleetsHere config turn object =
         , on "change" toOther
         ]
         (List.indexedMap (\index other -> option [ value (String.fromInt index), selected (isChosen other) ] [ text (Object.name turn other) ]) fleets)
-    , case chosen of
-        Just (Object.Fleet fleet) ->
+    , case ( chosen, config.small ) of
+        ( Just (Object.Fleet fleet), False ) ->
             div [ class "flex flex-col gap-1 empty:hidden" ] [ Pane.fuelGauge fleet, Pane.cargoGauge fleet ]
 
         _ ->

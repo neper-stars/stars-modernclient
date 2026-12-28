@@ -6,6 +6,7 @@ import Example
 import Expect
 import Json.Decode as Decode
 import Json.Encode as Encode
+import Layout
 import Settings exposing (Settings, View(..))
 import Settings.Storage as Storage exposing (Saved)
 import Slots
@@ -71,6 +72,7 @@ suite =
                                 |> ZipOrders.update Slots.AcceptName
                                 |> ZipOrders.accept
                         , tiles = { fleet = first.tiles.fleet |> Tiles.toggle Tiles.Location, planet = first.tiles.planet |> Tiles.toggle Tiles.Status }
+                        , layout = { chosen = Just Layout.Small, toolbar = False, large = { width = 300, messages = 200, summary = 250 }, medium = { width = 500, messages = 180, summary = 130 } }
                         }
                 in
                 settingsAgain settings |> Expect.equal settings

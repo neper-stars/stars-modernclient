@@ -1,4 +1,4 @@
-module Map exposing (Click, Event(..), Model, Msg, click, commanded, init, locate, pan, place, refresh, reveal, select, selected, show, subscriptions, update, view, zoomIn, zoomOut)
+module Map exposing (Click, Event(..), Model, Msg, click, commanded, init, locate, measureAgain, pan, place, refresh, reveal, select, selected, show, subscriptions, update, view, zoomIn, zoomOut)
 
 {-| The map: moving, zooming, selecting.
 
@@ -188,6 +188,13 @@ locate =
     Locate
 
 
+{-| When the panes around it changed.
+-}
+measureAgain : Msg
+measureAgain =
+    Resized
+
+
 {-| Shows the whole map, or the place where it was. The orders are for the first object of the player.
 -}
 init : Turn -> Maybe Place -> ( Model, Cmd Msg )
@@ -372,7 +379,15 @@ move turn stops msg model =
                     )
 
                 Ready state ->
-                    ( Ready { state | size = size, drawn = state.now, menu = Nothing }, Cmd.none )
+                    let
+                        shownNow =
+                            if state.whole then
+                                showAll size turn
+
+                            else
+                                state.now
+                    in
+                    ( Ready { state | size = size, now = shownNow, drawn = shownNow, menu = Nothing }, Cmd.none )
 
         ( GotElement (Err _), _ ) ->
             ( model, Cmd.none )
