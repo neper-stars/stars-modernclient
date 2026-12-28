@@ -69,7 +69,8 @@ Decided by the user:
    theme takes its colors from astrum's `_variables.scss`.
 8. **The user draws the pictures of ships and technologies** (2026-12-27): see `artwork/README.md`. The ones of the
    original are only a reference, never committed nor shown by the client. The empty slots of the designer are
-   drawn by `tools/slots.py` (2026-12-28); the client doesn't show any of them yet. **The other pictures come from
+   drawn by `tools/slots.py` (2026-12-28). `web/src/Picture.elm` shows
+   them all, and a text or a shape instead of a missing one. **The other pictures come from
    game-icons.net** (2026-12-27), recolored if needed, with the attribution its license
    asks for. Nothing from the original game nor from the image archive of craig-stars. Simple shapes
    (planets, fleets on the map) are drawn by the client.

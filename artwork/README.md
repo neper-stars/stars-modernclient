@@ -15,6 +15,9 @@ what is still missing. It never changes `new/`: only `tools/slots.py` writes the
 | `technologies/` | The parts, and what planets use |
 | `slots/` | The empty slots of the ship designer. Done: `python3 tools/slots.py` draws them (needs fontTools). Nothing in their bottom quarter, where the designer writes the count |
 
+The client shows them after the next `mise run build`: `tools/pictures` copies them and tells the interface which ones there
+are. It writes the names of files that the game does not use, and the interface shows a text instead of what is missing.
+
 For the new ones: square, with a transparent background (the client is dark, and the originals are on black for the
 ships and on gray for the parts). 256 x 256 or more for `.png` and `.webp`: the client makes them smaller, also for the
 32 x 32 ships that the original draws apart.

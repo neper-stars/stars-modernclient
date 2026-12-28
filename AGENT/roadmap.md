@@ -75,7 +75,7 @@ planets, fleets and scanners. Minefields, packets, salvage, wormholes and trader
       all the test turns that it opens.
 - [x] Technology browser (2026-12-27): levels, costs and research are those of the original engine for all the test turns,
       and the texts are its own. The parts of the Mystery Trader are hidden until the player has them.
-      Missing: the pictures.
+      With the pictures (2026-12-28), except those of terraforming, not drawn yet.
 - [x] Race (2026-12-27): all the pages of the original's "View Race" on one. The advantage points and the odds of
       habitable planets are those of the original engine.
 - [x] Memory of old reports, from the history (`.h`) of the original: optional file, `engine/legacy/history.go`.
@@ -128,8 +128,8 @@ nor gifts to other players.
 ## Phase 4: complete (L)
 
 - [x] Ship and starbase designer: `engine/rules` calculates what a design can do (compared with the functions of the
-      original for 668,000 random designs), and the orders were tried with the real host. Missing: the pictures of the
-      ships (a design keeps the one that it has), and dragging the parts (two clicks do it, on phones too).
+      original for 668,000 random designs), and the orders were tried with the real host. The player
+      chooses one of the four pictures of the hull (2026-12-28). Missing: dragging the parts (two clicks do it, on phones too).
       The robot of `mise r test:game` draws ships and starbases, changes, builds and deletes them.
 - [x] Battle plans (2026-12-28): the dialog of the original (F6), and the plan of a fleet in its command pane. The orders
       were tried with the real host, and the robot makes, changes, deletes and uses plans. In the turn a plan keeps its
@@ -146,8 +146,7 @@ nor gifts to other players.
       a game was played for them with the real host (`testdata/battle-regeneration`, made by `tests/host/newgame`), and
       all its phases are those of the functions of the original (`SetVCRBoard`, `GetVCRStats`, `DrawVCR`). To the other
       player the original shows less shields than there are, because their file does not say that they regenerate: we
-      show the same to both. Missing: the pictures of the ships
-      (a shape for each class instead).
+      show the same to both. With the pictures of the ships (2026-12-28), and a small square in the color of their owner.
 
 Exit: every order of the original game can be given, or is listed as missing.
 
