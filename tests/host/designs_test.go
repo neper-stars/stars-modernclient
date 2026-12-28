@@ -194,3 +194,19 @@ func TestBetterStarbase(t *testing.T) {
 	assert.Equal(t, "Bastion", home.StarbaseDesign)
 	assert.Equal(t, 1, home.Economy.Starbase.Design)
 }
+
+// The host refuses the orders of a player whose designs are not theirs, and then there is no new year for anyone.
+func TestDesignsOfTheSecondPlayer(t *testing.T) {
+	const second, made, spare = 1, 9, 10
+	p := newParty(t, "thief")
+	probe := parts(of(1, "Quick Jump 5"), game.Fitting{}, game.Fitting{})
+	p.give(t, second, []game.Order{designOrder(false, made, "Probe", "Scout", probe), designOrder(false, spare, "Spare", "Scout", probe)})
+	p.play(t)
+	assert.Equal(t, "Probe", designIn(t, p.turnOf(t, second).Designs, made).Name)
+
+	p.give(t, second, []game.Order{designOrder(false, made, "Better Probe", "Scout", probe), deletion(false, spare)})
+	p.play(t)
+	after := p.turnOf(t, second)
+	assert.Equal(t, "Better Probe", designIn(t, after.Designs, made).Name)
+	assert.False(t, slices.ContainsFunc(after.Designs, func(d game.Design) bool { return d.ID == spare }))
+}
