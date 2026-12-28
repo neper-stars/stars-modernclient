@@ -13,8 +13,8 @@ import Browser.Events
 import Canvas
 import Dict exposing (Dict)
 import Html exposing (Html, button, div, text)
-import Html.Attributes exposing (attribute, class, id, style, title)
-import Html.Events exposing (on, onClick, preventDefaultOn)
+import Html.Attributes exposing (attribute, class, id, style, tabindex, title, type_)
+import Html.Events exposing (custom, on, onClick, preventDefaultOn)
 import Html.Lazy
 import Json.Decode as Decode exposing (Decoder)
 import Map.Draw
@@ -46,6 +46,17 @@ type alias State =
     , flashing : Bool
     , selected : Maybe Object
     , commanded : Maybe Object
+    , presses : Int
+    , menu : Maybe Menu
+    }
+
+
+{-| What is at the place of a right click. `current` is the item that has the focus.
+-}
+type alias Menu =
+    { at : ( Float, Float )
+    , objects : List Object
+    , current : Maybe Int
     }
 
 
@@ -117,6 +128,12 @@ type Msg
     | Show Point
     | Locate
     | FlashEnded
+    | HeldFor Int
+    | OpenMenu Pointer
+    | MoveInMenu Int
+    | Choose Object
+    | CloseMenu
+    | Ignored
 
 
 zoomIn : Msg
@@ -237,20 +254,25 @@ refresh turn model =
 -}
 select : Turn -> Object -> Model -> Model
 select turn object model =
-    let
-        orElse former =
+    case model of
+        Measuring measuring ->
+            Measuring (choose turn object measuring)
+
+        Ready state ->
+            Ready (choose turn object state)
+
+
+choose : Turn -> Object -> { a | selected : Maybe Object, commanded : Maybe Object } -> { a | selected : Maybe Object, commanded : Maybe Object }
+choose turn object state =
+    { state
+        | selected = Just object
+        , commanded =
             if Object.isOf turn.player object then
                 Just object
 
             else
-                former
-    in
-    case model of
-        Measuring measuring ->
-            Measuring { measuring | selected = Just object, commanded = orElse measuring.commanded }
-
-        Ready state ->
-            Ready { state | selected = Just object, commanded = orElse state.commanded }
+                state.commanded
+    }
 
 
 {-| `stops` are the places of the route that the player can change, the first one is where the fleet is.
@@ -328,12 +350,14 @@ move turn stops msg model =
                         , flashing = False
                         , selected = measuring.selected
                         , commanded = measuring.commanded
+                        , presses = 0
+                        , menu = Nothing
                         }
                     , Cmd.none
                     )
 
                 Ready state ->
-                    ( Ready { state | size = size, drawn = state.now }, Cmd.none )
+                    ( Ready { state | size = size, drawn = state.now, menu = Nothing }, Cmd.none )
 
         ( GotElement (Err _), _ ) ->
             ( model, Cmd.none )
@@ -352,6 +376,8 @@ updateReady turn stops msg state =
             if Dict.size state.pointers < 2 then
                 ( { state
                     | pointers = Dict.insert id at state.pointers
+                    , presses = state.presses + 1
+                    , menu = Nothing
                     , press =
                         case state.press of
                             Just press ->
@@ -361,11 +387,15 @@ updateReady turn stops msg state =
                             Nothing ->
                                 let
                                     press =
-                                        { start = at, touch = touch, moved = False, keys = keys, handle = Nothing }
+                                        { start = at, touch = touch, moved = state.menu /= Nothing, keys = keys, handle = Nothing }
                                 in
                                 Just { press | handle = handleAt at (reach press) state.now stops }
                   }
-                , Cmd.none
+                , if touch then
+                    Process.sleep holding |> Task.perform (\() -> HeldFor (state.presses + 1))
+
+                  else
+                    Cmd.none
                 )
 
             else
@@ -435,6 +465,52 @@ updateReady turn stops msg state =
         FlashEnded ->
             ( { state | flashing = False }, Cmd.none )
 
+        -- A finger that stays opens the menu: not all browsers make a right click of it
+        HeldFor number ->
+            case ( state.press, number == state.presses ) of
+                ( Just press, True ) ->
+                    if press.moved then
+                        ( state, Cmd.none )
+
+                    else
+                        openMenu turn press.start (reach press) state
+
+                _ ->
+                    ( state, Cmd.none )
+
+        OpenMenu one ->
+            openMenu turn one.at (reach one) state
+
+        MoveInMenu step ->
+            case state.menu of
+                Just menu ->
+                    let
+                        item =
+                            case menu.current of
+                                Just current ->
+                                    modBy (List.length menu.objects) (current + step)
+
+                                Nothing ->
+                                    if step > 0 then
+                                        0
+
+                                    else
+                                        List.length menu.objects - 1
+                    in
+                    ( { state | menu = Just { menu | current = Just item } }, focus (itemId item) )
+
+                Nothing ->
+                    ( state, Cmd.none )
+
+        Choose object ->
+            ( choose turn object { state | menu = Nothing }, Cmd.none )
+
+        CloseMenu ->
+            ( { state | menu = Nothing }, Cmd.none )
+
+        Ignored ->
+            ( state, Cmd.none )
+
         MovementStopped movement ->
             if movement == state.movements then
                 ( { state | drawn = state.now }, Cmd.none )
@@ -447,6 +523,44 @@ updateReady turn stops msg state =
 
         Resized ->
             ( state, Cmd.none )
+
+
+{-| The press that opens it does not select anything. Without anything there, there is no menu.
+-}
+openMenu : Turn -> ( Float, Float ) -> Float -> State -> ( State, Cmd Msg )
+openMenu turn at within state =
+    let
+        pressed =
+            { state | press = Maybe.map (\press -> { press | moved = True, handle = Nothing }) state.press }
+    in
+    case Object.near within state.now at turn of
+        [] ->
+            ( { pressed | menu = Nothing }, Cmd.none )
+
+        objects ->
+            ( { pressed | menu = Just { at = at, objects = objects, current = Nothing } }, focus menuId )
+
+
+focus : String -> Cmd Msg
+focus =
+    Browser.Dom.focus >> Task.attempt (always Ignored)
+
+
+menuId : String
+menuId =
+    "map-menu"
+
+
+itemId : Int -> String
+itemId number =
+    menuId ++ "-" ++ String.fromInt number
+
+
+{-| How long a finger stays to open the menu, in milliseconds.
+-}
+holding : Float
+holding =
+    500
 
 
 revealSelected : State -> ( State, Cmd Msg )
@@ -525,7 +639,7 @@ release id state =
 
 {-| Fingers are less precise than a mouse, in pixels: how far a click can move, and how far it finds something.
 -}
-tremble : Press -> Float
+tremble : { a | touch : Bool } -> Float
 tremble { touch } =
     if touch then
         10
@@ -534,7 +648,7 @@ tremble { touch } =
         4
 
 
-reach : Press -> Float
+reach : { a | touch : Bool } -> Float
 reach { touch } =
     if touch then
         28
@@ -557,6 +671,7 @@ moveTo viewport state =
     ( { state
         | now = viewport
         , whole = False
+        , menu = Nothing
         , movements = movements
         , drawn =
             if Viewport.covers state.size margin state.drawn viewport then
@@ -611,10 +726,11 @@ view settings turn waypoint model =
                      , attribute "data-x" (String.fromFloat state.now.x)
                      , attribute "data-y" (String.fromFloat state.now.y)
                      ]
-                        ++ pointerEvents
+                        ++ pointerEvents (state.menu /= Nothing)
                     )
                     [ viewImage settings turn waypoint state, viewFlash state, viewHandle state ]
                 , viewButtons
+                , state.menu |> Maybe.map (viewMenu turn state) |> Maybe.withDefault (text "")
                 ]
 
 
@@ -691,6 +807,138 @@ px value =
     String.fromFloat value ++ "px"
 
 
+{-| As the menu of the original: the planet, the fleets, then the rest, with a mark on what receives the orders.
+-}
+viewMenu : Turn -> State -> Menu -> Html Msg
+viewMenu turn state { at, objects } =
+    let
+        ( x, y ) =
+            at
+
+        -- Towards the side that has the most place
+        ( across, left ) =
+            if x > state.size.width / 2 then
+                ( "right", state.size.width - x )
+
+            else
+                ( "left", x )
+
+        ( along, top ) =
+            if y > state.size.height / 2 then
+                ( "bottom", state.size.height - y )
+
+            else
+                ( "top", y )
+
+        group object =
+            if Object.isPlanet object then
+                0
+
+            else if Object.isFleet object then
+                1
+
+            else
+                2
+
+        isMarked object =
+            Maybe.map (Object.same object) state.commanded == Just True
+
+        item before number object =
+            div
+                [ attribute "role" "none"
+                , class
+                    (if Maybe.withDefault (group object) (Maybe.map group before) /= group object then
+                        "border-t border-base-content/20 mt-1 pt-1"
+
+                     else
+                        ""
+                    )
+                ]
+                [ button
+                    [ type_ "button"
+                    , id (itemId number)
+                    , attribute "role" "menuitemradio"
+                    , attribute "aria-checked"
+                        (if isMarked object then
+                            "true"
+
+                         else
+                            "false"
+                        )
+                    , tabindex -1
+                    , class "flex gap-2 w-full px-2 py-1 pointer-coarse:py-2 text-left whitespace-nowrap cursor-pointer hover:bg-primary focus:bg-primary outline-none"
+                    , onClick (Choose object)
+                    ]
+                    [ div [ class "w-3 shrink-0", attribute "aria-hidden" "true" ]
+                        [ text
+                            (if isMarked object then
+                                "✓"
+
+                             else
+                                ""
+                            )
+                        ]
+                    , text (Object.name turn object)
+                    ]
+                ]
+    in
+    div
+        [ id menuId
+        , attribute "role" "menu"
+        , attribute "aria-label" "Objects here"
+        , tabindex -1
+        , class "absolute z-10 overflow-y-auto max-w-full py-1 bg-base-300 border border-base-content/30 shadow-lg text-sm outline-none"
+        , style across (px left)
+        , style along (px top)
+        , style "max-height" (px (state.size.height - top - 4))
+        , on "focusout" (leaving |> Decode.map (always CloseMenu))
+        , custom "keydown" menuKey
+        , preventDefaultOn "contextmenu" (Decode.succeed ( Ignored, True ))
+        ]
+        (List.map3 item (Nothing :: List.map Just objects) (List.range 0 (List.length objects - 1)) objects)
+
+
+{-| Fails when the focus stays in the menu.
+-}
+leaving : Decoder ()
+leaving =
+    Decode.field "relatedTarget" (Decode.nullable (Decode.field "id" Decode.string))
+        |> Decode.andThen
+            (\to ->
+                if Maybe.map (String.startsWith menuId) to == Just True then
+                    Decode.fail "still in the menu"
+
+                else
+                    Decode.succeed ()
+            )
+
+
+{-| The keys of the menu are not for the map too.
+-}
+menuKey : Decoder { message : Msg, stopPropagation : Bool, preventDefault : Bool }
+menuKey =
+    Decode.field "key" Decode.string
+        |> Decode.andThen
+            (\key ->
+                case key of
+                    "ArrowDown" ->
+                        Decode.succeed (MoveInMenu 1)
+
+                    "ArrowUp" ->
+                        Decode.succeed (MoveInMenu -1)
+
+                    "Escape" ->
+                        Decode.succeed CloseMenu
+
+                    "Tab" ->
+                        Decode.succeed CloseMenu
+
+                    _ ->
+                        Decode.fail "another key"
+            )
+        |> Decode.map (\msg -> { message = msg, stopPropagation = True, preventDefault = True })
+
+
 {-| A cross on the selected object.
 -}
 viewFlash : State -> Html msg
@@ -724,13 +972,17 @@ viewButtons =
         ]
 
 
-pointerEvents : List (Html.Attribute Msg)
-pointerEvents =
+{-| The finger that opened the menu makes a click when it leaves, that must not reach the menu.
+-}
+pointerEvents : Bool -> List (Html.Attribute Msg)
+pointerEvents hasMenu =
     [ on "pointerdown" (mainButton (Decode.map PointerDown pointer))
     , on "pointermove" (Decode.map PointerMoved pointer)
     , on "pointerup" (Decode.map PointerUp pointerId)
     , on "pointerleave" (Decode.map PointerLost pointerId)
     , on "pointercancel" (Decode.map PointerLost pointerId)
+    , preventDefaultOn "touchend" (Decode.succeed ( Ignored, hasMenu ))
+    , preventDefaultOn "contextmenu" (Decode.map (\one -> ( OpenMenu one, True )) rightClick)
     , preventDefaultOn "wheel" (Decode.map2 (\point delta -> ( Wheel point delta, True )) offset wheelDelta)
     ]
 
@@ -742,6 +994,16 @@ pointer =
         (Decode.field "pointerType" (Decode.map ((==) "touch") Decode.string))
         offset
         (Decode.map3 Keys (Decode.field "shiftKey" Decode.bool) (Decode.field "ctrlKey" Decode.bool) (Decode.field "altKey" Decode.bool))
+
+
+{-| Some browsers do not tell what made it: then it is not a finger.
+-}
+rightClick : Decoder Pointer
+rightClick =
+    Decode.map3 (\touch at keys -> { id = 0, touch = touch, at = at, keys = keys })
+        (Decode.maybe (Decode.field "pointerType" Decode.string) |> Decode.map ((==) (Just "touch")))
+        offset
+        (Decode.succeed { shift = False, ctrl = False, alt = False })
 
 
 pointerId : Decoder Int

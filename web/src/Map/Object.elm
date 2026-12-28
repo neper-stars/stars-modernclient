@@ -1,4 +1,4 @@
-module Map.Object exposing (Object(..), all, at, command, first, isFleet, isOf, isPlanet, motion, name, near, next, position, refresh)
+module Map.Object exposing (Object(..), all, at, command, first, isFleet, isOf, isPlanet, motion, name, near, next, position, refresh, same)
 
 {-| What can be selected on the map.
 -}
@@ -137,6 +137,21 @@ refresh turn object =
 
         _ ->
             Just object
+
+
+{-| Even when orders changed one of them.
+-}
+same : Object -> Object -> Bool
+same one other =
+    case ( one, other ) of
+        ( Planet planet, Planet present ) ->
+            planet.id == present.id
+
+        ( Fleet fleet, Fleet present ) ->
+            fleet.owner == present.owner && fleet.number == present.number
+
+        _ ->
+            one == other
 
 
 {-| Everything at this place.
