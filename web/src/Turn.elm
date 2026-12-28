@@ -103,6 +103,7 @@ module Turn exposing
     , fleetWith
     , minerals
     , nameIn
+    , ownerName
     , planetAt
     , planetWith
     , playerName
@@ -316,6 +317,7 @@ type ConditionKind
 type alias Player =
     { id : Int
     , name : String
+    , singular : String
     , dead : Bool
     }
 
@@ -1178,6 +1180,17 @@ planetAt place turn =
     turn.planets |> List.filter (.position >> (==) place) |> List.head
 
 
+{-| Before the name of something that the player has: "Halfling Scout #1".
+-}
+ownerName : Turn -> Int -> String
+ownerName turn id =
+    turn.players
+        |> List.filter (\one -> one.id == id && one.singular /= "")
+        |> List.head
+        |> Maybe.map .singular
+        |> Maybe.withDefault ("Player " ++ String.fromInt (id + 1) ++ "'s")
+
+
 playerName : Turn -> Int -> String
 playerName turn id =
     turn.players
@@ -1489,9 +1502,10 @@ conditionKind =
 
 player : Decoder Player
 player =
-    Decode.map3 Player
+    Decode.map4 Player
         (Decode.field "id" Decode.int)
         (Decode.field "name" Decode.string)
+        (Decode.field "singular" Decode.string)
         (Decode.field "dead" Decode.bool)
 
 

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/neper-stars/houston/blocks"
 	"github.com/neper-stars/houston/store"
@@ -28,11 +29,20 @@ func (r reader) mine(owner int) bool { return owner == r.player.PlayerNumber }
 func (r reader) players() []game.Player {
 	list := []game.Player{}
 	for _, p := range r.store.AllPlayers() {
-		list = append(list, game.Player{ID: p.PlayerNumber, Name: p.NamePlural, Dead: isDead(p)})
+		list = append(list, game.Player{ID: p.PlayerNumber, Name: plural(p.NameSingular, p.NamePlural), Singular: strings.TrimSpace(p.NameSingular), Dead: isDead(p)})
 	}
 	list = append(list, r.formerPlayers(list)...)
 	slices.SortFunc(list, func(a, b game.Player) int { return cmp.Compare(a.ID, b.ID) })
 	return list
+}
+
+// plural completes the name of the races that do not have it, as the original does.
+func plural(singular, given string) string {
+	singular, given = strings.TrimSpace(singular), strings.TrimSpace(given)
+	if given != "" || singular == "" || strings.HasSuffix(singular, "s") || strings.HasSuffix(singular, "se") {
+		return cmp.Or(given, singular)
+	}
+	return singular + "s"
 }
 
 func isDead(p *store.PlayerEntity) bool {

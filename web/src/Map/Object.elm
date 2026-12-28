@@ -68,7 +68,7 @@ name turn object =
                 fleet.name
 
             else
-                Turn.playerName turn fleet.owner ++ " " ++ fleet.name
+                Turn.ownerName turn fleet.owner ++ " " ++ fleet.name
 
         Wormhole _ ->
             "Wormhole"
@@ -81,13 +81,13 @@ name turn object =
                 "Mineral Packet"
 
             else
-                Turn.playerName turn packet.owner ++ " Mineral Packet"
+                Turn.ownerName turn packet.owner ++ " Mineral Packet"
 
         Salvage _ ->
             "Salvage"
 
         Minefield minefield ->
-            Turn.playerName turn minefield.owner ++ " Mine Field"
+            Turn.ownerName turn minefield.owner ++ " Mine Field"
 
 
 {-| Where something goes, and how fast. Nothing for the fleets of the player: they have a route.

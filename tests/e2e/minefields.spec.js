@@ -5,7 +5,7 @@ test("a Space Demolition race detonates its standard fields", async ({ page }) =
   const { command, undo } = await openTurn(page, "demolition/game.xy", "demolition/game.m1");
   await command("Planets", "Red Storm");
   const summary = page.locator(".layout-summary");
-  const fields = summary.getByRole("button", { name: "Sappers Mine Field" });
+  const fields = summary.getByRole("button", { name: "Sapper Mine Field" });
   await fields.first().click();
   await expect(summary).toContainText("Standard");
   await expect(summary).toContainText("38 l.y. (1,509 mines)");

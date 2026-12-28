@@ -963,7 +963,7 @@ viewItem config turn state =
                     design.name
 
                 OfOther design ->
-                    Turn.playerName turn design.owner ++ " " ++ design.name
+                    Turn.ownerName turn design.owner ++ " " ++ design.name
 
                 Bare technology ->
                     technology.name

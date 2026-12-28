@@ -37,7 +37,7 @@ test("the reports of fleets, ours and those of others", async ({ page }) => {
   const cells = (name) => page.getByRole("row", { name }).locator("th, td").allInnerTexts();
   await page.getByRole("button", { name: "Others' Fleets", exact: true }).click();
   await expect(page.getByRole("rowheader")).toHaveCount(7);
-  expect(await cells("Halflings Mini-Miner #6")).toEqual(["Halflings Mini-Miner #6", "6", "Woody", "--", "574", "Mini-Miner 1", "1", "1", "0", "0", "0", "0"]);
+  expect(await cells("Halfling Mini-Miner #6")).toEqual(["Halfling Mini-Miner #6", "6", "Woody", "--", "574", "Mini-Miner 1", "1", "1", "0", "0", "0", "0"]);
 
   await page.getByRole("button", { name: "Fleets", exact: true }).click();
   await expect(page.getByRole("columnheader", { name: "Battle Plan" })).toBeVisible();

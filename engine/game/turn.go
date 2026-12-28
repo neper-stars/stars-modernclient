@@ -271,6 +271,8 @@ type Goto struct {
 type Player struct {
 	ID   int    `json:"id"` // from 0, displayed as ID+1
 	Name string `json:"name"`
+	// Singular names what the player has: "Halfling Scout #1". Both are empty when the race is unknown.
+	Singular string `json:"singular"`
 	// Dead is true when the player lost everything.
 	Dead bool `json:"dead"`
 }

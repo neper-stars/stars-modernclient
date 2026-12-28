@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/neper-stars/houston/blocks"
 	"github.com/neper-stars/houston/parser"
@@ -173,7 +174,7 @@ func (r reader) formerPlayers(present []game.Player) []game.Player {
 	list := []game.Player{}
 	for _, p := range r.history.players {
 		if !known[p.PlayerNumber] {
-			list = append(list, game.Player{ID: p.PlayerNumber, Name: p.NamePlural})
+			list = append(list, game.Player{ID: p.PlayerNumber, Name: plural(p.NameSingular, p.NamePlural), Singular: strings.TrimSpace(p.NameSingular)})
 		}
 	}
 	return list

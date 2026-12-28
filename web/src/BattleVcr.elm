@@ -401,7 +401,7 @@ squareName { x, y } =
 -}
 tokenName : Turn -> Fighter -> String
 tokenName turn one =
-    Turn.playerName turn one.token.owner ++ " " ++ one.token.name ++ " * " ++ String.fromInt (count_ one) ++ losses one
+    Turn.ownerName turn one.token.owner ++ " " ++ one.token.name ++ " * " ++ String.fromInt (count_ one) ++ losses one
 
 
 losses : Fighter -> String

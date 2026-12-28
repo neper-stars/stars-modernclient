@@ -49,7 +49,7 @@ test("a battle, from its message", async ({ page }) => {
 
   // The one that is destroyed is there until the next phase
   const square = dialog.getByRole("button", { name: /^\(5, 6\)/ });
-  await expect(square).toHaveAccessibleName("(5, 6), Halflings Armed Probe * 1 (-1)");
+  await expect(square).toHaveAccessibleName("(5, 6), Halfling Armed Probe * 1 (-1)");
   await square.click();
   await expect(selection).toContainText("<Dead>");
   await press("next");
@@ -81,7 +81,7 @@ test("a battle plays, from the report", async ({ page }) => {
   await press("next");
   await dialog.getByRole("button", { name: /^\(1, 4\)/ }).click();
   await expect(selection).toContainText("Tactic: Disengage in 7 moves.");
-  await selection.getByRole("button", { name: "Hobbits Long Range Scout * 1" }).click();
+  await selection.getByRole("button", { name: "Hobbit Long Range Scout * 1" }).click();
   await expect(selection).toContainText("Movement: 1");
   await expect(selection).toContainText("Armor: 20");
 
