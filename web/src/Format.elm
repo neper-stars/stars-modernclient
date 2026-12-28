@@ -1,4 +1,4 @@
-module Format exposing (age, coverage, distance, field, gravity, leftovers, number, production, radiation, schedule, space, temperature, value, waypoint)
+module Format exposing (age, coverage, distance, field, gravity, leftovers, moves, number, production, radiation, schedule, space, temperature, value, waypoint)
 
 {-| Numbers as the original game writes them.
 -}
@@ -191,3 +191,35 @@ leftovers only =
 
     else
         "Contribute to research"
+
+
+{-| How far a ship goes in a round of battle, in quarters of a square. A starbase does not move.
+-}
+moves : Int -> String
+moves quarters =
+    let
+        whole =
+            if quarters < 4 then
+                ""
+
+            else
+                String.fromInt (quarters // 4)
+    in
+    if quarters == 0 then
+        "--"
+
+    else
+        whole
+            ++ (case modBy 4 quarters of
+                    1 ->
+                        "¼"
+
+                    2 ->
+                        "½"
+
+                    3 ->
+                        "¾"
+
+                    _ ->
+                        ""
+               )

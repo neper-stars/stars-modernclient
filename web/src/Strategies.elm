@@ -1,4 +1,4 @@
-module Strategies exposing (describe, foes, preys, tactics)
+module Strategies exposing (describe, foes, nameOf, preys, tactics)
 
 {-| The words of the original for battle plans, in its order.
 -}
@@ -36,11 +36,16 @@ foes turn =
         ++ List.map (\id -> ( Turn.playerName turn id, OnePlayer id )) turn.battlePlanRules.foes
 
 
+nameOf : List ( String, a ) -> a -> String
+nameOf words value =
+    words |> List.filter (Tuple.second >> (==) value) |> List.head |> Maybe.map Tuple.first |> Maybe.withDefault "Unknown"
+
+
 describe : Turn -> Strategy -> List String
 describe turn { primary, secondary, tactic, attack, dumpCargo } =
     let
         line name words value =
-            [ name ++ ": " ++ (words |> List.filter (Tuple.second >> (==) value) |> List.head |> Maybe.map Tuple.first |> Maybe.withDefault "Unknown") ]
+            [ name ++ ": " ++ nameOf words value ]
     in
     List.concat
         [ line "Primary Target" preys primary

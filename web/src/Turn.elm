@@ -1,6 +1,8 @@
 module Turn exposing
     ( Area
+    , Attack
     , Battle
+    , BattlePhase
     , BattlePlan
     , BattlePlanRules
     , Blueprint
@@ -14,6 +16,7 @@ module Turn exposing
     , Cost
     , Course
     , Coverage
+    , Deflected(..)
     , Design
     , DesignRules
     , DesignScanner
@@ -54,8 +57,10 @@ module Turn exposing
     , Score
     , SeenFleet
     , ShipClass(..)
+    , Shot
     , Slot
     , Squadron
+    , Square
     , Starbase
     , Strategy
     , Tactic(..)
@@ -64,6 +69,8 @@ module Turn exposing
     , Task(..)
     , Technology
     , Terraformed
+    , Token
+    , TokenState
     , Trader
     , Trait
     , TransportAction(..)
@@ -71,6 +78,7 @@ module Turn exposing
     , Turn
     , Victory
     , Waypoint
+    , Weapon(..)
     , Wormhole
     , apply
     , battlePlanName
@@ -535,7 +543,7 @@ type alias Point =
 
 
 {-| A battle of the last year that the player recorded. `planet` is nothing in space. `classes` are the ships of all
-sides, without starbases.
+sides, without starbases. `tokens` are all that fought, before the first one of the `phases`.
 -}
 type alias Battle =
     { id : Int
@@ -545,7 +553,99 @@ type alias Battle =
     , ours : Forces
     , theirs : Forces
     , classes : List ( ShipClass, Int )
+    , tokens : List Token
+    , phases : List BattlePhase
     }
+
+
+{-| What moves on the battle board: the ships of a fleet with the same `design`, or a starbase. `moves` is how far it goes
+in a round, in quarters of a square, and `toLeave` how many squares it still has to fly when it disengages.
+-}
+type alias Token =
+    { owner : Int
+    , design : Int
+    , starbase : Bool
+    , name : String
+    , hull : String
+    , class : Maybe ShipClass
+    , square : Square
+    , initiative : Int
+    , moves : Int
+    , jamming : Int
+    , primary : Prey
+    , secondary : Prey
+    , tactic : Tactic
+    , toLeave : Int
+    , state : TokenState
+    }
+
+
+{-| Of the battle board, from 0. `y` grows towards the bottom.
+-}
+type alias Square =
+    { x : Int, y : Int }
+
+
+{-| What is left of a token: nothing without `ships`. `damage` is the percentage of the armor that each of the `damaged`
+ships lost.
+-}
+type alias TokenState =
+    { ships : Int
+    , armor : Int
+    , shields : Int
+    , damaged : Int
+    , damage : Int
+    }
+
+
+{-| What one token does. Tokens are named by their place in the list. `square` is Nothing when it leaves the battle.
+`changes` are the tokens that are not as they were before, after the attack.
+-}
+type alias BattlePhase =
+    { round : Int
+    , token : Int
+    , square : Maybe Square
+    , tactic : Tactic
+    , toLeave : Int
+    , attack : Maybe Attack
+    , changes : List ( Int, TokenState )
+    }
+
+
+{-| `target` is the first one, and the numbers are for all of them. `killed` are ships.
+-}
+type alias Attack =
+    { target : Int
+    , shields : Int
+    , armor : Int
+    , killed : Int
+    , deflected : Deflected
+    , shots : List Shot
+    }
+
+
+{-| How many torpedoes missed.
+-}
+type Deflected
+    = NoneDeflected
+    | SomeDeflected
+    | AllDeflected
+
+
+{-| What a token receives. `hit` is False when no torpedo went through, and `kills` True when it destroys a ship.
+-}
+type alias Shot =
+    { token : Int
+    , weapon : Weapon
+    , hit : Bool
+    , kills : Bool
+    }
+
+
+type Weapon
+    = Beam
+    | StrongBeam
+    | Torpedo
 
 
 {-| Those of the player in a battle, or those of all the others. `units` include the starbase.
@@ -1827,14 +1927,83 @@ message =
 
 battle : Decoder Battle
 battle =
-    Decode.map7 Battle
-        (Decode.field "id" Decode.int)
-        point
-        (Decode.field "planet" (Decode.nullable (Decode.map PlanetId Decode.int)))
-        (Decode.field "sides" Decode.int)
-        (Decode.field "ours" forces)
-        (Decode.field "theirs" forces)
-        (Decode.field "classes" (Decode.list (Decode.map2 Tuple.pair (Decode.field "class" (Decode.andThen classNamed Decode.string)) (Decode.field "ships" Decode.int))))
+    Decode.succeed Battle
+        |> field "id" Decode.int
+        |> with point
+        |> field "planet" (Decode.nullable (Decode.map PlanetId Decode.int))
+        |> field "sides" Decode.int
+        |> field "ours" forces
+        |> field "theirs" forces
+        |> field "classes" (Decode.list (Decode.map2 Tuple.pair (Decode.field "class" (Decode.andThen classNamed Decode.string)) (Decode.field "ships" Decode.int)))
+        |> field "tokens" (Decode.list token)
+        |> field "phases" (Decode.list battlePhase)
+
+
+token : Decoder Token
+token =
+    Decode.succeed Token
+        |> field "owner" Decode.int
+        |> field "design" Decode.int
+        |> field "starbase" Decode.bool
+        |> field "name" Decode.string
+        |> field "hull" Decode.string
+        |> field "class" (Decode.nullable (Decode.andThen classNamed Decode.string))
+        |> field "square" square
+        |> field "initiative" Decode.int
+        |> field "moves" Decode.int
+        |> field "jamming" Decode.int
+        |> field "primary" (named "target" preyNames)
+        |> field "secondary" (named "target" preyNames)
+        |> field "tactic" (named "tactic" tacticNames)
+        |> field "toLeave" Decode.int
+        |> field "state" tokenState
+
+
+square : Decoder Square
+square =
+    Decode.map2 Square (Decode.field "x" Decode.int) (Decode.field "y" Decode.int)
+
+
+tokenState : Decoder TokenState
+tokenState =
+    Decode.map5 TokenState
+        (Decode.field "ships" Decode.int)
+        (Decode.field "armor" Decode.int)
+        (Decode.field "shields" Decode.int)
+        (Decode.field "damaged" Decode.int)
+        (Decode.field "damage" Decode.int)
+
+
+battlePhase : Decoder BattlePhase
+battlePhase =
+    Decode.map7 BattlePhase
+        (Decode.field "round" Decode.int)
+        (Decode.field "token" Decode.int)
+        (Decode.field "square" (Decode.nullable square))
+        (Decode.field "tactic" (named "tactic" tacticNames))
+        (Decode.field "toLeave" Decode.int)
+        (Decode.field "attack" (Decode.nullable attack))
+        (Decode.field "changes" (Decode.list (Decode.map2 Tuple.pair (Decode.field "token" Decode.int) tokenState)))
+
+
+attack : Decoder Attack
+attack =
+    Decode.map6 Attack
+        (Decode.field "target" Decode.int)
+        (Decode.field "shields" Decode.int)
+        (Decode.field "armor" Decode.int)
+        (Decode.field "killed" Decode.int)
+        (Decode.field "deflected" (named "deflection" [ ( "", NoneDeflected ), ( "some", SomeDeflected ), ( "all", AllDeflected ) ]))
+        (Decode.field "shots" (Decode.list shot))
+
+
+shot : Decoder Shot
+shot =
+    Decode.map4 Shot
+        (Decode.field "token" Decode.int)
+        (Decode.field "weapon" (named "weapon" [ ( "beam", Beam ), ( "strongBeam", StrongBeam ), ( "torpedo", Torpedo ) ]))
+        (Decode.field "hit" Decode.bool)
+        (Decode.field "kills" Decode.bool)
 
 
 forces : Decoder Forces

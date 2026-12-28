@@ -1,4 +1,4 @@
-module Designer exposing (Msg(..), Shown(..), State, accepted, figured, init, newName, sketch, update, view)
+module Designer exposing (Msg(..), Shown(..), State, accepted, figured, init, newName, sketch, update, view, viewSheet)
 
 {-| The ship and starbase designer (SlotDlg in buildui.c of the original).
 
@@ -1207,6 +1207,16 @@ viewCost { minerals, resources } =
         ]
 
 
+{-| A design as it is, for the other parts of the client.
+-}
+viewSheet : Turn -> Bool -> Design -> Html msg
+viewSheet turn starbase design =
+    div [ class "flex flex-col gap-4" ]
+        [ viewSchematic turn design.hull (Maybe.withDefault [] design.slots) Nothing (Just design)
+        , viewFigures { bare = design.slots == Nothing, name = design.name } turn starbase design
+        ]
+
+
 {-| `bare` is for a hull alone.
 -}
 viewFigures : { bare : Bool, name : String } -> Turn -> Bool -> Design -> Html msg
@@ -1252,7 +1262,7 @@ viewFigures { bare, name } turn starbase design =
                 , unless (bare || design.rating == 0) [ ( "Rating:", number design.rating ) ]
                 , unless bare
                     [ ( "Cloak/Jam:", String.fromInt design.cloak ++ "%/" ++ String.fromInt design.jamming ++ "%" )
-                    , ( "Initiative/Moves:", String.fromInt design.initiative ++ " / " ++ moves design.moves )
+                    , ( "Initiative/Moves:", String.fromInt design.initiative ++ " / " ++ Format.moves design.moves )
                     ]
                 , unless (bare || starbase) (design.scanner |> Maybe.map (\scanner -> [ ( "Scanner Range:", scannerText scanner ) ]) |> Maybe.withDefault [])
                 , unless (design.maxPopulation == 0 || design.owner /= turn.player) [ ( "Max Population:", number design.maxPopulation ) ]
@@ -1268,36 +1278,6 @@ scannerText { normal, penetrating, cloaks } =
 
     else
         String.fromInt normal ++ "/" ++ String.fromInt penetrating ++ "/" ++ String.fromInt cloaks ++ "%"
-
-
-moves : Int -> String
-moves quarters =
-    let
-        whole =
-            if quarters < 4 then
-                ""
-
-            else
-                String.fromInt (quarters // 4)
-    in
-    if quarters == 0 then
-        "--"
-
-    else
-        whole
-            ++ (case modBy 4 quarters of
-                    1 ->
-                        "¼"
-
-                    2 ->
-                        "½"
-
-                    3 ->
-                        "¾"
-
-                    _ ->
-                        ""
-               )
 
 
 viewComponents : Config msg -> Turn -> State -> Html msg
