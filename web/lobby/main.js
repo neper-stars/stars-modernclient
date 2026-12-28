@@ -15,7 +15,39 @@ const server = new URL("../..", document.baseURI).href.replace(/\/$/, "");
 const lobby = globalThis.Elm.Lobby.init({ flags: { server, zoom } });
 const ask = (port, data) => lobby.ports.question.send({ port, data });
 
+let socket;
+const listen = ({ url, protocols }) => {
+  const mine = new WebSocket(url.replace(/^http/, "ws"), protocols);
+  const tell = (event, data) => mine === socket && lobby.ports.heard.send({ event, data });
+  mine.onopen = () => tell("open", null);
+  mine.onmessage = ({ data }) => tell("message", data);
+  mine.onclose = () => tell("close", null);
+  stopListening();
+  socket = mine;
+};
+const stopListening = () => {
+  const old = socket;
+  socket = undefined;
+  old?.close();
+};
+
+const notify = ({ title, body }) => {
+  try {
+    const notification = new Notification(title, { body });
+    notification.onclick = () => {
+      focus();
+      notification.close();
+    };
+  } catch (error) {
+    console.warn("Notifications cannot be shown here:", error);
+  }
+};
+
 const tasks = {
+  listen,
+  stopListening,
+  askToNotify: () => globalThis.Notification?.permission === "default" && Notification.requestPermission(),
+  notify: (notification) => globalThis.Notification?.permission === "granted" && notify(notification),
   log: (text) => console.debug(text),
   clearSelection: () => getSelection().removeAllRanges(),
   copy: (text) => navigator.clipboard.writeText(text).catch((error) => console.error("Failed to copy:", error)),

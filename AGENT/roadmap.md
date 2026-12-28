@@ -160,14 +160,14 @@ N3, N5 and A4. Details in lobby.md.
 
 - [x] Table of all ports of astrum, and the test that checks it.
 - [x] `web/lobby`, in Elm: account, sessions, races, rules, managers, administrators.
-- [ ] Served by neper, tried with a real one.
-- [ ] Notifications (N2).
+- [x] Served by neper (branch `lobby` there), tried with a real one: a game started from the lobby, then played.
+- [x] Notifications (N2), also on the desktop if the player agrees.
 - [ ] Race builder in the engine.
 
 **5b, playing**
 
-- [ ] The client opens from the page of a session.
-- [ ] Notifications of new turns, compression and cache of the engine.
+- [x] The client opens from the page of a session.
+- [ ] Compression and cache of the engine.
 - [ ] Security review: token storage, content security policy, messages between frames.
 
 Exit: a new player with only a browser registers, makes a race, joins a game and plays it with

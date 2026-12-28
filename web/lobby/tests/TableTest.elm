@@ -7,6 +7,7 @@ import Dict
 import Expect
 import Json.Decode as D
 import Json.Encode as E
+import Lobby.Notifications as Notifications
 import Lobby.Table as Table exposing (Action(..))
 import Set exposing (Set)
 import Test exposing (Test, describe, test)
@@ -36,7 +37,7 @@ answers =
 
 events : List String
 events =
-    [ Table.events.sessionsUpdated, Table.events.connectionChanged, Table.events.escapePressed ]
+    [ Table.events.sessionsUpdated, Table.events.connectionChanged, Table.events.escapePressed ] ++ Notifications.ports
 
 
 suite : Test

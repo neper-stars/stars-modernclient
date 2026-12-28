@@ -10,6 +10,10 @@ const base64 = (text) => Buffer.from(text).toString("base64");
 /** neper: what it answers to "METHOD /path", a value or a function of the request. 404 for the rest. */
 async function neper(page, more = {}) {
   const asked = [];
+  const listeners = [];
+  await page.routeWebSocket("**/api/v1/notifications", (socket) => {
+    listeners.push(socket);
+  });
   let tokens = 0;
   const answers = {
     "POST /auth/authenticate": ({ body }) => (body.apikey === "right" ? `token${(tokens += 1)}` : { status: 401, message: "wrong key" }),
@@ -36,7 +40,7 @@ async function neper(page, more = {}) {
       ? route.fulfill({ status: 404, json: { code: 404, message: "not found" } })
       : route.fulfill({ status: answer?.status || 200, json: answer });
   });
-  return { answers, asked, named: (name) => asked.filter((call) => call.name === name) };
+  return { answers, asked, listeners, named: (name) => asked.filter((call) => call.name === name) };
 }
 
 async function signIn(page, apikey = "right") {
@@ -84,15 +88,20 @@ test("an old token is replaced, once for all the calls", async ({ page }) => {
   answers["GET /sessions"] = [session({ name: "Ring of power" })];
   asked.length = 0;
   await page.clock.fastForward("04:40");
+  await page.getByRole("button", { name: "Refresh" }).click();
   await expect(page.locator(".session-card", { hasText: "Ring of power" })).toBeVisible();
-  expect(asked[0]).toMatchObject({ name: "POST /auth/refresh_token", token: "Bearer token1" });
-  expect(named("POST /auth/refresh_token")).toHaveLength(1);
-  expect(named("GET /sessions")[0].token).toBe("Bearer fresh");
+  const renewal = "POST /auth/refresh_token";
+  expect(named(renewal).map(({ token }) => token)).toEqual(["Bearer token1"]);
+  const after = asked.slice(asked.findIndex(({ name }) => name === renewal) + 1);
+  expect(after.map(({ name }) => name)).toContain("GET /sessions");
+  expect(after.filter(({ token }) => token !== "Bearer fresh")).toEqual([]);
 });
 
 test("a token that is too old is replaced with the key, until the key changes", async ({ page }) => {
   await page.clock.install();
   const { answers, named } = await neper(page, { "POST /auth/refresh_token": { status: 401, message: "expired" } });
+  // Without notifications, the page asks for the sessions regularly
+  await page.routeWebSocket("**/api/v1/notifications", (socket) => socket.close());
   await signIn(page);
   await expect(page.locator(".session-card")).toBeVisible();
   await page.clock.fastForward("01:00:00");
@@ -112,6 +121,7 @@ test("a new player sees their key, and is connected", async ({ page, context, br
   await page.goto("/lobby/");
   await page.getByRole("button", { name: "Register" }).click();
   const form = page.locator(".dialog");
+  await expect(form).toContainText("Register Account");
   await form.locator("input").nth(0).fill("merry");
   await form.locator("input").nth(1).fill("merry@shire.test");
   await form.getByRole("button", { name: "Register" }).last().click();
@@ -123,6 +133,68 @@ test("a new player sees their key, and is connected", async ({ page, context, br
   expect(named("POST /auth/register")[0].body).toEqual({ nickname: "merry", email: "merry@shire.test" });
   await form.getByRole("button", { name: "x", exact: true }).click();
   await expect(page.locator(".header")).toContainText("merry");
+});
+
+test("a new turn is told, on the desktop too", async ({ page }) => {
+  await page.clock.install();
+  const { answers, listeners, named } = await neper(page, { "GET /sessions/ring/turn/latest": { year: 2400, turn: {} } });
+  await page.addInitScript(() => {
+    globalThis.shown = [];
+    globalThis.Notification = class {
+      static permission = "granted";
+      constructor(title, { body }) {
+        globalThis.shown.push([title, body]);
+      }
+    };
+    // What the page asks for: the test only has the address
+    const { WebSocket } = globalThis;
+    globalThis.protocols = [];
+    globalThis.WebSocket = class extends WebSocket {
+      constructor(url, protocols) {
+        super(url, protocols);
+        globalThis.protocols.push(protocols);
+      }
+    };
+  });
+  await signIn(page);
+  await expect(page.locator(".session-card")).toContainText("Year 2400");
+  await expect.poll(() => listeners.length).toBe(1);
+  expect(await page.evaluate(() => globalThis.protocols)).toEqual([["neper", "neper.bearer.token1"]]);
+
+  answers["GET /sessions/ring/turn/latest"] = { year: 2401, turn: {} };
+  answers["GET /sessions/ring/turn/2401"] = { year: 2401, turn: {} };
+  const change = { type: "session_turn", id: "ring", action: "ready", timestamp: 1, metadata: { year: 2401 } };
+  listeners[0].send(JSON.stringify(change));
+  await expect(page.locator(".session-card")).toContainText("Year 2401");
+  await expect.poll(() => page.evaluate(() => globalThis.shown)).toEqual([["Turn Ready", "Year 2401 is ready in Ring"]]);
+
+  // Lost: the page tries again after 5 seconds, then reads the sessions, that may have changed meanwhile
+  await listeners[0].close();
+  await page.waitForTimeout(200);
+  const before = named("GET /sessions").length;
+  expect(listeners).toHaveLength(1);
+  await page.clock.fastForward(5100);
+  await expect.poll(() => listeners.length).toBe(2);
+  await expect.poll(() => named("GET /sessions").length).toBeGreaterThan(before);
+
+  // Not connected any more: silence
+  await page.locator(".header__user-btn").click();
+  await page.locator(".user-menu").getByText("Disconnect").click();
+  await expect(page.getByRole("heading", { name: "Not Connected" })).toBeVisible();
+  await page.clock.fastForward("05:00");
+  await page.waitForTimeout(200);
+  expect(listeners).toHaveLength(2);
+});
+
+test("without notifications, asks for the sessions regularly", async ({ page }) => {
+  await page.clock.install();
+  const { named } = await neper(page);
+  await page.routeWebSocket("**/api/v1/notifications", (socket) => socket.close());
+  await signIn(page);
+  await expect(page.locator(".session-card")).toBeVisible();
+  const before = named("GET /sessions").length;
+  await page.clock.fastForward(31000);
+  await expect.poll(() => named("GET /sessions").length).toBeGreaterThan(before);
 });
 
 test("creates a session", async ({ page }) => {

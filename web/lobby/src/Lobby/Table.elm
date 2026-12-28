@@ -214,7 +214,7 @@ repeated repeats question =
                 |> Result.withDefault []
 
 
-{-| What the page tells by itself.
+{-| What the page tells by itself, with the notifications of the server (Lobby.Notifications).
 -}
 events : { sessionsUpdated : String, connectionChanged : String, escapePressed : String }
 events =
@@ -249,10 +249,5 @@ hidden =
     , ( "To do: the race builder, in the engine"
       , [ "validateRaceConfig", "getRaceTemplate", "buildAndSaveRace", "loadRaceFileConfig" ]
             ++ [ "raceBuilderValidation", "raceTemplateReceived", "raceBuilderSaved", "raceFileConfigLoaded" ]
-      )
-    , ( "To do: the notifications of the server. Until then, the page asks for the sessions regularly"
-      , [ "notificationSession", "notificationInvitation", "notificationRace", "notificationRuleset" ]
-            ++ [ "notificationPlayerRace", "notificationSessionTurn", "notificationOrderStatus" ]
-            ++ [ "notificationFileAccess", "notificationTurnFailure", "notificationPendingRegistration" ]
       )
     ]

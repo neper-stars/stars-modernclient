@@ -54,6 +54,8 @@ type Done
     = Answer E.Value
     | Save String Bytes -- a file for the player: name, content
     | NewKey String -- the API key of the player changed
+    | Listen String -- to the notifications, with this token
+    | Notify { title : String, body : String } -- show it on the desktop
 
 
 type alias Reply =

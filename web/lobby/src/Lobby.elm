@@ -19,8 +19,10 @@ import Json.Decode as D
 import Json.Encode as E
 import Lobby.Account as Account exposing (Player)
 import Lobby.Api as Api exposing (Access, Done(..), Problem(..), Reply)
+import Lobby.Notifications as Notifications
 import Lobby.Table as Table exposing (Action(..))
 import Platform
+import Process
 import Task
 import Time
 import Url
@@ -41,6 +43,11 @@ port answer : E.Value -> Cmd msg
 port browser : E.Value -> Cmd msg
 
 
+{-| The notifications: { event, data }. event is "open", "message" or "close".
+-}
+port heard : (D.Value -> msg) -> Sub msg
+
+
 type alias Question =
     { name : String
     , data : D.Value
@@ -59,7 +66,15 @@ type alias Model =
     , account : Maybe SignedIn
     , registered : Maybe Credentials -- to connect when the dialog of the registration closes
     , visible : Bool
+    , listening : Listening
     }
+
+
+{-| To the notifications of neper.
+-}
+type Listening
+    = Heard
+    | Deaf Int -- how many times the connection failed
 
 
 type alias SignedIn =
@@ -79,6 +94,8 @@ type Msg
     | Renewed Credentials (Result Problem ( Time.Posix, String ))
     | Replied Question (Result Problem Done)
     | Tick
+    | Event D.Value
+    | ListenAgain Credentials
     | VisibilityChanged Browser.Events.Visibility
     | Escape (Result Browser.Dom.Error ())
     | KeyDown String
@@ -91,18 +108,19 @@ main =
 
 init : { server : String, zoom : Int } -> ( Model, Cmd Msg )
 init { server, zoom } =
-    ( { server = server, zoom = zoom, account = Nothing, registered = Nothing, visible = True }, Cmd.none )
+    ( { server = server, zoom = zoom, account = Nothing, registered = Nothing, visible = True, listening = Deaf 0 }, Cmd.none )
 
 
 subscriptions : Model -> Sub Msg
 subscriptions model =
     Sub.batch
         [ question Asked
+        , heard Event
         , Browser.Events.onVisibilityChange VisibilityChanged
         , Browser.Events.onKeyDown (D.map KeyDown (D.field "key" D.string))
 
         -- As astrum does when it gets no notifications
-        , if model.visible && model.account /= Nothing then
+        , if model.visible && model.account /= Nothing && model.listening /= Heard then
             Time.every 30000 (\_ -> Tick)
 
           else
@@ -152,8 +170,9 @@ update msg model =
                         , expiry = Time.posixToMillis now + lifetime
                         , waiting = Nothing
                         }
+                , listening = Deaf 0
               }
-            , reply asked (Ok (Account.connected player))
+            , Cmd.batch [ reply asked (Ok (Account.connected player)), listen ]
             )
 
         Connected asked _ (Err problem) ->
@@ -195,10 +214,38 @@ update msg model =
             replied asked result model
 
         Tick ->
-            ( model, tell Table.events.sessionsUpdated (E.string model.server) )
+            ( model, sessionsUpdated model )
 
-        VisibilityChanged visibility ->
-            ( { model | visible = visibility == Browser.Events.Visible }, Cmd.none )
+        Event value ->
+            case D.decodeValue (D.map2 Tuple.pair (D.field "event" D.string) (D.field "data" D.value)) value of
+                Ok ( "open", _ ) ->
+                    -- What changed since the list was read was not told
+                    ( { model | listening = Heard }, sessionsUpdated model )
+
+                Ok ( "message", data ) ->
+                    ( model, notified data model )
+
+                Ok ( "close", _ ) ->
+                    deaf model
+
+                _ ->
+                    ( model, Cmd.none )
+
+        ListenAgain credentials ->
+            ( model
+            , if Maybe.map .credentials model.account == Just credentials && model.listening /= Heard then
+                listen
+
+              else
+                Cmd.none
+            )
+
+        VisibilityChanged Browser.Events.Visible ->
+            -- A computer that slept may have lost the connection without knowing it
+            ( { model | visible = True }, sessionsUpdated model )
+
+        VisibilityChanged Browser.Events.Hidden ->
+            ( { model | visible = False }, Cmd.none )
 
         KeyDown "Escape" ->
             -- While a game is shown, Escape must not close it
@@ -240,7 +287,7 @@ act asked action model =
             )
 
         Connect decoder ->
-            with decoder asked model (\credentials -> ( model, signIn asked credentials model ))
+            with decoder asked model (\credentials -> ( model, Cmd.batch [ signIn asked credentials model, askToNotify ] ))
 
         ConnectRegistered ->
             case model.registered of
@@ -251,7 +298,7 @@ act asked action model =
                     ( model, reply asked (Err (Other "no saved credentials")) )
 
         Disconnect ->
-            ( { model | account = Nothing, registered = Nothing }, reply asked (Ok E.null) )
+            ( { model | account = Nothing, registered = Nothing }, Cmd.batch [ stopListening, reply asked (Ok E.null) ] )
 
         Register decoder ->
             with decoder
@@ -259,8 +306,11 @@ act asked action model =
                 model
                 (\form ->
                     ( model
-                    , Account.register (apiOf model) form
-                        |> Task.attempt (RegisterDone asked { nickname = form.nickname, apikey = "" })
+                    , Cmd.batch
+                        [ Account.register (apiOf model) form
+                            |> Task.attempt (RegisterDone asked { nickname = form.nickname, apikey = "" })
+                        , askToNotify
+                        ]
                     )
                 )
 
@@ -403,6 +453,7 @@ renewed ({ player } as account) result model =
             , Cmd.batch
                 (tell Table.events.connectionChanged
                     (E.object [ ( "serverUrl", E.string model.server ), ( "connected", E.bool False ) ])
+                    :: stopListening
                     :: refuse problem
                 )
             )
@@ -429,6 +480,19 @@ replied asked result model =
             , reply asked (Ok (E.string apikey))
             )
 
+        Ok (Listen token) ->
+            ( model
+            , inBrowser "listen"
+                (E.object
+                    [ ( "url", E.string (apiOf model ++ "/notifications") )
+                    , ( "protocols", E.list E.string (Notifications.protocols token) )
+                    ]
+                )
+            )
+
+        Ok (Notify { title, body }) ->
+            ( model, inBrowser "notify" (E.object [ ( "title", E.string title ), ( "body", E.string body ) ]) )
+
         Err ((Status 401 _) as problem) ->
             -- The server does not know this token any more, for example after it started again
             ( { model | account = Maybe.map (\account -> { account | expiry = 0 }) model.account }
@@ -436,7 +500,91 @@ replied asked result model =
             )
 
         Err problem ->
-            ( model, reply asked (Err problem) )
+            if asked.name == listenQuestion.name then
+                deaf model
+
+            else
+                ( model, reply asked (Err problem) )
+
+
+
+-- NOTIFICATIONS
+
+
+{-| Not of the interface: its answer is for this program.
+-}
+listenQuestion : Question
+listenQuestion =
+    { name = "listen", data = E.null }
+
+
+{-| With a token that is still valid.
+-}
+listen : Cmd Msg
+listen =
+    Task.perform (Ready listenQuestion (\{ token } -> Task.succeed (Listen token))) Time.now
+
+
+stopListening : Cmd msg
+stopListening =
+    inBrowser "stopListening" E.null
+
+
+{-| The browser asks the player, once, if they want to see them.
+-}
+askToNotify : Cmd msg
+askToNotify =
+    inBrowser "askToNotify" E.null
+
+
+sessionsUpdated : Model -> Cmd msg
+sessionsUpdated model =
+    if model.account == Nothing then
+        Cmd.none
+
+    else
+        tell Table.events.sessionsUpdated (E.string model.server)
+
+
+{-| The connection is lost, or could not be made: try again later.
+-}
+deaf : Model -> ( Model, Cmd Msg )
+deaf model =
+    let
+        failures =
+            case model.listening of
+                Heard ->
+                    0
+
+                Deaf before ->
+                    before
+    in
+    case model.account of
+        Just { credentials } ->
+            ( { model | listening = Deaf (failures + 1) }
+            , Process.sleep (toFloat (1000 * Notifications.retryDelay failures))
+                |> Task.perform (\_ -> ListenAgain credentials)
+            )
+
+        Nothing ->
+            ( model, Cmd.none )
+
+
+notified : D.Value -> Model -> Cmd Msg
+notified data model =
+    case ( D.decodeValue D.string data |> Result.andThen (D.decodeString Notifications.decoder), model.account ) of
+        ( Ok change, Just { player } ) ->
+            Cmd.batch
+                [ Notifications.forInterface model.server change
+                    |> Maybe.map (\( name, value ) -> tell name value)
+                    |> Maybe.withDefault Cmd.none
+                , Notifications.forPlayer player.user change
+                    |> Maybe.map (\toReply -> Task.perform (Ready { name = "notify", data = E.null } toReply) Time.now)
+                    |> Maybe.withDefault Cmd.none
+                ]
+
+        _ ->
+            Cmd.none
 
 
 

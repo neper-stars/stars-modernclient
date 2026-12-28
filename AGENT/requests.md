@@ -23,7 +23,7 @@ pushed nor released. For houston see [content.md](content.md). For the other pro
 
 | # | Request | Why | Needed for |
 |---|---------|-----|-----------|
-| N2 | Accept the WebSocket of a browser, for example with a one-time ticket from an authenticated call | A browser cannot send `Authorization` there | Phase 5, polling possible before |
+| N2 | **Done** on the branch `lobby` of neper. Accept the WebSocket of a browser: it gives its token as a protocol | A browser cannot send `Authorization` there | Phase 5, polling possible before |
 | N3 | Serve the client at `/play/` from a `go:embed` directory. **Done** on the branch `turn-state` of neper, with a copy of `build/neper`. To do when the client has releases: fetch it with vendir | Embedding | Phase 2 |
 | N6 | Generate turns with `stars-host`, natively, instead of `stars.exe` in Wine. **Done** on the branch `turn-state` of neper, with the option `--stars-host` (`STARS_HOST`). `stars.exe` stays the default | Decision 14: faster, no Wine, no registration | With N5 |
 | N4 | Optional: replace orders until the turn is generated | A mistake cannot be corrected today | Optional |

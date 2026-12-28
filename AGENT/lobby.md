@@ -56,7 +56,7 @@ answers of neper. Write it from these functions, not from the API description al
 | Rules, start the game, order of players, bots, switch to AI or human | API |
 | Turn files, orders status, blocked turns, file accesses, backups | API, downloads by the browser |
 | Users and pending registrations (administrators) | API |
-| Notifications | WebSocket (request N2), browser notifications if the player agrees |
+| Notifications | WebSocket, browser notifications if the player agrees: the browser asks when they sign in |
 | Settings | Zoom and display only, in `localStorage` |
 | **Play the turn** | **Opens the client of this project** |
 
@@ -75,5 +75,5 @@ version of the original Stars! is not kept (decision 13).
       fails when astrum adds a port that the table does not know.
 - [x] Each dialog of `Model.elm` (`type Dialog`) opened once in the end to end tests (`tests/e2e/lobby.spec.js`), with
       a simulated neper. Not yet: the race builder.
-- [ ] The same against a real neper.
+- [ ] Each dialog against a real neper: done for the races, the rules, creating and starting a game.
 - [ ] Side by side comparison with astrum, for a player, a session manager and an administrator.
