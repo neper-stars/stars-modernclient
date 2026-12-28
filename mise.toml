@@ -10,6 +10,7 @@ elm = "0.19.3"
 "github:avh4/elm-format" = "0.8.8"
 golangci-lint = "2.15.0"
 "asdf:pdemagny/asdf-changie" = "1.27.0"
+vendir = "0.44.0"
 
 [tasks.default]
 depends = ["build"]
@@ -26,7 +27,7 @@ run = "npm ci"
 
 [tasks.build]
 description = "Build the client in dist/"
-depends = ["build:elm", "build:engine", "build:styles", "build:static"]
+depends = ["build:elm", "build:engine", "build:styles", "build:static", "build:lobby"]
 
 [tasks."build:elm"]
 description = "Build the interface"
@@ -55,6 +56,21 @@ mkdir -p dist
 cp -r web/static/. web/js node_modules/elm-canvas/elm-canvas.js dist/
 """
 
+[tasks.deps]
+description = "Fetch the interface of astrum, for the lobby"
+run = "vendir sync"
+
+[tasks."build:lobby"]
+description = "Build the lobby: the interface of astrum, for a browser (AGENT/lobby.md)"
+depends = ["install", "deps"]
+run = """
+rm -rf dist/lobby
+mkdir -p dist/lobby/dist
+(cd web/lobby && elm make ../../dependencies/astrum/src/Main.elm src/Lobby.elm --optimize --output=../../dist/lobby/dist/elm.js)
+sass --style=compressed --no-source-map dependencies/astrum/styles/main.scss dist/lobby/dist/styles.css
+cp -r web/lobby/index.html web/lobby/main.js dependencies/astrum/static/icons dist/lobby/
+"""
+
 [tasks."build:neper"]
 description = "Build what neper serves at /play/, in build/neper"
 depends = ["build"]
@@ -64,6 +80,7 @@ mkdir -p build/neper/js
 cp dist/play.html build/neper/index.html
 cp dist/styles.css dist/elm.js dist/elm-canvas.js dist/wasm_exec.js build/neper/
 cp -r dist/js/. build/neper/js/
+cp -r dist/lobby build/neper/
 rm build/neper/js/host/file.js
 GOOS=js GOARCH=wasm go build -tags neper -trimpath -ldflags='-s -w' -o build/neper/engine.wasm ./engine/cmd/wasm
 """
@@ -83,7 +100,7 @@ run = "rm -rf dist build web/elm-stuff"
 
 [tasks.test]
 description = "Run the tests of the engine and of the interface"
-depends = ["test:go", "test:elm"]
+depends = ["test:go", "test:elm", "test:lobby"]
 
 [tasks."test:go"]
 description = "Test the engine"
@@ -93,6 +110,20 @@ run = "go test ./..."
 description = "Test the interface"
 dir = "web"
 run = "elm-test"
+
+[tasks."test:lobby"]
+description = "Test what the lobby answers to the interface of astrum"
+depends = ["deps"]
+dir = "web/lobby"
+run = """
+perl -ne '
+  BEGIN { print "module AstrumPorts exposing (asked, received)\\n" }
+  push @{$+{type} =~ /Cmd msg$/ ? \\@asked : \\@received}, $+{name} if /^port (?<name>\\w+) : (?<type>.*)$/;
+  sub names { "\\n\\n$_[0] : List String\\n$_[0] =\\n    [ " . join("\\n    , ", map { "\\"$_\\"" } @{$_[1]}) . "\\n    ]\\n" }
+  END { print names("asked", \\@asked), names("received", \\@received) }
+' ../../dependencies/astrum/src/Ports.elm > tests/AstrumPorts.elm
+elm-test
+"""
 
 [tasks."test:e2e"]
 description = "Test the client in browsers (once: npx playwright install)"
@@ -191,7 +222,7 @@ node web/bench/client-browsers.js http://127.0.0.1:4174/ "$MAP" "$TURN"
 
 [tasks.format]
 description = "Format all the code"
-run = ["golangci-lint fmt", "elm-format --yes web/src web/bench web/tests"]
+run = ["golangci-lint fmt", "elm-format --yes web/src web/bench web/tests web/lobby/src web/lobby/tests"]
 
 [tasks.lint]
 description = "Check all the code"
@@ -203,7 +234,7 @@ run = ["golangci-lint run", "GOOS=js GOARCH=wasm golangci-lint run ./engine/cmd/
 
 [tasks."lint:elm"]
 description = "Check the interface"
-run = "elm-format --validate web/src web/bench web/tests"
+run = "elm-format --validate web/src web/bench web/tests web/lobby/src web/lobby/tests"
 
 # ===========================================================================
 # CHANGELOG AND RELEASES

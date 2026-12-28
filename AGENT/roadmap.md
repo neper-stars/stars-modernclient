@@ -158,8 +158,10 @@ N3, N5 and A4. Details in lobby.md.
 
 **5a, lobby**
 
-- [ ] Table of all ports of astrum, and the test that checks it.
-- [ ] `ports-web.js`: sign in and sessions first, then races and rules, managers, administrators.
+- [x] Table of all ports of astrum, and the test that checks it.
+- [x] `web/lobby`, in Elm: account, sessions, races, rules, managers, administrators.
+- [ ] Served by neper, tried with a real one.
+- [ ] Notifications (N2).
 - [ ] Race builder in the engine.
 
 **5b, playing**

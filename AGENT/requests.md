@@ -51,4 +51,4 @@ run before its build, or `/play/` answers 404. astrum does not depend on the oth
 |---|---------|-----|-----------|
 | A1 | Open the client, connected to neper. **Done** on the branch `play` of astrum: button "Play" of a session | Desktop application for neper (decision 12) | Phase 2 |
 | A2 | Remove what only serves the original game: game directories, file monitor, Wine and ntvdm | Decision 13. In a new major version | When the client can play |
-| A4 | A flag at start for the browser host, that hides the list of servers, and until A2 what serves the original game | Use the same Elm code in neper (lobby.md) | Phase 5a |
+| A4 | **Done** on the branch `browser-host` of astrum. A flag at start for the browser host, that hides the list of servers, and until A2 what serves the original game | Use the same Elm code in neper (lobby.md) | Phase 5a |

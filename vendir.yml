@@ -1,0 +1,14 @@
+apiVersion: vendir.k14s.io/v1alpha1
+kind: Config
+directories:
+  - path: dependencies/astrum
+    contents:
+      - path: .
+        # When astrum has a release with the flag inBrowser, take it from there:
+        # git: { url: https://github.com/neper-stars/astrum, ref: v... } and newRootPath: frontend
+        directory:
+          path: ../astrum/frontend
+        includePaths:
+          - src/**/*
+          - styles/**/*
+          - static/icons/**/*

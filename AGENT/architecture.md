@@ -153,7 +153,7 @@ web/src/          Elm
 web/js/           bridge.js, engine.js, host/{neper,file}.js
 web/styles/       Tailwind + daisyUI, themes
 web/icons/        icons from game-icons.net
-lobby/            ports-web.js and its page (the Elm code comes from astrum, in dependencies/)
+web/lobby/        page of the lobby, in Elm: answers the interface of astrum (in dependencies/)
 web/tests/        elm-test, with the JSON examples made by the engine
 tests/e2e/        Playwright, with the file adapter
 tools/release/    same release tool as neper and astrum

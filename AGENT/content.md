@@ -39,7 +39,8 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   warnings before the submission.
 - 2026-12-27: phase 3 done: a robot played 50 years with the interface (`mise r test:game`). Next: phase 4.
 - 2026-12-28: phase 4: the ship and starbase designer, the battle plans, the relations, the messages to players and
-  the battle viewer are there. Next: phase 5.
+  the battle viewer are there.
+- 2026-12-28: phase 5: the lobby runs in a browser with a simulated neper. Next: neper serves it.
 
 ## Decisions
 
@@ -85,6 +86,9 @@ Decided by the user:
     makes the original client ask for it before it shows a turn: the file is readable without it. With neper, signing in
     says who the player is, and the server gives them only their own turns. So there is no "Change Password", and
     the client does not ask for the password of a file.
+
+16. **Elm for everything** (user, 2026-12-28), the lobby too. JavaScript only links what Elm cannot reach, and
+    decides nothing.
 
 ## Rules
 

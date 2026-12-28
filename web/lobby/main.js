@@ -1,0 +1,59 @@
+// Links the two Elm programs of the page: the interface of astrum (Main) and what answers it (Lobby).
+// No decision is taken here: that is for Elm.
+const zoomKey = "stars-modernclient.lobby-zoom";
+const showZoom = (level) => document.documentElement.style.setProperty("--zoom-level", level);
+
+let zoom = 100;
+try {
+  zoom = Number(localStorage.getItem(zoomKey)) || zoom;
+} catch (error) {
+  console.warn("The zoom cannot be read:", error);
+}
+showZoom(zoom);
+
+const server = new URL("../..", document.baseURI).href.replace(/\/$/, "");
+const lobby = globalThis.Elm.Lobby.init({ flags: { server, zoom } });
+const ask = (port, data) => lobby.ports.question.send({ port, data });
+
+const tasks = {
+  log: (text) => console.debug(text),
+  clearSelection: () => getSelection().removeAllRanges(),
+  copy: (text) => navigator.clipboard.writeText(text).catch((error) => console.error("Failed to copy:", error)),
+  zoom(level) {
+    showZoom(level);
+    try {
+      localStorage.setItem(zoomKey, level);
+    } catch (error) {
+      console.warn("The zoom cannot be saved:", error);
+    }
+  },
+};
+lobby.ports.browser.subscribe(({ task, value }) => tasks[task](value));
+
+const waiting = new Map(); // questions of the frame that plays the turns
+let last = 0;
+
+lobby.ports.answer.subscribe(({ port, data }) => {
+  if (port === "tokenReceived") {
+    waiting.get(data.id)?.(data);
+    waiting.delete(data.id);
+  } else {
+    page.ports[port]?.send(data);
+  }
+});
+
+const page = globalThis.Elm.Main.init({ node: document.getElementById("app"), flags: { inBrowser: true } });
+for (const [port, { subscribe }] of Object.entries(page.ports)) {
+  subscribe?.((data) => ask(port, data ?? null));
+}
+
+// The page that plays the turns, and no other, gets tokens (web/js/host/frame.js)
+addEventListener("message", ({ data, origin, source }) => {
+  const frame = document.getElementById("stars-browser-iframe");
+  if (data?.type !== "stars-modernclient:token" || origin !== location.origin || source !== frame?.contentWindow) {
+    return;
+  }
+  last += 1;
+  waiting.set(last, ({ ok, error }) => source.postMessage({ type: data.type, id: data.id, token: ok, error }, origin));
+  ask("getToken", { id: last });
+});

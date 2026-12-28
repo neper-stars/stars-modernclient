@@ -14,19 +14,34 @@ JavaScript file, `static/js/ports.js`, calls Go. So the web version is:
 ```
 astrum/frontend/src (Elm) + styles (SCSS)      the same in both
         │ same ports, same JSON
-        ├── ports.js      → Wails → Go         desktop (exists)
-        └── ports-web.js  → neper's HTTP API   browser (to write)
-                          → engine.wasm        race builder
+        ├── ports.js              → Wails → Go         desktop (exists)
+        └── web/lobby, in Elm too → neper's HTTP API   browser
+                                  → engine.wasm        race builder
 ```
+
+`web/lobby/src/Lobby.elm` is a second Elm program of the page, without a view (`Platform.worker`). It answers the ports
+of the interface: HTTP calls, tokens, conversion of the JSON, files, archives. **No logic is written in JavaScript**
+(decision 16): `web/lobby/main.js` carries the questions and the answers from one program to the other, and links what
+Elm cannot reach (clipboard, `localStorage`, messages of the frame that plays the turns).
+
+| Module | Does |
+|--------|------|
+| `Lobby` | The program: who is signed in, tokens, answers |
+| `Lobby.Table` | All the ports of astrum, and what each one does or why it does nothing |
+| `Lobby.Api` | HTTP calls and their problems |
+| `Lobby.Account`, `Sessions`, `Races`, `Turns` | What `app_*.go` of astrum do |
+
+Two Elm programs compiled together share the list of ports: each one has them all, also those of the other.
 
 A copy would drift from astrum with each release. With shared code, a new screen of astrum reaches the
 web too, and a missing port shows up in a test.
 
 Needed in astrum (request A4): a flag at start telling that the host is a browser, to hide what has no
 meaning there. The shared Elm code and its SCSS stay in astrum (decision 6): vendir fetches a pinned
-version here, and only `ports-web.js` and its page are written in this repository.
+version here, and only `web/lobby` is written in this repository. The race icons of astrum are not fetched, because
+they look like the pictures of the original game: to decide with the race builder.
 
-`ports-web.js` must give the same JSON as the Go functions of astrum (`app_*.go`), which transform the
+`web/lobby` must give the same JSON as the Go functions of astrum (`app_*.go`), which transform the
 answers of neper. Write it from these functions, not from the API description alone.
 
 ## What becomes of each group of ports
@@ -56,7 +71,9 @@ version of the original Stars! is not kept (decision 13).
 
 ## Not forgetting anything
 
-- [ ] A table of all ports of `Ports.elm`: done, hidden, or replaced. Generated from the file; a test
+- [x] A table of all ports of `Ports.elm`: done, hidden, or replaced (`Lobby.Table`). `mise r test:lobby`
       fails when astrum adds a port that the table does not know.
-- [ ] Each dialog of `Model.elm` (`type Dialog`) opened once in the end to end tests, against a test neper.
+- [x] Each dialog of `Model.elm` (`type Dialog`) opened once in the end to end tests (`tests/e2e/lobby.spec.js`), with
+      a simulated neper. Not yet: the race builder.
+- [ ] The same against a real neper.
 - [ ] Side by side comparison with astrum, for a player, a session manager and an administrator.
