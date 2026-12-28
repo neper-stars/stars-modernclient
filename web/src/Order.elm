@@ -7,6 +7,7 @@ changes: the last one for the same subject is enough.
 import Format
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
+import Map.Object as Object
 import Orders
 import Strategies
 import Turn exposing (Blueprint, Cargo, Minerals, PacketTarget, PlanetId(..), QueueItem, Relation(..), Relationship, Strategy, Target, Task, Turn)
@@ -349,12 +350,28 @@ describe nameOf turn order =
 
         TransferCargo { fleet, with, load } ->
             let
-                other =
-                    if with.kind == Turn.ToPlanet then
-                        name (PlanetId with.number)
+                isIt one =
+                    one.owner == with.owner && one.number == with.number
 
-                    else
-                        nameOfFleet { owner = with.owner, number = with.number }
+                inSpace toObject =
+                    List.filter isIt >> List.head >> Maybe.map (toObject >> Object.name turn) >> Maybe.withDefault "Unknown"
+
+                other =
+                    case with.kind of
+                        Turn.ToPlanet ->
+                            name (PlanetId with.number)
+
+                        Turn.ToSpace ->
+                            "Deep Space"
+
+                        Turn.ToPacket ->
+                            inSpace Object.Packet turn.packets
+
+                        Turn.ToSalvage ->
+                            inSpace Object.Salvage turn.salvages
+
+                        _ ->
+                            nameOfFleet { owner = with.owner, number = with.number }
             in
             ( fleetName fleet, cargoLines other load )
 

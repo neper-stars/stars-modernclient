@@ -50,6 +50,8 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
 - 2026-12-28: step 1 done: the command pane is made of tiles in two columns, that the player moves and collapses (`Tiles.elm`, `Drag.elm`).
 - 2026-12-28: step 2 done: the three window layouts, with borders that move (`Layout.elm`, `ViewMenu.elm`, and the places of the panes in
   `styles/main.css`). The user has not looked at steps 1 and 2 yet.
+- 2026-12-29: step 3 done: jettison, minerals of salvages and packets, and transfers of any size. It needs houston after v0.14.0:
+  `go.mod` has a `replace`, to remove when houston is released (CI fails until then).
 
 ## Decisions
 

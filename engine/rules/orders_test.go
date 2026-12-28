@@ -222,3 +222,47 @@ func TestShips(t *testing.T) {
 		require.ErrorIs(t, err, game.ErrInvalidOrder, name)
 	}
 }
+
+func TestTransferInSpace(t *testing.T) {
+	turn := small()
+	place := at(1500)
+	turn.Fleets[0].Point, turn.Fleets[1].Point = place, place
+	turn.Packets = []game.Packet{{Point: at(1600), Owner: 1, Number: 7, Minerals: game.Minerals{Ironium: 50}, Capacity: 50}}
+	load := func(kind game.TargetKind, place game.Point, owner, number int, cargo game.Cargo) game.Order {
+		return game.Order{Transfer: &game.CargoTransfer{Fleet: 0, With: game.Target{Kind: kind, Owner: owner, Number: number, Point: place}, Load: cargo}}
+	}
+	ironium := func(amount int) game.Cargo { return game.Cargo{Minerals: game.Minerals{Ironium: amount}} }
+	jettison := func(cargo game.Cargo) game.Order { return load(game.TargetSpace, place, 0, 0, cargo) }
+
+	changes := preview(t, turn, jettison(game.Cargo{Minerals: game.Minerals{Ironium: -8}, Colonists: -500, Fuel: -50}), jettison(ironium(3)))
+	assert.Equal(t, game.Cargo{Minerals: game.Minerals{Ironium: 5, Boranium: 5}, Colonists: 1500, Fuel: 150}, *changes.Fleets[0].Cargo)
+	assert.Equal(t, []game.Jettisoned{{Point: place, Cargo: game.Cargo{Minerals: game.Minerals{Ironium: 5}, Colonists: 500, Fuel: 50}}}, changes.Jettisoned)
+	assert.Empty(t, turn.Jettisoned, "the turn stays as it is")
+
+	wrong := func(name string, orders ...game.Order) {
+		t.Helper()
+		_, err := rules.Preview(turn, orders)
+		require.ErrorIs(t, err, game.ErrInvalidOrder, name)
+	}
+	wrong("more than was thrown", jettison(ironium(-3)), jettison(ironium(4)))
+	wrong("fuel", jettison(game.Cargo{Fuel: -10}), jettison(game.Cargo{Fuel: 10}))
+	wrong("more than it has", jettison(ironium(-11)))
+	wrong("somewhere else", load(game.TargetSpace, at(1501), 0, 0, ironium(-1)))
+	wrong("a packet far away", load(game.TargetPacket, at(1600), 1, 7, ironium(1)))
+
+	turn.Salvages = []game.Salvage{{Point: place, Owner: 1, Number: 3, Minerals: game.Minerals{Ironium: 25}, Capacity: 30}}
+	salvage := func(cargo game.Cargo) game.Order { return load(game.TargetSalvage, place, 1, 3, cargo) }
+	changes = preview(t, turn, salvage(ironium(20)), salvage(ironium(-1)))
+	assert.Equal(t, 29, changes.Fleets[0].Cargo.Ironium)
+	assert.Equal(t, 6, changes.Salvages[0].Minerals.Ironium)
+	assert.Equal(t, 25, turn.Salvages[0].Minerals.Ironium, "the turn stays as it is")
+	wrong("more than there is", salvage(ironium(26)))
+	wrong("more than there is room for", salvage(ironium(-6)))
+	wrong("fuel", salvage(game.Cargo{Fuel: -1}))
+	wrong("colonists", salvage(game.Cargo{Colonists: -100}))
+	wrong("another one", load(game.TargetPacket, place, 1, 3, ironium(1)))
+	wrong("there are minerals in space", jettison(ironium(-1)))
+
+	turn.Fleets[0].Point = at(1000)
+	wrong("at a planet", load(game.TargetSpace, at(1000), 0, 0, ironium(-1)))
+}

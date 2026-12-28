@@ -225,3 +225,26 @@ func TestCompileDoesNotSteal(t *testing.T) {
 	}
 	require.Fail(t, "no fleet at a planet of somebody else")
 }
+
+// The host would create what was not thrown away.
+func TestCompileJettison(t *testing.T) {
+	universe, data := read(t, "map", "game.xy"), read(t, "map", "game.m1")
+	turn, err := legacy.Load(universe, data, nil)
+	require.NoError(t, err)
+	i := slices.IndexFunc(turn.Fleets, func(f game.Fleet) bool { return f.Name == "Medium Freighter #2" })
+	require.GreaterOrEqual(t, i, 0)
+	f := turn.Fleets[i]
+	jettison := func(load game.Cargo) game.Order {
+		return game.Order{Transfer: &game.CargoTransfer{Fleet: f.Number, With: game.Target{Kind: game.TargetSpace, Point: f.Point}, Load: load}}
+	}
+	_, err = legacy.Compile(universe, data, []game.Order{jettison(game.Cargo{Colonists: -500, Fuel: -5}), jettison(game.Cargo{Colonists: 500})})
+	require.NoError(t, err)
+	for name, orders := range map[string][]game.Order{
+		"never thrown": {jettison(game.Cargo{Colonists: 100})},
+		"more":         {jettison(game.Cargo{Colonists: -500}), jettison(game.Cargo{Colonists: 600})},
+		"fuel":         {jettison(game.Cargo{Fuel: -5}), jettison(game.Cargo{Fuel: 5})},
+	} {
+		_, err = legacy.Compile(universe, data, orders)
+		assert.ErrorIs(t, err, game.ErrInvalidOrder, name)
+	}
+}

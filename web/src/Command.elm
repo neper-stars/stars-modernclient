@@ -42,6 +42,7 @@ type alias Config msg =
     , fleets :
         Maybe
             { cargo : Fleet -> Object -> msg
+            , jettison : Fleet -> msg
             , gift : Planet -> Fleet -> msg
             , ships : Fleet -> Maybe Fleet -> msg
             , splitAll : Fleet -> msg
@@ -338,7 +339,15 @@ fleetTile config turn fleet orders cargo wanted =
                         ]
 
                 Nothing ->
-                    { title = "In Deep Space", main = False, content = text "" }
+                    let
+                        isEmpty =
+                            Object.at fleet.position turn |> List.any Object.isMinerals |> not
+                    in
+                    tile "In Deep Space"
+                        [ config.fleets
+                            |> Maybe.map (\{ jettison } -> actions [ action "Jettison" (only isEmpty (jettison fleet)) ])
+                            |> Maybe.withDefault (text "")
+                        ]
 
         Tiles.Waypoints ->
             tile "Fleet Waypoints" [ waypoints config turn fleet orders cargo ]
@@ -625,7 +634,7 @@ fleetsHere : Config msg -> Turn -> Object -> List (Html msg)
 fleetsHere config turn object =
     let
         fleets =
-            Object.at (Object.position object) turn |> List.filter (\other -> other /= object && Object.isFleet other)
+            Object.at (Object.position object) turn |> List.filter (\other -> other /= object && (Object.isFleet other || (Object.isFleet object && Object.isMinerals other)))
 
         chosen =
             case List.filter (\other -> Maybe.map (Object.same other) config.other == Just True) fleets of

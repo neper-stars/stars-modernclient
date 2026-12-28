@@ -186,10 +186,12 @@ func (r reader) objects(turn *game.Turn) {
 			})
 		case o.IsPacket():
 			turn.Packets = append(turn.Packets, game.Packet{
-				Point: place, Owner: o.Owner, Number: o.Number, Warp: o.PacketWarp, Destination: o.DestinationPlanetID, Minerals: minerals(o),
+				Point: place, Owner: o.Owner, Number: o.Number, Warp: o.PacketWarp, Destination: o.DestinationPlanetID, Minerals: minerals(o), Capacity: capacity(o),
 			})
 		case o.IsSalvage:
-			turn.Salvages = append(turn.Salvages, game.Salvage{Point: place, Owner: o.Owner, Number: o.Number, Minerals: minerals(o)})
+			turn.Salvages = append(turn.Salvages, game.Salvage{
+				Point: place, Owner: o.Owner, Number: o.Number, Minerals: minerals(o), Capacity: capacity(o),
+			})
 		case o.IsWormhole():
 			turn.Wormholes = append(turn.Wormholes, game.Wormhole{Point: place, Owner: o.Owner, Number: o.Number, Destination: r.destination(o, all)})
 		case o.IsTrader():
@@ -201,6 +203,11 @@ func (r reader) objects(turn *game.Turn) {
 
 func minerals(o *store.ObjectEntity) game.Minerals {
 	return game.Minerals{Ironium: o.Ironium, Boranium: o.Boranium, Germanium: o.Germanium}
+}
+
+// capacity is in tens of kT in the files (ChgCargo in ship.c).
+func capacity(o *store.ObjectEntity) int {
+	return 10 * o.PacketMaxWeight
 }
 
 // destination is nil until the player went through the wormhole: the game shows

@@ -126,6 +126,7 @@ func load(universe, turn []byte, past func(*blocks.FileHeader) (history, error))
 		Minefields:      []game.Minefield{},
 		Packets:         []game.Packet{},
 		Salvages:        []game.Salvage{},
+		Jettisoned:      []game.Jettisoned{},
 		Wormholes:       []game.Wormhole{},
 		Traders:         []game.Trader{},
 		Scanners:        r.scanners(),

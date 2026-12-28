@@ -75,6 +75,16 @@ suite =
                 in
                 List.map (Order.encode >> Encode.encode 0 >> Decode.decodeString Order.decoder) orders
                     |> Expect.equal [ Ok (Order.TransferCargo { fleet = 1, with = planet.with, load = amounts 0 -400 0 }) ]
+        , test "in deep space: throws anything away, and takes back what is there but not the fuel" <|
+            \() ->
+                inSpace (\_ turn -> turn) Cargo.jettison
+                    |> Expect.equal [ Just ( "Deep Space", [ { least = -10, most = 0 }, { least = -10, most = 4 } ] ) ]
+        , test "no jettison where there is a salvage" <|
+            \() -> inSpace (\place turn -> { turn | salvages = [ salvage place ] }) Cargo.jettison |> Expect.equal [ Nothing ]
+        , test "a salvage gives its minerals, and has little room" <|
+            \() ->
+                inSpace (\_ turn -> turn) (\turn fleet -> Cargo.init turn fleet (Object.Salvage (salvage fleet.position)))
+                    |> Expect.equal [ Just ( "Salvage", [ { least = 0, most = 0 }, { least = -5, most = 15 } ] ) ]
         , test "a planet only gives minerals, to the fleets of others" <|
             \() ->
                 case Decode.decodeString Turn.decoder Example.turn of
@@ -125,6 +135,32 @@ withOther cargo =
                 |> List.filter (\fleet -> fleet.owner == turn.player && (fleet.orders |> Maybe.map (.cargoCapacity >> (<) 20) |> Maybe.withDefault False))
                 |> List.take 1
                 |> List.map (\fleet -> Cargo.init turn { fleet | cargo = Just (amounts 10 0 10) } (Object.Fleet { fleet | owner = turn.player + 1, cargo = cargo, orders = Nothing }))
+
+        Err _ ->
+            []
+
+
+salvage : Turn.Point -> Turn.Salvage
+salvage place =
+    { position = place, owner = 1, number = 3, minerals = { ironium = 15, boranium = 0, germanium = 0 }, capacity = 20 }
+
+
+{-| The name of the other side and the limits of the fuel and of the ironium, for a fleet that has 10kT and 10mg where 4kT
+and 5mg were thrown away.
+-}
+inSpace : (Turn.Point -> Turn.Turn -> Turn.Turn) -> (Turn.Turn -> Turn.Fleet -> Maybe State) -> List (Maybe ( String, List { least : Int, most : Int } ))
+inSpace with open =
+    case Decode.decodeString Turn.decoder Example.turn of
+        Ok turn ->
+            let
+                place =
+                    { x = 1, y = 1 }
+            in
+            turn.fleets
+                |> List.filter (\fleet -> fleet.owner == turn.player && (fleet.orders |> Maybe.map (.cargoCapacity >> (<) 30) |> Maybe.withDefault False))
+                |> List.take 1
+                |> List.map (\fleet -> open (with place { turn | jettisoned = [ { position = place, cargo = amounts 4 0 5 } ] }) { fleet | position = place, cargo = Just (amounts 10 0 10) })
+                |> List.map (Maybe.map (\one -> ( one.right.name, [ Cargo.limits Fuel one, Cargo.limits Ironium one ] )))
 
         Err _ ->
             []

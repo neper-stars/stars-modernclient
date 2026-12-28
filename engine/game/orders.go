@@ -193,7 +193,8 @@ type Rename struct {
 	Name  string `json:"name"`
 }
 
-// CargoTransfer moves cargo between a fleet and a planet or another fleet at the same place.
+// CargoTransfer moves cargo between a fleet and a planet, another fleet, a mineral packet or a salvage at the same place.
+// With a TargetSpace, the fleet throws it away.
 type CargoTransfer struct {
 	Fleet int    `json:"fleet"`
 	With  Target `json:"with"`

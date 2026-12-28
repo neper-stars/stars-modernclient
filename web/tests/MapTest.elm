@@ -184,6 +184,7 @@ suite =
                                     , warp = 7
                                     , destination = planet.id
                                     , minerals = { ironium = 1, boranium = 2, germanium = 3 }
+                                    , capacity = 6
                                     }
                                     |> Object.motion turn
                                     |> Expect.equal (Just { warp = 7, course = { x = 0.6, y = -0.8 } })

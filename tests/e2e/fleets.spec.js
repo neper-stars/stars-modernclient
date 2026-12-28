@@ -158,3 +158,25 @@ test("a thief takes the minerals that its scanner shows", async ({ page }) => {
   await expect(summary).toContainText(/Ironium\s*40\s*kT/);
   await expect(summary).not.toContainText("Colonists");
 });
+
+test("cargo is thrown away in deep space, and taken back", async ({ page }) => {
+  const { command, orders, pane, tile, value } = await openTurn(page, "map/game.xy", "map/game.m1");
+  const dialog = page.getByRole("dialog");
+  await command("Fleets", "Medium Freighter #2");
+  await expect(value("Colonists")).toHaveText("210kT");
+  await tile("In Deep Space").getByRole("button", { name: "Jettison" }).click();
+  await expect(dialog).toContainText("Deep Space");
+  await dialog.getByRole("slider", { name: "Colonists" }).fill("50");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(value("Colonists")).toHaveText("160kT");
+  await orders(1);
+
+  await pane.getByRole("button", { name: "Jettison" }).click();
+  await expect(dialog.getByLabel("Colonists of Deep Space")).toHaveText("50kT");
+  await dialog.getByRole("button", { name: "<- Colonists" }).click();
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(value("Colonists")).toHaveText("161kT");
+  await page.getByRole("button", { name: "Orders (2)" }).click();
+  await expect(dialog).toContainText("Colonists: 50kT -> Deep Space");
+  await expect(dialog).toContainText("Colonists: 1kT <- Deep Space");
+});

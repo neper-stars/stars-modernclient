@@ -34,6 +34,7 @@ func clone(turn *game.Turn) *game.Turn {
 			p.Economy.Queue, p.Economy.Products = slices.Clone(p.Economy.Queue), slices.Clone(p.Economy.Products)
 		}
 	}
+	after.Packets, after.Salvages, after.Jettisoned = slices.Clone(turn.Packets), slices.Clone(turn.Salvages), slices.Clone(turn.Jettisoned)
 	after.Fleets = slices.Clone(turn.Fleets)
 	for i := range after.Fleets {
 		f := &after.Fleets[i]
@@ -188,6 +189,27 @@ func (w *world) transfer(t *game.CargoTransfer) error {
 				return err
 			}
 		}
+	case game.TargetSpace:
+		if t.With.Point != f.Point || !w.isEmpty(f.Point) {
+			return errors.New("cargo is only thrown away in deep space")
+		}
+		if load.Fuel > 0 {
+			return errors.New("fuel that was thrown away is lost")
+		}
+		other = w.jettisoned(f.Point)
+	case game.TargetPacket, game.TargetSalvage:
+		minerals, capacity := w.mineralsInSpace(t.With, f.Point)
+		if minerals == nil {
+			return errors.New("transfer of cargo with something far away")
+		}
+		if load.Colonists != 0 || load.Fuel != 0 {
+			return errors.New("only minerals are in space")
+		}
+		other.Minerals = *minerals
+		if after := plus(*other, negative(load)); weight(&after) > max(capacity, weight(other)) {
+			return errors.New("more minerals than there is room for")
+		}
+		defer func() { *minerals = other.Minerals }()
 	default:
 		return fmt.Errorf("transfer of cargo with %q", t.With.Kind)
 	}
@@ -203,6 +225,40 @@ func (w *world) transfer(t *game.CargoTransfer) error {
 	}
 	*f.Cargo = plus(*f.Cargo, load)
 	return nil
+}
+
+// isEmpty is true without a planet nor minerals: like in the original, a fleet uses those instead of throwing its cargo away.
+func (w *world) isEmpty(place game.Point) bool {
+	return w.planets[place] == nil &&
+		!slices.ContainsFunc(w.Packets, func(p game.Packet) bool { return p.Point == place }) &&
+		!slices.ContainsFunc(w.Salvages, func(s game.Salvage) bool { return s.Point == place })
+}
+
+func (w *world) jettisoned(place game.Point) *game.Cargo {
+	i := slices.IndexFunc(w.Jettisoned, func(j game.Jettisoned) bool { return j.Point == place })
+	if i < 0 {
+		i = len(w.Jettisoned)
+		w.Jettisoned = append(w.Jettisoned, game.Jettisoned{Point: place})
+	}
+	return &w.Jettisoned[i].Cargo
+}
+
+// mineralsInSpace returns nil if this packet or salvage is not there.
+func (w *world) mineralsInSpace(t game.Target, place game.Point) (minerals *game.Minerals, capacity int) {
+	if t.Kind == game.TargetPacket {
+		for i := range w.Packets {
+			if p := &w.Packets[i]; p.Owner == t.Owner && p.Number == t.Number && p.Point == place {
+				return &p.Minerals, p.Capacity
+			}
+		}
+		return nil, 0
+	}
+	for i := range w.Salvages {
+		if s := &w.Salvages[i]; s.Owner == t.Owner && s.Number == t.Number && s.Point == place {
+			return &s.Minerals, s.Capacity
+		}
+	}
+	return nil, 0
 }
 
 func (w *world) gift(g *game.Gift) error {

@@ -119,8 +119,8 @@ Exit: a player can follow a complete game without opening the original, except t
 - [x] Warnings before the submission (`Warnings.elm`): tasks that cannot be done, not enough fuel for the next flight,
       dangerous stargates, and packets that our planets cannot catch.
 
-Not in the orders yet: cargo thrown away in space or taken from packets and salvage, and transfers of more than
-32 767 kT at once (step 3 of interface.md).
+Cargo thrown away in space or taken from packets and salvage, and transfers of more than 32 767 kT at once came with
+step 3 of interface.md.
 
 Exit: a complete game of 50 years against computer players, played only with this client. After each
 turn, a tool compares the orders with their effect. **Checked** (2026-12-27) with `mise r test:game`: about 9 000

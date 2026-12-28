@@ -367,3 +367,47 @@ func smallestHold(t *testing.T, turn *game.Turn) game.Fleet {
 	require.NotNil(t, found)
 	return *found
 }
+
+// Two fleets go to deep space. One is scrapped there, and the other one takes its minerals, then throws some away.
+func TestCargoInSpace(t *testing.T) {
+	p := newParty(t, "engine")
+	home := planet(t, p.turn(t), homeworld)
+	place := game.Point{X: home.X + 60, Y: home.Y}
+	space := game.Target{Kind: game.TargetSpace, Point: place}
+	fly := func(fleet int) game.Order {
+		return game.Order{Route: &game.Route{Fleet: fleet, Legs: []game.Leg{{To: space, Warp: 8}}}}
+	}
+	transfer := func(with game.Target, load game.Cargo) game.Order {
+		return game.Order{Transfer: &game.CargoTransfer{Fleet: freighter, With: with, Load: load}}
+	}
+	turn := p.play(t, transfer(game.Target{Kind: game.TargetPlanet, Number: homeworld}, game.Cargo{Colonists: 3000}), fly(freighter), fly(destroyer))
+	require.Equal(t, place, fleet(turn, freighter).Point)
+	turn = p.play(t, game.Order{Route: &game.Route{Fleet: destroyer, Here: &game.Task{Kind: game.TaskScrap}, Legs: []game.Leg{}}})
+	require.Len(t, turn.Salvages, 1)
+	salvage := turn.Salvages[0]
+	require.Equal(t, place, salvage.Point)
+	require.Greater(t, salvage.Minerals.Ironium, 3)
+
+	check := func(orders ...game.Order) *game.Turn {
+		promised, err := rules.Preview(p.turn(t), orders)
+		require.NoError(t, err)
+		after := p.play(t, orders...)
+		require.Len(t, promised.Fleets, 1)
+		assert.Equal(t, promised.Fleets[0].Cargo.Minerals, fleet(after, freighter).Cargo.Minerals)
+		assert.Equal(t, promised.Fleets[0].Cargo.Colonists, fleet(after, freighter).Cargo.Colonists)
+		return after
+	}
+	from := game.Target{Kind: game.TargetSalvage, Owner: salvage.Owner, Number: salvage.Number}
+	turn = check(transfer(from, game.Cargo{Minerals: game.Minerals{Ironium: 3}}))
+	assert.Equal(t, 3, fleet(turn, freighter).Cargo.Ironium)
+	for range 5 {
+		if len(turn.Salvages) == 0 {
+			break
+		}
+		turn = p.play(t) // minerals in space are lost with time
+	}
+	require.Empty(t, turn.Salvages)
+	turn = check(transfer(space, game.Cargo{Minerals: game.Minerals{Ironium: -3}, Colonists: -1000}), transfer(space, game.Cargo{Minerals: game.Minerals{Ironium: 1}}))
+	assert.Equal(t, 1, fleet(turn, freighter).Cargo.Ironium)
+	assert.Equal(t, 2000, fleet(turn, freighter).Cargo.Colonists)
+}

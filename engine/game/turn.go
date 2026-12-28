@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 29
+const Schema = 30
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -38,9 +38,11 @@ type Turn struct {
 	Minefields      []Minefield     `json:"minefields"`
 	Packets         []Packet        `json:"packets"`
 	Salvages        []Salvage       `json:"salvages"`
-	Wormholes       []Wormhole      `json:"wormholes"`
-	Traders         []Trader        `json:"traders"`
-	Scanners        []Scanner       `json:"scanners"`
+	// Jettisoned is only what the orders of this year throw away.
+	Jettisoned []Jettisoned `json:"jettisoned"`
+	Wormholes  []Wormhole   `json:"wormholes"`
+	Traders    []Trader     `json:"traders"`
+	Scanners   []Scanner    `json:"scanners"`
 	// Messages are in the order that the player reads them.
 	Messages []Message `json:"messages"`
 	Battles  []Battle  `json:"battles"`
@@ -516,6 +518,10 @@ type Changes struct {
 	Relations       []Relationship `json:"relations"`   // all of them
 	Research        ResearchStatus `json:"research"`
 	Colonies        ColoniesPlan   `json:"colonies"`
+	// Packets, Salvages and Jettisoned are all of them.
+	Packets    []Packet     `json:"packets"`
+	Salvages   []Salvage    `json:"salvages"`
+	Jettisoned []Jettisoned `json:"jettisoned"`
 }
 
 // Buildable is something that a planet can add to its queue.
@@ -744,6 +750,7 @@ type Packet struct {
 	Warp        int      `json:"warp"`
 	Destination int      `json:"destination"` // the ID of a planet
 	Minerals    Minerals `json:"minerals"`
+	Capacity    int      `json:"capacity"` // in kT, with what it has
 }
 
 // Salvage is minerals that a fleet left in space.
@@ -752,6 +759,13 @@ type Salvage struct {
 	Owner    int      `json:"owner"` // of the fleet
 	Number   int      `json:"number"`
 	Minerals Minerals `json:"minerals"`
+	Capacity int      `json:"capacity"` // in kT, with what it has
+}
+
+// Jettisoned is what the fleets of the player threw away at a place this year. They can take it back, but not the fuel.
+type Jettisoned struct {
+	Point
+	Cargo Cargo `json:"cargo"`
 }
 
 // Wormhole is one end of a wormhole.

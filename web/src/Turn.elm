@@ -30,6 +30,7 @@ module Turn exposing
     , Goto(..)
     , Hull
     , Installations
+    , Jettisoned
     , Message
     , Minefield
     , Minerals
@@ -143,6 +144,7 @@ type alias Turn =
     , minefields : List Minefield
     , packets : List Packet
     , salvages : List Salvage
+    , jettisoned : List Jettisoned
     , wormholes : List Wormhole
     , traders : List Trader
     , scanners : List Scanner
@@ -858,6 +860,9 @@ type alias Changes =
     , relations : List Relationship
     , research : ResearchStatus
     , colonies : Colonies
+    , packets : List Packet
+    , salvages : List Salvage
+    , jettisoned : List Jettisoned
     }
 
 
@@ -1024,6 +1029,7 @@ type alias Packet =
     , warp : Int
     , destination : PlanetId
     , minerals : Minerals
+    , capacity : Int
     }
 
 
@@ -1032,6 +1038,15 @@ type alias Salvage =
     , owner : Int
     , number : Int
     , minerals : Minerals
+    , capacity : Int
+    }
+
+
+{-| What the fleets of the player threw away this year. They can take it back, but not the fuel.
+-}
+type alias Jettisoned =
+    { position : Point
+    , cargo : Cargo
     }
 
 
@@ -1097,6 +1112,9 @@ apply new turn =
         , diplomacy = { diplomacy | relations = new.relations }
         , planets = List.map (\one -> Dict.get (idOf one) planets |> Maybe.withDefault one) turn.planets
         , fleets = Dict.union fleets present |> Dict.values
+        , packets = new.packets
+        , salvages = new.salvages
+        , jettisoned = new.jettisoned
     }
 
 
@@ -1208,7 +1226,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    29
+    30
 
 
 decoder : Decoder Turn
@@ -1250,6 +1268,7 @@ turnDecoder =
         |> field "minefields" (Decode.list minefield)
         |> field "packets" (Decode.list packet)
         |> field "salvages" (Decode.list salvage)
+        |> field "jettisoned" (Decode.list jettisoned)
         |> field "wormholes" (Decode.list wormhole)
         |> field "traders" (Decode.list trader)
         |> field "scanners" (Decode.list scanner)
@@ -1274,6 +1293,9 @@ changes =
         |> field "relations" (Decode.list relationship)
         |> field "research" research
         |> field "colonies" colonies
+        |> field "packets" (Decode.list packet)
+        |> field "salvages" (Decode.list salvage)
+        |> field "jettisoned" (Decode.list jettisoned)
 
 
 colonies : Decoder Colonies
@@ -2286,22 +2308,29 @@ minefield =
 
 packet : Decoder Packet
 packet =
-    Decode.map6 Packet
+    Decode.map7 Packet
         point
         (Decode.field "owner" Decode.int)
         (Decode.field "number" Decode.int)
         (Decode.field "warp" Decode.int)
         (Decode.field "destination" (Decode.map PlanetId Decode.int))
         (Decode.field "minerals" minerals)
+        (Decode.field "capacity" Decode.int)
 
 
 salvage : Decoder Salvage
 salvage =
-    Decode.map4 Salvage
+    Decode.map5 Salvage
         point
         (Decode.field "owner" Decode.int)
         (Decode.field "number" Decode.int)
         (Decode.field "minerals" minerals)
+        (Decode.field "capacity" Decode.int)
+
+
+jettisoned : Decoder Jettisoned
+jettisoned =
+    Decode.map2 Jettisoned point (Decode.field "cargo" cargo)
 
 
 wormhole : Decoder Wormhole

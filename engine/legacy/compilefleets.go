@@ -289,7 +289,9 @@ func (c *compiler) transfer(t *game.CargoTransfer) error {
 	if err != nil {
 		return err
 	}
-	if t.With.Kind != game.TargetPlanet && t.With.Kind != game.TargetFleet {
+	switch t.With.Kind {
+	case game.TargetPlanet, game.TargetFleet, game.TargetPacket, game.TargetSalvage, game.TargetSpace:
+	default:
 		return fmt.Errorf("transfer of cargo with %q", t.With.Kind)
 	}
 	with, err := c.target(t.With)
@@ -309,8 +311,20 @@ func (c *compiler) transfer(t *game.CargoTransfer) error {
 		Ironium: t.Load.Ironium, Boranium: t.Load.Boranium, Germanium: t.Load.Germanium,
 		Colonists: t.Load.Colonists / peoplePerKT, Fuel: t.Load.Fuel,
 	}
-	if err := c.takeOnlyWhatIsAllowed(t.With, cargo); err != nil {
-		return err
+	switch t.With.Kind {
+	case game.TargetSpace:
+		if err := c.takeBackOnly(t.With.Point, cargo); err != nil {
+			return err
+		}
+		thrown := orders.Cargo{
+			Ironium: -cargo.Ironium, Boranium: -cargo.Boranium, Germanium: -cargo.Germanium, Colonists: -cargo.Colonists, Fuel: -cargo.Fuel,
+		}
+		return c.file.Jettison(t.Fleet, thrown)
+	case game.TargetPlanet, game.TargetFleet:
+		if err := c.takeOnlyWhatIsAllowed(t.With, cargo); err != nil {
+			return err
+		}
+	default: // the host gives no more than there is, to anybody
 	}
 	return c.file.TransferCargo(t.Fleet, with, cargo)
 }
@@ -358,6 +372,18 @@ func (c *compiler) takeOnlyWhatIsAllowed(with game.Target, cargo orders.Cargo) e
 		c.given[key] -= amount
 		if amount > 0 && c.given[key]+seen[i] < 0 {
 			return fmt.Errorf("the %s belongs to another player", cargoNames[i])
+		}
+	}
+	return nil
+}
+
+// takeBackOnly refuses to take from space more than what the player threw there: the host would create it.
+func (c *compiler) takeBackOnly(place game.Point, cargo orders.Cargo) error {
+	for i, amount := range []int{cargo.Ironium, cargo.Boranium, cargo.Germanium, cargo.Colonists, cargo.Fuel} {
+		key := gift{to: game.Target{Kind: game.TargetSpace, Point: place}, cargo: i}
+		c.given[key] -= amount
+		if amount > 0 && (i == blocks.CargoFuel || c.given[key] < 0) {
+			return fmt.Errorf("there is not so much %s in space", cargoNames[i])
 		}
 	}
 	return nil

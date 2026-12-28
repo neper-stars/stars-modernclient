@@ -234,6 +234,7 @@ type Msg
     | ChangeZipOrders Slots.Msg
     | AcceptZipOrders
     | OpenCargo Turn.Fleet Object
+    | OpenJettison Turn.Fleet
     | OpenGift Planet Turn.Fleet
     | ChangeCargo Cargo.Msg
     | OpenShips Turn.Fleet (Maybe Turn.Fleet)
@@ -750,6 +751,9 @@ update msg model =
 
         OpenCargo fleet object ->
             openFleetDialog msg fleet (\turn present -> Object.refresh turn object |> Maybe.andThen (Cargo.init turn present) |> Maybe.map CargoDialog) model
+
+        OpenJettison fleet ->
+            openFleetDialog msg fleet (\turn present -> Cargo.jettison turn present |> Maybe.map CargoDialog) model
 
         OpenGift planet fleet ->
             openFleetDialog msg fleet (\turn present -> Turn.planetWith planet.id turn |> Maybe.andThen (\now -> Cargo.ofPlanet turn now present) |> Maybe.map CargoDialog) model
@@ -1873,7 +1877,7 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                             , waypoint = waypoint
                             , production = ifOrders model game { change = OpenProduction, clear = \planet -> Give (Order.ChangeQueue planet.id []), packets = \planet target -> EditPlanet planet.id (SetPacketTarget target) }
                             , route = commandedFleet game |> Maybe.andThen (\{ number } -> ifOrders model game { edit = EditRoute number, zipOrders = ZipOrders.all settings.zipOrders, customize = OpenZipOrders })
-                            , fleets = ifOrders model game { cargo = OpenCargo, gift = OpenGift, ships = OpenShips, splitAll = SplitAll, merge = OpenMerge, rename = OpenRename, battlePlan = \{ number } plan -> Give (Order.UseBattlePlan { fleet = number, plan = plan }), battlePlans = .number >> Just >> OpenBattlePlans }
+                            , fleets = ifOrders model game { cargo = OpenCargo, jettison = OpenJettison, gift = OpenGift, ships = OpenShips, splitAll = SplitAll, merge = OpenMerge, rename = OpenRename, battlePlan = \{ number } plan -> Give (Order.UseBattlePlan { fleet = number, plan = plan }), battlePlans = .number >> Just >> OpenBattlePlans }
                             }
                             turn
                             object

@@ -1,7 +1,7 @@
-module Cargo exposing (Giver(..), Msg(..), State, init, limits, ofPlanet, orders, update, view)
+module Cargo exposing (Giver(..), Msg(..), State, init, jettison, limits, ofPlanet, orders, update, view)
 
-{-| The dialog where a fleet gives cargo to a planet or to another fleet, or takes it, and where a planet gives to a fleet of
-another player (TransferDlg in shipui.c of the
+{-| The dialog where a fleet gives cargo to a planet, to another fleet, to a mineral packet or to a salvage, or takes it, where
+it throws cargo away, and where a planet gives to a fleet of another player (TransferDlg in shipui.c of the
 original, with the limits of ChgCargo in ship.c).
 -}
 
@@ -15,7 +15,7 @@ import Order exposing (Order)
 import Orders
 import Pane
 import Route
-import Turn exposing (Cargo, CargoKind(..), Fleet, Planet, PlanetId, Target, Turn)
+import Turn exposing (Cargo, CargoKind(..), Fleet, Planet, PlanetId, Target, TargetKind(..), Turn)
 
 
 type Giver
@@ -109,8 +109,48 @@ init turn fleet object =
             else
                 Nothing
 
+        Object.Packet { minerals, capacity } ->
+            state { name = Object.name turn object, has = { none | minerals = minerals }, room = Just { cargo = capacity, fuel = 0 } } [ Ironium, Boranium, Germanium ]
+
+        Object.Salvage { minerals, capacity } ->
+            state { name = Object.name turn object, has = { none | minerals = minerals }, room = Just { cargo = capacity, fuel = 0 } } [ Ironium, Boranium, Germanium ]
+
         _ ->
             Nothing
+
+
+{-| Not at a planet, nor where there are minerals in space. What was thrown there this year can be taken back, but not the
+fuel.
+-}
+jettison : Turn -> Fleet -> Maybe State
+jettison turn fleet =
+    let
+        isMinerals object =
+            case object of
+                Object.Planet _ ->
+                    True
+
+                _ ->
+                    Object.isMinerals object
+
+        thrown =
+            turn.jettisoned |> List.filter (\one -> one.position == fleet.position) |> List.head |> Maybe.map .cargo |> Maybe.withDefault none
+    in
+    if Object.at fleet.position turn |> List.any isMinerals then
+        Nothing
+
+    else
+        fleetSide fleet
+            |> Maybe.map
+                (\left ->
+                    { from = FleetGives fleet.number
+                    , with = { kind = ToSpace, owner = 0, number = 0, position = fleet.position }
+                    , left = left
+                    , right = { name = "Deep Space", has = { thrown | fuel = 0 }, room = Nothing }
+                    , kinds = [ Fuel, Ironium, Boranium, Germanium, Colonists ]
+                    , load = none
+                    }
+                )
 
 
 {-| Only to a fleet of another player: ours take the cargo of our planets themselves.

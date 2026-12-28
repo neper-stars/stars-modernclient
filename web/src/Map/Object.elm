@@ -1,4 +1,4 @@
-module Map.Object exposing (Object(..), all, at, command, first, isFleet, isOf, isPlanet, motion, name, near, next, position, refresh, same)
+module Map.Object exposing (Object(..), all, at, command, first, isFleet, isMinerals, isOf, isPlanet, motion, name, near, next, position, refresh, same)
 
 {-| What can be selected on the map.
 -}
@@ -136,7 +136,7 @@ refresh turn object =
                     List.filter isFleet others ++ others |> List.head
 
         _ ->
-            Just object
+            all turn |> List.filter (same object) |> List.head |> Maybe.withDefault object |> Just
 
 
 {-| Even when orders changed one of them.
@@ -149,6 +149,12 @@ same one other =
 
         ( Fleet fleet, Fleet present ) ->
             fleet.owner == present.owner && fleet.number == present.number
+
+        ( Packet packet, Packet present ) ->
+            packet.owner == present.owner && packet.number == present.number
+
+        ( Salvage salvage, Salvage present ) ->
+            salvage.owner == present.owner && salvage.number == present.number
 
         _ ->
             one == other
@@ -257,6 +263,21 @@ isFleet : Object -> Bool
 isFleet object =
     case object of
         Fleet _ ->
+            True
+
+        _ ->
+            False
+
+
+{-| A packet or a salvage.
+-}
+isMinerals : Object -> Bool
+isMinerals object =
+    case object of
+        Packet _ ->
+            True
+
+        Salvage _ ->
             True
 
         _ ->
