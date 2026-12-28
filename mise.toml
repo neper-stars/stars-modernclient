@@ -242,9 +242,12 @@ run = "elm-format --validate web/src web/bench web/tests web/lobby/src web/lobby
 # ===========================================================================
 
 [tasks.archive]
-description = "Put dist/ in the archive that neper and astrum fetch"
-depends = ["build"]
-run = "mkdir -p build && tar -czf build/stars-modernclient.tar.gz -C dist ."
+description = "Make the archives of a release: the client alone (dist/), and what neper serves at /play/"
+depends = ["build:neper"]
+run = """
+tar -czf build/stars-modernclient.tar.gz -C dist .
+tar -czf build/stars-modernclient-neper.tar.gz -C build/neper .
+"""
 
 [tasks.build-release-tool]
 description = "Build the release tool"

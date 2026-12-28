@@ -43,9 +43,15 @@ players, now without Wine around it, so neper must run with few rights.
 
 N1 (registration added to a submitted `.x`) and H2 (read an `.x` back) are dropped: players no longer send files.
 
-To release these branches, in this order: houston, this client (its module has never been published), then remove the
-two `replace` of `go.mod` in neper, whose Docker image cannot be built with them. `mise run fetch-client` of neper must
-run before its build, or `/play/` answers 404. astrum does not depend on the others.
+Released on 2026-12-28: houston v0.14.0 and this client v0.1.0, as a Go module only. neper uses both, without `replace`.
+**The builds of the client on GitHub fail**, so v0.1.0 has no archive: it still had the `replace` of houston, and the
+lobby takes the interface of astrum from `../astrum/frontend`. What remains, in this order:
+
+1. astrum: merge `browser-host`, push and release it. It depends on none of the others.
+2. This client: `vendir.yml` takes astrum from that release, then a new release. It publishes
+   `stars-modernclient-neper-vX.Y.Z.tar.gz`, what neper serves.
+3. neper: `fetch-client` takes that archive, and its workflows and Docker image run it before the build. Without it,
+   `/play/` answers 404. Then release neper.
 
 ## astrum
 

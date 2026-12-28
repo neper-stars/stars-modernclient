@@ -103,7 +103,8 @@ Decided by the user:
   and a changelog entry. Never push nor release. Do not modify stars, stars-bot or craig-stars: ask the user.
 - **Fix the bugs of houston in houston**, not around them (2026-12-27): on a branch there, with a test and a changelog
   entry, merged into its `master`. The user releases it. Until then, `go.mod` has
-  `replace github.com/neper-stars/houston => ../houston`. **What is missing in houston and blocks the client is added
+  `replace github.com/neper-stars/houston => ../houston`. **Remove it before a release of the client**: GitHub cannot
+  build with it (v0.1.0 failed so). Since v0.14.0 of houston (2026-12-28) it is not there. **What is missing in houston and blocks the client is added
   there in the same way** (user, 2026-12-27); H3 to H5 still wait for their phase.
 - **Small coherent commits, merged with fast-forward** (linear history), without asking during phases 1 and 2. Never push.
 - **Never guess the rules or the interface of the original game.** Look in houston's

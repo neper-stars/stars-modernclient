@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   archive:
-    name: Publish the archive
+    name: Publish the archives
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,7 +20,7 @@ jobs:
       - name: Test
         run: mise run test
 
-      - name: Build the archive
+      - name: Build the archives
         run: mise run archive
 
       - name: Publish
@@ -29,4 +29,6 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           mv build/stars-modernclient.tar.gz "build/stars-modernclient-$TAG.tar.gz"
-          gh release create "$TAG" "build/stars-modernclient-$TAG.tar.gz" --notes-file ".changes/$TAG.md"
+          mv build/stars-modernclient-neper.tar.gz "build/stars-modernclient-neper-$TAG.tar.gz"
+          gh release create "$TAG" "build/stars-modernclient-$TAG.tar.gz" \
+            "build/stars-modernclient-neper-$TAG.tar.gz" --notes-file ".changes/$TAG.md"
