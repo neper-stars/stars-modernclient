@@ -66,6 +66,33 @@ test("a click elsewhere only closes the menu", async ({ page }) => {
   await expect(summary).toHaveText(/Sparta/);
 });
 
+for (const [name, button, key] of [
+  ["the middle button", "middle"],
+  ["Shift and the right button", "right", "Shift"],
+])
+  test(`${name} measures a distance`, async ({ page, browserName }) => {
+    test.skip(key && browserName === "firefox", "Firefox always opens its own menu");
+    const { map, place, menu, summary } = await open(page);
+    const box = await map.boundingBox();
+    const [gates, sparta] = [await place(1289, 1239), await place(1201, 1307)];
+    const status = map.getByRole("status");
+    const before = await map.getAttribute("data-x");
+    await page.mouse.move(box.x + gates.x, box.y + gates.y);
+    if (key) await page.keyboard.down(key);
+    await page.mouse.down({ button });
+    if (key) await page.keyboard.up(key);
+    await expect(status).toBeHidden();
+    // It goes to the planet that is near
+    await page.mouse.move(box.x + sparta.x + 5, box.y + sparta.y - 5, { steps: 3 });
+    await expect(status).toHaveText("SpartaX: 1201Y: 1307111.21 l.y.");
+    await page.mouse.up({ button });
+    await expect(status).toBeHidden();
+    // Nothing else happened
+    await expect(menu).toBeHidden();
+    await expect(summary).toBeHidden();
+    expect(await map.getAttribute("data-x")).toBe(before);
+  });
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 

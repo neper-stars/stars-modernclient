@@ -12,6 +12,7 @@ import Browser.Dom
 import Browser.Events
 import Canvas
 import Dict exposing (Dict)
+import Format
 import Html exposing (Html, button, div, text)
 import Html.Attributes exposing (attribute, class, id, style, tabindex, title, type_)
 import Html.Events exposing (custom, on, onClick, preventDefaultOn)
@@ -48,6 +49,16 @@ type alias State =
     , commanded : Maybe Object
     , presses : Int
     , menu : Maybe Menu
+    , tape : Maybe Tape
+    }
+
+
+{-| The distance that the player measures, from an object. `end` is Nothing until the pointer goes away from it.
+-}
+type alias Tape =
+    { pointer : Int
+    , start : Point
+    , end : Maybe { place : Point, name : String }
     }
 
 
@@ -117,6 +128,7 @@ type Msg
     | Resized
     | PointerDown Pointer
     | PointerMoved Pointer
+    | StartTape Pointer
     | PointerUp Int
     | PointerLost Int
     | Wheel ( Float, Float ) Float
@@ -352,6 +364,7 @@ move turn stops msg model =
                         , commanded = measuring.commanded
                         , presses = 0
                         , menu = Nothing
+                        , tape = Nothing
                         }
                     , Cmd.none
                     )
@@ -401,7 +414,15 @@ updateReady turn stops msg state =
             else
                 ( state, Cmd.none )
 
-        PointerMoved { id, at } ->
+        StartTape { id, at } ->
+            ( { state
+                | menu = Nothing
+                , tape = Object.near (1 / 0) state.now at turn |> List.head |> Maybe.map (\object -> { pointer = id, start = Object.position object, end = Nothing })
+              }
+            , Cmd.none
+            )
+
+        PointerMoved ({ id, at } as moving) ->
             case ( Dict.get id state.pointers, state.press ) of
                 ( Just last, Just press ) ->
                     let
@@ -423,7 +444,7 @@ updateReady turn stops msg state =
                                 moveTo (Viewport.moveBy (Tuple.first at - Tuple.first last) (Tuple.second at - Tuple.second last) state.now) moved
 
                 _ ->
-                    ( state, Cmd.none )
+                    ( { state | tape = Maybe.map (stretch turn state.now moving) state.tape }, Cmd.none )
 
         PointerUp id ->
             ( release id state, Cmd.none )
@@ -523,6 +544,34 @@ updateReady turn stops msg state =
 
         Resized ->
             ( state, Cmd.none )
+
+
+{-| As in the original, the end goes to the objects that are near, but not with Shift.
+-}
+stretch : Turn -> Viewport -> Pointer -> Tape -> Tape
+stretch turn now moving tape =
+    let
+        space =
+            { place = Viewport.fromScreen now moving.at, name = "Deep Space" }
+
+        end =
+            if moving.keys.shift then
+                space
+
+            else
+                Object.near (reach moving) now moving.at turn
+                    |> List.head
+                    |> Maybe.map (\object -> { place = Object.position object, name = Object.name turn object })
+                    |> Maybe.withDefault space
+
+        isClose =
+            abs (end.place.x - tape.start.x) < 3 && abs (end.place.y - tape.start.y) < 3
+    in
+    if moving.id /= tape.pointer || (tape.end == Nothing && isClose) then
+        tape
+
+    else
+        { tape | end = Just end }
 
 
 {-| The press that opens it does not select anything. Without anything there, there is no menu.
@@ -628,6 +677,12 @@ release id state =
     in
     { state
         | pointers = pointers
+        , tape =
+            if Maybe.map .pointer state.tape == Just id then
+                Nothing
+
+            else
+                state.tape
         , press =
             if Dict.isEmpty pointers then
                 Nothing
@@ -728,10 +783,46 @@ view settings turn waypoint model =
                      ]
                         ++ pointerEvents (state.menu /= Nothing)
                     )
-                    [ viewImage settings turn waypoint state, viewFlash state, viewHandle state ]
+                    [ viewImage settings turn waypoint state, viewFlash state, viewHandle state, viewTape state ]
                 , viewButtons
                 , state.menu |> Maybe.map (viewMenu turn state) |> Maybe.withDefault (text "")
                 ]
+
+
+{-| The line, and at the bottom of the map what the status bar of the original shows.
+-}
+viewTape : State -> Html msg
+viewTape { now, tape } =
+    case tape |> Maybe.andThen (\{ start, end } -> Maybe.map (Tuple.pair start) end) of
+        Just ( start, end ) ->
+            let
+                ( x1, y1 ) =
+                    Viewport.toScreen now start
+
+                ( x2, y2 ) =
+                    Viewport.toScreen now end.place
+            in
+            div [ class "pointer-events-none" ]
+                [ Svg.svg [ Svg.Attributes.class "absolute inset-0 size-full" ]
+                    [ Svg.line
+                        [ Svg.Attributes.x1 (String.fromFloat x1)
+                        , Svg.Attributes.y1 (String.fromFloat y1)
+                        , Svg.Attributes.x2 (String.fromFloat x2)
+                        , Svg.Attributes.y2 (String.fromFloat y2)
+                        , Svg.Attributes.stroke "#fff"
+                        ]
+                        []
+                    ]
+                , div [ class "absolute inset-x-0 bottom-0 flex flex-wrap gap-x-4 px-3 py-1 bg-base-300 text-sm", attribute "role" "status" ]
+                    [ div [ class "font-bold" ] [ text end.name ]
+                    , div [] [ text ("X: " ++ String.fromInt end.place.x) ]
+                    , div [] [ text ("Y: " ++ String.fromInt end.place.y) ]
+                    , div [ class "ml-auto" ] [ text (Format.distance start end.place) ]
+                    ]
+                ]
+
+        Nothing ->
+            text ""
 
 
 {-| The flights to a waypoint and from it, while the player moves it.
@@ -976,13 +1067,26 @@ viewButtons =
 -}
 pointerEvents : Bool -> List (Html.Attribute Msg)
 pointerEvents hasMenu =
-    [ on "pointerdown" (mainButton (Decode.map PointerDown pointer))
+    [ on "pointerdown" (Decode.oneOf [ mainButton (Decode.map PointerDown pointer), measuringButton (Decode.map StartTape pointer) ])
+
+    -- The middle button does not scroll
+    , preventDefaultOn "mousedown" (withButton 1 (Decode.succeed ( Ignored, True )))
     , on "pointermove" (Decode.map PointerMoved pointer)
     , on "pointerup" (Decode.map PointerUp pointerId)
     , on "pointerleave" (Decode.map PointerLost pointerId)
     , on "pointercancel" (Decode.map PointerLost pointerId)
     , preventDefaultOn "touchend" (Decode.succeed ( Ignored, hasMenu ))
-    , preventDefaultOn "contextmenu" (Decode.map (\one -> ( OpenMenu one, True )) rightClick)
+    , preventDefaultOn "contextmenu"
+        (Decode.map
+            (\one ->
+                if one.keys.shift then
+                    ( Ignored, True )
+
+                else
+                    ( OpenMenu one, True )
+            )
+            rightClick
+        )
     , preventDefaultOn "wheel" (Decode.map2 (\point delta -> ( Wheel point delta, True )) offset wheelDelta)
     ]
 
@@ -1003,7 +1107,7 @@ rightClick =
     Decode.map3 (\touch at keys -> { id = 0, touch = touch, at = at, keys = keys })
         (Decode.maybe (Decode.field "pointerType" Decode.string) |> Decode.map ((==) (Just "touch")))
         offset
-        (Decode.succeed { shift = False, ctrl = False, alt = False })
+        (Decode.map (\shift -> { shift = shift, ctrl = False, alt = False }) (Decode.field "shiftKey" Decode.bool))
 
 
 pointerId : Decoder Int
@@ -1012,11 +1116,34 @@ pointerId =
 
 
 mainButton : Decoder a -> Decoder a
-mainButton decoder =
+mainButton =
+    withButton 0
+
+
+{-| The middle button, or the right one with Shift.
+-}
+measuringButton : Decoder a -> Decoder a
+measuringButton decoder =
+    Decode.oneOf
+        [ withButton 1 decoder
+        , Decode.field "shiftKey" Decode.bool
+            |> Decode.andThen
+                (\shift ->
+                    if shift then
+                        withButton 2 decoder
+
+                    else
+                        Decode.fail "the menu"
+                )
+        ]
+
+
+withButton : Int -> Decoder a -> Decoder a
+withButton wanted decoder =
     Decode.field "button" Decode.int
         |> Decode.andThen
             (\number ->
-                if number == 0 then
+                if number == wanted then
                     decoder
 
                 else

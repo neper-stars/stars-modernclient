@@ -46,9 +46,10 @@ The files of the original game were then separated from the rest, before writing
 - [x] One finger moves, two fingers zoom, a tap selects. On phones, the summary is under the map.
 - [x] Right-click on the map (2026-12-28): the menu of the original, with the planet, the fleets and the rest of the place.
       A finger that stays opens it too, as in craig-stars. It was forgotten in this plan.
-- [ ] Other uses of the right button in the original: measuring distances on the map (Shift and right button, or middle
-      button), and the menus of the titles of reports, of the squares of a battle and of the parts of a design. Compare
-      each with what the client has.
+- [x] Measuring distances on the map (2026-12-28): the middle button, or Shift and the right button, as in the original.
+      Firefox always opens its own menu with Shift and the right button: only the middle one measures there.
+- [ ] The menus of the original on the titles of reports, on the squares of a battle and on the parts of a design:
+      compare each with what the client has.
 - [ ] Try on a real phone: only tested with simulated touches.
 - [x] Our own packets scan around them, for the race of the packets (`scan.c`, radius (warp + 4)²).
 - [x] Speed with a huge game, in WebKitGTK: 60 frames per second (assessment.md).
