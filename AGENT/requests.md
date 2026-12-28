@@ -38,7 +38,8 @@ registration, so neper no longer has to keep serials. `stars.exe` marks such pla
 After starting a game (`-a game.def`) the status is always 0: look for the files.
 
 All the tests of neper pass with `stars-host`, also those that change the bots and that look for the orders blocking a
-turn. Missing: `stars-host` in the image of neper. It is a C program that also reads the order files uploaded by
+turn. The image of neper has it, used when
+`NEPER_SERVE_STARS_HOST` is `/usr/local/bin/stars-host`. It is a C program that also reads the order files uploaded by
 players, now without Wine around it, so neper must run with few rights.
 
 N1 (registration added to a submitted `.x`) and H2 (read an `.x` back) are dropped: players no longer send files.
