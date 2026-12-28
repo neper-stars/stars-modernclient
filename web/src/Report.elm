@@ -35,10 +35,10 @@ init =
     { planets = Table.sortedBy "Planet Name", fleets = Table.sortedBy "Fleet Name", othersFleets = Table.sortedBy "Fleet Name", battles = Table.sortedBy "Location" }
 
 
-{-| `select` is for something of the map, and `show` for a place.
+{-| `select` is for something of the map, `show` for a place, and `replay` for the recording of a battle.
 -}
-view : { sort : State -> msg, select : Object -> msg, show : Point -> msg } -> ZipOrders -> Turn -> State -> Kind -> Html msg
-view { sort, select, show } zips turn state kind =
+view : { sort : State -> msg, select : Object -> msg, show : Point -> msg, replay : Battle -> msg } -> ZipOrders -> Turn -> State -> Kind -> Html msg
+view { sort, select, show, replay } zips turn state kind =
     case kind of
         Planets ->
             Table.view (\planets -> sort { state | planets = planets })
@@ -62,8 +62,8 @@ view { sort, select, show } zips turn state kind =
                 state.othersFleets
 
         Battles ->
-            Table.view (\battles -> sort { state | battles = battles })
-                (.position >> show)
+            Table.viewWith (\battles -> sort { state | battles = battles })
+                { select = .position >> show, action = Just ( "View", replay ) }
                 (battleColumns turn)
                 turn.battles
                 state.battles

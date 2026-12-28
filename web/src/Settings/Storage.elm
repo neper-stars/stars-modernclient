@@ -92,6 +92,7 @@ encode { settings, games } =
         , ( "classFilter", Encode.bool settings.classFilter )
         , ( "classes", Choice.encode (encodeNamed classes) settings.classes )
         , ( "mineralScale", Encode.int settings.mineralScale )
+        , ( "battleSpeed", Encode.int settings.battleSpeed )
         , ( "zipOrders", ZipOrders.encode settings.zipOrders )
         , ( "games", Encode.list encodeGame games )
         ]
@@ -171,6 +172,7 @@ decodeSettings value =
     , classFilter = read "classFilter" Decode.bool first.classFilter
     , classes = read "classes" (Choice.decoder (named classes)) first.classes
     , mineralScale = read "mineralScale" (only (\amount -> List.member amount Settings.mineralScales) Decode.int) first.mineralScale
+    , battleSpeed = read "battleSpeed" (only (\speed -> speed >= 1 && speed <= 5) Decode.int) first.battleSpeed
     , zipOrders = read "zipOrders" ZipOrders.decoder first.zipOrders
     }
 

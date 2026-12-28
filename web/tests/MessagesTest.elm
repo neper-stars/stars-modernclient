@@ -59,9 +59,43 @@ suite =
                     |> Result.map
                         (\turn ->
                             [ GotoPlanet (PlanetId 12), GotoFleet 0 2, GotoFleet 0 500, GotoPlace { x = 1201, y = 1307 }, GotoPlace { x = 1, y = 1 }, GotoBattle 0 { x = 1123, y = 1064 }, GotoBattle 0 { x = 1150, y = 1176 }, GotoBattle 0 { x = 1, y = 1 }, GotoBattles, GotoScores, GotoResearch, GotoDesigns, GotoRelations, GotoTechnology "Laser" ]
-                                |> List.map (\goto -> { text = "", from = Nothing, to = Nothing, goto = Just goto, topic = 1, filtered = False } |> Messages.target turn |> Maybe.map (describeTarget turn))
+                                |> List.map (\goto -> { text = "", from = Nothing, to = Nothing, goto = Just goto, topic = 1, filtered = False } |> Messages.target turn (Messages.init Dict.empty []) |> Maybe.map (describeTarget turn))
                         )
                     |> Expect.equal (Ok [ Just "Sparta", Just "Little Hen #3", Nothing, Just "Sparta", Nothing, Just "Smaugarian Peeping Tom #7", Just "Woody", Just "1, 1", Just "battles", Just "scores", Just "research", Just "designs", Just "relations", Just "Laser" ])
+        , test "a battle is a place first, then its recording, until another message" <|
+            \() ->
+                let
+                    about id =
+                        { text = "", from = Nothing, to = Nothing, goto = Just (GotoBattle id { x = 1, y = 1 }), topic = 1, filtered = False }
+
+                    list =
+                        [ about 7, about 7 ]
+
+                    battle =
+                        { id = 7
+                        , position = { x = 1, y = 1 }
+                        , planet = Nothing
+                        , sides = 2
+                        , ours = { units = 1, dead = 0, starbase = False }
+                        , theirs = { units = 1, dead = 0, starbase = False }
+                        , classes = []
+                        , tokens = []
+                        , phases = []
+                        }
+
+                    start =
+                        Messages.init Dict.empty list
+
+                    after =
+                        Messages.followed start
+                in
+                Decode.decodeString Turn.decoder Example.turn
+                    |> Result.map
+                        (\turn ->
+                            [ ( start, 7 ), ( after, 7 ), ( after, 8 ), ( Messages.move list Next after, 7 ) ]
+                                |> List.map (\( state, id ) -> Messages.target { turn | battles = [ battle ] } state (about id) |> Maybe.map (describeTarget turn))
+                        )
+                    |> Expect.equal (Ok [ Just "1, 1", Just "recording 7", Just "1, 1", Just "1, 1" ])
         ]
 
 
@@ -91,6 +125,9 @@ describeTarget turn found =
 
         Messages.Browser name ->
             name
+
+        Messages.Recording { id } ->
+            "recording " ++ String.fromInt id
 
 
 move : Move -> Messages.State -> Messages.State

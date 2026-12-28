@@ -1,4 +1,4 @@
-module Table exposing (Column, Key(..), State, amount, sortRows, sortedBy, view, words)
+module Table exposing (Column, Key(..), State, amount, sortRows, sortedBy, view, viewWith, words)
 
 {-| A table that sorts: a click on the name of a column sorts by it, another click reverses the order. The first
 column is a link, and stays when the table scrolls.
@@ -47,12 +47,28 @@ amount name description get format =
 
 
 view : (State -> msg) -> (row -> msg) -> List (Column row) -> List row -> State -> Html msg
-view sort select columns rows state =
+view sort select =
+    viewWith sort { select = select, action = Nothing }
+
+
+{-| With a button for each row, that has the name of the action.
+-}
+viewWith : (State -> msg) -> { select : row -> msg, action : Maybe ( String, row -> msg ) } -> List (Column row) -> List row -> State -> Html msg
+viewWith sort { select, action } columns rows state =
     div [ class "h-full overflow-auto bg-base-100" ]
         [ table [ class "table table-sm table-pin-rows whitespace-nowrap" ]
-            [ thead [ class "relative z-20" ] [ tr [] (List.indexedMap (heading sort state) columns) ]
+            [ thead [ class "relative z-20" ]
+                [ tr []
+                    (case List.indexedMap (heading sort state) columns of
+                        first :: others ->
+                            first :: (action |> Maybe.map (\_ -> [ td [] [] ]) |> Maybe.withDefault []) ++ others
+
+                        [] ->
+                            []
+                    )
+                ]
             , tbody []
-                (List.map (viewRow select columns) (sortRows columns state rows))
+                (List.map (viewRow select action columns) (sortRows columns state rows))
             ]
         ]
 
@@ -131,13 +147,14 @@ alignment { numeric } =
         "text-left"
 
 
-viewRow : (row -> msg) -> List (Column row) -> row -> Html msg
-viewRow select columns row =
+viewRow : (row -> msg) -> Maybe ( String, row -> msg ) -> List (Column row) -> row -> Html msg
+viewRow select action columns row =
     let
         content column =
             List.map (Html.map never) (column.cell row)
     in
     tr [ class "hover:bg-base-300" ]
         (List.map (\column -> th [ scope "row", class pinned ] [ button [ class "link link-hover", onClick (select row) ] (content column) ]) (List.take 1 columns)
+            ++ (action |> Maybe.map (\( name, act ) -> [ td [] [ button [ class "btn btn-xs", onClick (act row) ] [ text name ] ] ]) |> Maybe.withDefault [])
             ++ List.map (\column -> td [ class (alignment column) ] (content column)) (List.drop 1 columns)
         )

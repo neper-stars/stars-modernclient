@@ -63,8 +63,7 @@ planets, fleets and scanners. Minefields, packets, salvage, wormholes and trader
       of 324 turns.
 - [x] Messages of the game and of the other players, compared with the original engine (2026-12-27): the same texts for
       11,978 messages of 324 turns. The player filters them by type.
-      Missing: Goto for what has no page yet (ship designs, relations), and
-      View for battles (phase 4).
+      Goto for the ship designs and the relations, and View for battles, came with phase 4.
 - [x] Report of battles, with the numbers of the original engine for the 23 battles of the test turns.
 - [x] Command pane, read-only (2026-12-27): the planet or the fleet of the player that receives the orders, apart from
       what is selected. A second click on a place gives it the orders, as in the original. Fuel, range, scanners,
@@ -140,7 +139,12 @@ nor gifts to other players.
 - [x] Messages to players (2026-12-28): written in the place of the messages that the player reads, as in the original
       (the envelope, and Reply). Tried with the real host: accents, ends of lines, and the longest message. The robot does
       not write any. No passwords: see decision 15 in content.md.
-- [ ] Battle viewer.
+- [x] Battle viewer (2026-12-28): the Battle VCR of the original, opened with View from the message of a battle (after
+      Goto) or from the report. `engine/legacy/battlereplay.go` replays the recording as `vcr.c` does: the numbers are
+      those of the screenshots of the original for two battles. The armor is the one of the file: the original
+      calculates it again, for the wrong race in some cases. No recording of the test turns has shields that regenerate
+      nor an attack on several tokens: only tests with made-up battles cover them. Missing: the pictures of the ships
+      (a shape for each class instead).
 
 Exit: every order of the original game can be given, or is listed as missing.
 

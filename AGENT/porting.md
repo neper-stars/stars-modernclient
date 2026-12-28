@@ -25,7 +25,7 @@ Svelte stores and the protobuf types are not ported: the data comes from our eng
 | Research | `G/research/*` | | 3 |
 | Ship designer | `lib/components/game/design/*`, `lib/components/tech/hull/*`, `css/hulls.css` | Slots must match `data/hulls.go` | 4 |
 | Battle plans, relations | `G/(plans)/battle-plans`, `G/relations` | | 4 |
-| Battle viewer | `lib/components/game/battle/*`, `animation/original.ts` | `original.ts` is pure and tested | 4 |
+| Battle viewer | `lib/components/game/battle/*`, `animation/original.ts` | Done: `Battle.elm` (replay), `BattleVcr.elm` (dialog), `Volley.elm` (from `original.ts`) | 4 |
 | Search, tooltips, shortcuts | `G/search`, `tooltips/*`, `lib/navigationHotkeys.ts` | F2 to F10 like the original | 5 |
 
 ## Adapt

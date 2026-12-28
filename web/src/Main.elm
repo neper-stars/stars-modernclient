@@ -1,6 +1,7 @@
 module Main exposing (main)
 
 import BattlePlans
+import BattleVcr
 import Bridge exposing (RequestId)
 import Browser
 import Browser.Dom
@@ -123,6 +124,7 @@ type Dialog
     | ZipOrdersDialog ZipOrders.Editor
     | BattlePlansDialog BattlePlans.State
     | RelationsDialog
+    | BattleDialog BattleVcr.State
     | QuestionDialog (Dialog.Question Msg)
 
 
@@ -179,6 +181,7 @@ type Msg
     | SelectAndReveal Object
     | SelectWaypoint Int
     | GoTo Messages.Target
+    | Follow Messages.Target
     | Show Page
     | SortReport Report.State
     | ChangeScores Scores.State
@@ -227,6 +230,8 @@ type Msg
     | OpenBattlePlans (Maybe Int)
     | OpenRelations
     | ChangeBattlePlans BattlePlans.Msg
+    | OpenBattle Turn.Battle
+    | PlayBattle BattleVcr.Msg
     | AcceptDialog
     | AcceptProductionAndOpen Planet
     | NoOp
@@ -247,6 +252,12 @@ subscriptions model =
 
                   else
                     escape model.dialog |> Maybe.map Dialog.escape |> Maybe.withDefault Sub.none
+                , case model.dialog of
+                    BattleDialog state ->
+                        Sub.map PlayBattle (BattleVcr.subscriptions state)
+
+                    _ ->
+                        Sub.none
                 ]
         ]
 
@@ -423,6 +434,12 @@ update msg model =
 
         GoTo (Messages.Browser name) ->
             update (ShowTechnology name) model
+
+        GoTo (Messages.Recording battle) ->
+            update (OpenBattle battle) model
+
+        Follow target ->
+            update (GoTo target) { model | game = Maybe.map (\game -> { game | messages = Messages.followed game.messages }) model.game }
 
         Show page ->
             ( { model | page = page }, Cmd.none )
@@ -735,6 +752,31 @@ update msg model =
 
             else
                 ( { model | dialog = RelationsDialog }, focusDialog )
+
+        OpenBattle battle ->
+            ( { model | dialog = BattleDialog (BattleVcr.init model.settings.battleSpeed battle) }, focusDialog )
+
+        PlayBattle change ->
+            case model.dialog of
+                BattleDialog before ->
+                    let
+                        state =
+                            BattleVcr.update change before
+
+                        settings =
+                            model.settings
+
+                        changed =
+                            { model | dialog = BattleDialog state }
+                    in
+                    if state.speed == settings.battleSpeed then
+                        ( changed, Cmd.none )
+
+                    else
+                        save { changed | settings = { settings | battleSpeed = state.speed } }
+
+                _ ->
+                    ( model, Cmd.none )
 
         ChangeBattlePlans change ->
             case ( model.dialog, model.game ) of
@@ -1380,12 +1422,12 @@ press action model =
                 update (Write Letters.Done) model
 
             else
-                case model.game |> Maybe.andThen (\{ turn, messages } -> Messages.current turn.messages messages |> Maybe.map (\message -> ( message.from, Messages.target turn message ))) of
+                case model.game |> Maybe.andThen (\{ turn, messages } -> Messages.current turn.messages messages |> Maybe.map (\message -> ( message.from, Messages.target turn messages message ))) of
                     Just ( Just _, _ ) ->
                         update OpenLetters model
 
                     Just ( Nothing, Just target ) ->
-                        update (GoTo target) model
+                        update (Follow target) model
 
                     _ ->
                         ( model, Cmd.none )
@@ -1455,7 +1497,7 @@ view model =
                             text ""
 
                         ReportPage kind ->
-                            div [ class "absolute inset-0 z-10" ] [ Report.view { sort = SortReport, select = SelectAndReveal, show = Messages.Place >> GoTo } model.settings.zipOrders game.turn model.report kind ]
+                            div [ class "absolute inset-0 z-10" ] [ Report.view { sort = SortReport, select = SelectAndReveal, show = Messages.Place >> GoTo, replay = OpenBattle } model.settings.zipOrders game.turn model.report kind ]
 
                         ScoresPage ->
                             div [ class "absolute inset-0 z-10" ] [ Scores.view ChangeScores game.turn model.scores ]
@@ -1564,6 +1606,9 @@ viewDialog model game =
                 game.turn
                 state
 
+        BattleDialog state ->
+            BattleVcr.view { change = PlayBattle, close = CloseDialog } game.received state
+
         QuestionDialog question ->
             Dialog.ask { answer = Answer, no = CloseDialog } question
 
@@ -1666,7 +1711,7 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                         { move = MoveMessage
                         , showAll = ShowAllMessages
                         , filter = FilterMessages
-                        , goto = GoTo
+                        , goto = Follow
                         , write =
                             if canWrite model game then
                                 Just OpenLetters

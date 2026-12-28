@@ -4,6 +4,9 @@
 
 https://github.com/sirgwain/craig-stars, commit 943ffaea. The colors and shapes of the map
 (`web/src/Map/Draw.elm`) and how it is divided come from `frontend/src/routes/(user)/games/(game)/[id]/(main)/scanner`.
+The shots of the battle viewer (`web/src/Volley.elm`) come from
+`frontend/src/lib/components/game/battle/animation/original.ts`, and the shape of the hits from
+`frontend/src/lib/components/icons`.
 
 ```
 MIT License

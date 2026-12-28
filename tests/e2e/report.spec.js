@@ -84,8 +84,8 @@ test("the report of battles, from the message that announces it", async ({ page 
 
   await expect(page.getByRole("row", { name: "Redmond" })).toBeVisible();
   const cells = await page.getByRole("row", { name: "Redmond" }).locator("th, td").allInnerTexts();
-  expect(cells.slice(0, 6)).toEqual(["Redmond", "", "2", "6", "4", "2"]);
-  expect(cells.slice(11)).toEqual(["1", "1", "3", "1"]);
+  expect(cells.slice(0, 7)).toEqual(["Redmond", "View", "", "2", "6", "4", "2"]);
+  expect(cells.slice(12)).toEqual(["1", "1", "3", "1"]);
   await page.getByRole("button", { name: "Redmond" }).click();
   await expect(page.getByRole("table")).toBeHidden();
   await expect(page.getByRole("complementary").getByRole("heading", { name: "Redmond" })).toBeVisible();

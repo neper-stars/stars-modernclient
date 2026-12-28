@@ -61,6 +61,7 @@ suite =
                         , classFilter = True
                         , classes = Choice.none |> Choice.flip Bomber
                         , mineralScale = 100
+                        , battleSpeed = 4
                         , zipOrders =
                             ZipOrders.edit [ { cargo = Colonists, action = LoadExactly, amount = 25 }, { cargo = Fuel, action = LoadDunnage, amount = 0 } ] first.zipOrders
                                 |> ZipOrders.update (Slots.Choose 3)
@@ -85,7 +86,7 @@ suite =
                     |> Expect.equal (List.repeat 4 { settings = first, games = [] })
         , test "a wrong value does not lose the others" <|
             \() ->
-                read """{"names": false, "view": "hologram", "scannerPercent": 0, "mineralScale": 3, "classes": {"only": ["scout", "sorcerer"]}, "ships": 1, "games": [{"key": 3}]}"""
+                read """{"names": false, "view": "hologram", "scannerPercent": 0, "mineralScale": 3, "battleSpeed": 6, "classes": {"only": ["scout", "sorcerer"]}, "ships": 1, "games": [{"key": 3}]}"""
                     |> Expect.equal { settings = { first | names = False }, games = [] }
         , test "the designs and the place are those of the game and of the player" <|
             \() ->

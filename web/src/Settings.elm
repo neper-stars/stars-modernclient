@@ -23,7 +23,7 @@ import ZipOrders exposing (ZipOrders)
 
 
 {-| The choices of designs and classes only count when their filter is on. The numbers of designs only have a meaning
-in a game: Settings.Storage keeps them apart.
+in a game: Settings.Storage keeps them apart. `battleSpeed` goes from 1 to 5.
 -}
 type alias Settings =
     { view : View
@@ -40,6 +40,7 @@ type alias Settings =
     , classFilter : Bool
     , classes : Choice ShipClass
     , mineralScale : Int
+    , battleSpeed : Int
     , zipOrders : ZipOrders
     }
 
@@ -82,6 +83,7 @@ init =
     , classFilter = False
     , classes = Choice.none
     , mineralScale = 5000
+    , battleSpeed = 2
     , zipOrders = ZipOrders.init
     }
 

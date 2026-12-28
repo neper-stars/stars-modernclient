@@ -1,4 +1,4 @@
-module Messages exposing (Move(..), State, Target(..), current, envelope, filter, init, move, replyTo, showAll, target, view)
+module Messages exposing (Move(..), State, Target(..), current, envelope, filter, followed, init, move, replyTo, showAll, target, view)
 
 {-| What the game and the other players tell the player, one message at a time, as the messages pane of the original.
 -}
@@ -11,16 +11,18 @@ import Json.Decode as Decode
 import Map.Object as Object exposing (Object)
 import Svg exposing (svg)
 import Svg.Attributes as Attributes
-import Turn exposing (Goto(..), Message, Point, Turn)
+import Turn exposing (Battle, Goto(..), Message, Point, Turn)
 
 
 {-| `shown` is the place of a message in the list, nothing when there is none to show. `all` is to show also the
 messages that the player filters. `filters` are the topics that the player hides or shows again, over what the turn says.
+`isFollowed` is true once the map shows the place of the message.
 -}
 type alias State =
     { shown : Maybe Int
     , all : Bool
     , filters : Dict Int Bool
+    , isFollowed : Bool
     }
 
 
@@ -33,7 +35,7 @@ type Move
 
 init : Dict Int Bool -> List Message -> State
 init filters messages =
-    move messages First { shown = Nothing, all = False, filters = filters }
+    move messages First { shown = Nothing, all = False, filters = filters, isFollowed = False }
 
 
 isFiltered : State -> Message -> Bool
@@ -78,7 +80,7 @@ move messages direction state =
     in
     case found of
         Just _ ->
-            { state | shown = found }
+            { state | shown = found, isFollowed = False }
 
         Nothing ->
             state
@@ -130,12 +132,21 @@ type Target
     | DesignsDialog
     | RelationsDialog
     | Browser String
+    | Recording Battle
 
 
-{-| Nothing when the message is about nothing, or about something that the map does not have.
+{-| The player pressed the button Goto.
 -}
-target : Turn -> Message -> Maybe Target
-target turn message =
+followed : State -> State
+followed state =
+    { state | isFollowed = True }
+
+
+{-| Nothing when the message is about nothing, or about something that the map does not have. A battle is first a place,
+then its recording.
+-}
+target : Turn -> State -> Message -> Maybe Target
+target turn state message =
     case message.goto of
         Just (GotoPlanet id) ->
             Turn.planetWith id turn |> Maybe.map (Object.Planet >> OnMap)
@@ -146,8 +157,13 @@ target turn message =
         Just (GotoPlace place) ->
             Object.at place turn |> List.head |> Maybe.map OnMap
 
-        Just (GotoBattle _ place) ->
-            Just (atBattle place turn)
+        Just (GotoBattle id place) ->
+            case ( state.isFollowed, List.filter (\battle -> battle.id == id) turn.battles ) of
+                ( True, battle :: _ ) ->
+                    Just (Recording battle)
+
+                _ ->
+                    Just (atBattle place turn)
 
         Just GotoBattles ->
             Just BattlesReport
@@ -230,7 +246,7 @@ view messages turn state =
                 Nothing
 
             else
-                Maybe.andThen (target turn) shown
+                Maybe.andThen (target turn state) shown
 
         filtered =
             Maybe.map (isFiltered state) shown |> Maybe.withDefault False
@@ -315,7 +331,12 @@ view messages turn state =
                         "Reply"
 
                      else
-                        "Goto"
+                        case found of
+                            Just (Recording _) ->
+                                "View"
+
+                            _ ->
+                                "Goto"
                     )
                 ]
             , viewMove "Next" (can Next) (messages.move Next) (messages.move Last)
