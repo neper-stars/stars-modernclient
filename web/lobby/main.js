@@ -43,7 +43,33 @@ const notify = ({ title, body }) => {
   }
 };
 
+// The rules of the races, in Go: only loaded when the player opens the race builder
+let engine;
+const startEngine = async () => {
+  await import("../wasm_exec.js");
+  const go = new globalThis.Go();
+  const response = await fetch("races.wasm");
+  if (!response.ok) {
+    throw new Error(`The engine cannot be loaded (${response.status})`);
+  }
+  const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(), go.importObject);
+  go.run(instance);
+  return globalThis.starsEngine.races;
+};
+const compute = async ({ id, name, argument }) => {
+  let result;
+  try {
+    engine ??= startEngine();
+    result = (await engine)[name](argument);
+  } catch (error) {
+    engine = undefined; // the next question tries again
+    result = { error: { message: error.message } };
+  }
+  lobby.ports.computed.send({ id, result });
+};
+
 const tasks = {
+  compute,
   listen,
   stopListening,
   askToNotify: () => globalThis.Notification?.permission === "default" && Notification.requestPermission(),

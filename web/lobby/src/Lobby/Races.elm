@@ -1,4 +1,4 @@
-module Lobby.Races exposing (add, addAndChoose, choose, chosen, delete, download, list, setReady)
+module Lobby.Races exposing (add, addAndChoose, build, check, choose, chosen, delete, download, list, read, setReady, template)
 
 {-| Races: what app\_races.go of astrum does.
 -}
@@ -59,6 +59,67 @@ download id access =
                     Nothing ->
                         Task.fail (Other "failed to decode race data")
             )
+
+
+
+-- RACE BUILDER
+
+
+{-| The advantage points and the problems of a race. The engine has the rules, and reads the race as astrum sends it.
+-}
+check : D.Value -> Access -> Reply
+check config _ =
+    Task.succeed (Compute { name = "check", argument = config } answer)
+
+
+template : String -> Access -> Reply
+template name _ =
+    Task.succeed (Compute { name = "template", argument = E.string name } answer)
+
+
+{-| With what a race was made, from its file.
+-}
+read : String -> Access -> Reply
+read id access =
+    Api.get access (mine access [ id ]) (Json.text "data")
+        |> Task.map (\data -> Compute { name = "read", argument = E.string data } answer)
+
+
+{-| Keep a new race, and enter a session with it if there is one.
+-}
+build : { config : D.Value, sessionId : Maybe String } -> Access -> Reply
+build { config, sessionId } access =
+    let
+        keep file =
+            case ( D.decodeValue D.string file, sessionId ) of
+                ( Err error, _ ) ->
+                    Task.fail (Other (D.errorToString error))
+
+                ( Ok data, Nothing ) ->
+                    add data access
+
+                ( Ok data, Just session ) ->
+                    create data access
+                        |> Task.andThen
+                            (\made ->
+                                choose { sessionId = session, raceId = made.id } access
+                                    |> Task.mapError
+                                        (\problem ->
+                                            Other ("race created but failed to set for session: " ++ Api.problemText problem)
+                                        )
+                                    |> Task.map (\_ -> Answer (encode made))
+                            )
+    in
+    Task.succeed (Compute { name = "make", argument = config } keep)
+
+
+answer : D.Value -> Reply
+answer value =
+    Task.succeed (Answer value)
+
+
+
+-- IN A SESSION
 
 
 {-| The race with which the player enters a session.

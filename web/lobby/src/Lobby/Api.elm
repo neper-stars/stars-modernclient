@@ -55,6 +55,7 @@ type Done
     | Save String Bytes -- a file for the player: name, content
     | NewKey String -- the API key of the player changed
     | Listen String -- to the notifications, with this token
+    | Compute { name : String, argument : E.Value } (D.Value -> Reply) -- in the engine, then what to do with its answer
     | Notify { title : String, body : String } -- show it on the desktop
 
 

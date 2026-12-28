@@ -38,8 +38,9 @@ web too, and a missing port shows up in a test.
 
 Needed in astrum (request A4): a flag at start telling that the host is a browser, to hide what has no
 meaning there. The shared Elm code and its SCSS stay in astrum (decision 6): vendir fetches a pinned
-version here, and only `web/lobby` is written in this repository. The race icons of astrum are not fetched, because
-they look like the pictures of the original game: to decide with the race builder.
+version here, and only `web/lobby` is written in this repository. The race icons of astrum (38 x 38 pixels) look
+like the pictures of the original game, so they are not fetched (decision 8): `web/lobby/images/race_icons` has numbers
+until the user draws them. Any size works, the names stay `01.png` to `32.png`.
 
 `web/lobby` must give the same JSON as the Go functions of astrum (`app_*.go`), which transform the
 answers of neper. Write it from these functions, not from the API description alone.
@@ -74,6 +75,6 @@ version of the original Stars! is not kept (decision 13).
 - [x] A table of all ports of `Ports.elm`: done, hidden, or replaced (`Lobby.Table`). `mise r test:lobby`
       fails when astrum adds a port that the table does not know.
 - [x] Each dialog of `Model.elm` (`type Dialog`) opened once in the end to end tests (`tests/e2e/lobby.spec.js`), with
-      a simulated neper. Not yet: the race builder.
-- [ ] Each dialog against a real neper: done for the races, the rules, creating and starting a game.
+      a simulated neper.
+- [ ] Each dialog against a real neper: done for the races, the race builder, the rules, creating and starting a game.
 - [ ] Side by side comparison with astrum, for a player, a session manager and an administrator.

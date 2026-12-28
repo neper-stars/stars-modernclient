@@ -116,6 +116,12 @@ answered =
         , ( "getSessionPlayerRace", answer "sessionPlayerRaceReceived" Session "failed to get session player race: " (inSession Races.chosen) )
         , ( "setPlayerReady", answer "playerReadyResult" Server "failed to set player ready state: " (Ask (D.map2 (\id ready -> Races.setReady { sessionId = id, ready = ready }) sessionId (D.field "ready" D.bool))) )
 
+        -- Race builder
+        , ( "validateRaceConfig", answer "raceBuilderValidation" Server "" (Ask (D.map Races.check config)) )
+        , ( "getRaceTemplate", answer "raceTemplateReceived" Server "" (Ask (D.map Races.template (text "templateName"))) )
+        , ( "loadRaceFileConfig", answer "raceFileConfigLoaded" Server "failed to load race: " (Ask (D.map Races.read (text "raceId"))) )
+        , ( "buildAndSaveRace", answer "raceBuilderSaved" Server "" (Ask (D.map2 (\race id -> Races.build { config = race, sessionId = id }) config (Json.maybe "sessionId" D.string))) )
+
         -- Turns
         , ( "getTurn", answer "turnReceived" Server "failed to get turn files: " (Ask (D.map2 (\id year -> Turns.get { sessionId = id, year = year }) sessionId (D.field "year" D.int))) )
         , ( "getLatestTurn", answer "latestTurnReceived" Server "failed to get latest turn files: " (inSession Turns.latest) )
@@ -157,6 +163,11 @@ ask =
 inSession : (String -> Access -> Reply) -> Action
 inSession act =
     Ask (D.map act sessionId)
+
+
+config : Decoder D.Value
+config =
+    D.field "config" D.value
 
 
 sessionId : Decoder String
@@ -246,8 +257,4 @@ hidden =
             ++ [ "mapGenerated", "mapSaved", "animatedMapGenerated", "gifSaved" ]
       )
     , ( "The browser already zooms with these keys", [ "zoomKeyPressed" ] )
-    , ( "To do: the race builder, in the engine"
-      , [ "validateRaceConfig", "getRaceTemplate", "buildAndSaveRace", "loadRaceFileConfig" ]
-            ++ [ "raceBuilderValidation", "raceTemplateReceived", "raceBuilderSaved", "raceFileConfigLoaded" ]
-      )
     ]

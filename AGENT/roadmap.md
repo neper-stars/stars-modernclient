@@ -162,7 +162,7 @@ N3, N5 and A4. Details in lobby.md.
 - [x] `web/lobby`, in Elm: account, sessions, races, rules, managers, administrators.
 - [x] Served by neper (branch `lobby` there), tried with a real one: a game started from the lobby, then played.
 - [x] Notifications (N2), also on the desktop if the player agrees.
-- [ ] Race builder in the engine.
+- [x] Race builder in the engine, in a file of its own (`races.wasm`), loaded when the builder opens.
 
 **5b, playing**
 

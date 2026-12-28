@@ -11,7 +11,7 @@ The token and the API key are only kept in the model: they are gone when the pag
 
 import Browser.Dom
 import Browser.Events
-import Dict
+import Dict exposing (Dict)
 import File
 import File.Download
 import File.Select
@@ -48,6 +48,11 @@ port browser : E.Value -> Cmd msg
 port heard : (D.Value -> msg) -> Sub msg
 
 
+{-| Answers of the engine: { id, result }. result is { ok } with JSON, or { error : { message } }.
+-}
+port computed : (D.Value -> msg) -> Sub msg
+
+
 type alias Question =
     { name : String
     , data : D.Value
@@ -67,6 +72,8 @@ type alias Model =
     , registered : Maybe Credentials -- to connect when the dialog of the registration closes
     , visible : Bool
     , listening : Listening
+    , computing : Dict Int ( Question, D.Value -> Reply ) -- what waits for the engine
+    , computations : Int
     }
 
 
@@ -95,6 +102,7 @@ type Msg
     | Replied Question (Result Problem Done)
     | Tick
     | Event D.Value
+    | Computed D.Value
     | ListenAgain Credentials
     | VisibilityChanged Browser.Events.Visibility
     | Escape (Result Browser.Dom.Error ())
@@ -108,7 +116,7 @@ main =
 
 init : { server : String, zoom : Int } -> ( Model, Cmd Msg )
 init { server, zoom } =
-    ( { server = server, zoom = zoom, account = Nothing, registered = Nothing, visible = True, listening = Deaf 0 }, Cmd.none )
+    ( { server = server, zoom = zoom, account = Nothing, registered = Nothing, visible = True, listening = Deaf 0, computing = Dict.empty, computations = 0 }, Cmd.none )
 
 
 subscriptions : Model -> Sub Msg
@@ -116,6 +124,7 @@ subscriptions model =
     Sub.batch
         [ question Asked
         , heard Event
+        , computed Computed
         , Browser.Events.onVisibilityChange VisibilityChanged
         , Browser.Events.onKeyDown (D.map KeyDown (D.field "key" D.string))
 
@@ -229,6 +238,24 @@ update msg model =
                     deaf model
 
                 _ ->
+                    ( model, Cmd.none )
+
+        Computed value ->
+            case D.decodeValue (D.map2 Tuple.pair (D.field "id" D.int) (D.field "result" engineResult)) value of
+                Ok ( id, answered ) ->
+                    ( { model | computing = Dict.remove id model.computing }
+                    , case ( Dict.get id model.computing, answered ) of
+                        ( Just ( asked, next ), Ok found ) ->
+                            Task.attempt (Replied asked) (next found)
+
+                        ( Just ( asked, _ ), Err message ) ->
+                            reply asked (Err (Other message))
+
+                        ( Nothing, _ ) ->
+                            Cmd.none
+                    )
+
+                Err _ ->
                     ( model, Cmd.none )
 
         ListenAgain credentials ->
@@ -490,6 +517,20 @@ replied asked result model =
                 )
             )
 
+        Ok (Compute { name, argument } next) ->
+            ( { model
+                | computing = Dict.insert model.computations ( asked, next ) model.computing
+                , computations = model.computations + 1
+              }
+            , inBrowser "compute"
+                (E.object
+                    [ ( "id", E.int model.computations )
+                    , ( "name", E.string name )
+                    , ( "argument", E.string (E.encode 0 argument) )
+                    ]
+                )
+            )
+
         Ok (Notify { title, body }) ->
             ( model, inBrowser "notify" (E.object [ ( "title", E.string title ), ( "body", E.string body ) ]) )
 
@@ -505,6 +546,16 @@ replied asked result model =
 
             else
                 ( model, reply asked (Err problem) )
+
+
+{-| The engine gives its answers as the text of some JSON.
+-}
+engineResult : D.Decoder (Result String D.Value)
+engineResult =
+    D.oneOf
+        [ D.at [ "error", "message" ] D.string |> D.map Err
+        , D.field "ok" D.string |> D.map (D.decodeString D.value >> Result.mapError D.errorToString)
+        ]
 
 
 

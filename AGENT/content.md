@@ -40,7 +40,7 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
 - 2026-12-27: phase 3 done: a robot played 50 years with the interface (`mise r test:game`). Next: phase 4.
 - 2026-12-28: phase 4: the ship and starbase designer, the battle plans, the relations, the messages to players and
   the battle viewer are there.
-- 2026-12-28: phase 5: the lobby runs in a browser with a simulated neper. Then neper serves it, with notifications. Next: the race builder.
+- 2026-12-28: phase 5: the lobby runs in a browser with a simulated neper. Then neper serves it, with notifications. The race builder is there too. Next: comparison with astrum, and the security review.
 
 ## Decisions
 

@@ -98,6 +98,8 @@ sent =
     , ( "getRules", Astrum.getRules server "ring" )
     , ( "setRules", Astrum.setRules server "ring" Api.Rules.defaultRules )
     , ( "getSessionPlayerRace", Astrum.getSessionPlayerRace server "ring" )
+    , ( "getRaceTemplate", Astrum.getRaceTemplate server "humanoid" )
+    , ( "loadRaceFileConfig", Astrum.loadRaceFileConfig server "hobbits" )
     , ( "getTurn", Astrum.getTurn server "ring" 2417 True )
     , ( "getLatestTurn", Astrum.getLatestTurn server "ring" )
     , ( "getOrdersStatus", Astrum.getOrdersStatus server "ring" )

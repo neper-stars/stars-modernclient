@@ -359,3 +359,36 @@ test("every dialog opens", async ({ page }, testInfo) => {
   expect(named("GET /sessions/ring/rules").length).toBeGreaterThan(0);
   expect(problems).toEqual([]);
 });
+
+test("makes a race, and shows it again from its file", async ({ page }) => {
+  const problems = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  page.on("response", (response) => response.status() >= 400 && !response.url().includes("/api/v1/") && problems.push(response.url()));
+  const { answers, named } = await neper(page, {
+    "POST /user_profiles/merryID/races": { id: "ents", user_id: "merryID", name_singular: "Ent", name_plural: "Ents" },
+  });
+  await signIn(page);
+  await page.locator(".header__user-btn").click();
+  await page.getByText("My Races").click();
+  await page.getByRole("button", { name: "Create Race" }).click();
+  const builder = page.locator(".dialog");
+  await expect(builder).toContainText("Humanoid");
+  await builder.getByText("Silicanoid", { exact: true }).click();
+  await expect(builder.locator("input[type=text]").first()).toHaveValue("Silicanoid");
+  await builder.locator("input[type=text]").nth(0).fill("Ent");
+  await builder.locator("input[type=text]").nth(1).fill("Ents");
+  await builder.locator(".dialog__footer .btn-primary").click();
+  await expect.poll(() => named("POST /user_profiles/merryID/races").length).toBe(1);
+  const [{ body }] = named("POST /user_profiles/merryID/races");
+  expect(Buffer.from(body.data, "base64").subarray(2, 6).toString()).toBe("J3J3");
+
+  answers["GET /user_profiles/merryID/races"] = [{ id: "ents", user_id: "merryID", name_singular: "Ent", name_plural: "Ents" }];
+  answers["GET /user_profiles/merryID/races/ents"] = { id: "ents", ...body };
+  await page.reload();
+  await signIn(page);
+  await page.locator(".header__user-btn").click();
+  await page.getByText("My Races").click();
+  await page.locator(".dialog").getByRole("button", { name: "View" }).click();
+  await expect(page.locator(".dialog input[type=text]").first()).toHaveValue("Ent");
+  expect(problems).toEqual([]);
+});

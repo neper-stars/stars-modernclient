@@ -68,7 +68,8 @@ rm -rf dist/lobby
 mkdir -p dist/lobby/dist
 (cd web/lobby && elm make ../../dependencies/astrum/src/Main.elm src/Lobby.elm --optimize --output=../../dist/lobby/dist/elm.js)
 sass --style=compressed --no-source-map dependencies/astrum/styles/main.scss dist/lobby/dist/styles.css
-cp -r web/lobby/index.html web/lobby/main.js dependencies/astrum/static/icons dist/lobby/
+cp -r web/lobby/index.html web/lobby/main.js web/lobby/images dependencies/astrum/static/icons dist/lobby/
+GOOS=js GOARCH=wasm go build -tags 'neper races' -trimpath -ldflags='-s -w' -o dist/lobby/races.wasm ./engine/cmd/wasm
 """
 
 [tasks."build:neper"]
@@ -230,7 +231,7 @@ depends = ["lint:go", "lint:elm"]
 
 [tasks."lint:go"]
 description = "Check the engine"
-run = ["golangci-lint run", "GOOS=js GOARCH=wasm golangci-lint run ./engine/cmd/wasm", "GOOS=js GOARCH=wasm golangci-lint run --build-tags neper ./engine/cmd/wasm"]
+run = ["golangci-lint run", "GOOS=js GOARCH=wasm golangci-lint run ./engine/cmd/wasm", "GOOS=js GOARCH=wasm golangci-lint run --build-tags neper,races ./engine/cmd/wasm"]
 
 [tasks."lint:elm"]
 description = "Check the interface"
