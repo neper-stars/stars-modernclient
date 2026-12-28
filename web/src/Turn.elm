@@ -578,6 +578,8 @@ type Goto
     | GotoBattles
     | GotoScores
     | GotoResearch
+    | GotoDesigns
+    | GotoRelations
     | GotoTechnology String
 
 
@@ -1104,7 +1106,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    26
+    27
 
 
 decoder : Decoder Turn
@@ -1867,6 +1869,12 @@ goto =
 
                     "research" ->
                         Decode.succeed GotoResearch
+
+                    "designs" ->
+                        Decode.succeed GotoDesigns
+
+                    "relations" ->
+                        Decode.succeed GotoRelations
 
                     "technology" ->
                         Decode.map GotoTechnology (Decode.field "name" Decode.string)

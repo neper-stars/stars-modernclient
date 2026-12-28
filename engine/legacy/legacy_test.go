@@ -515,3 +515,17 @@ func TestCompileErrors(t *testing.T) {
 	_, err = legacy.Compile(universe, universe, nil)
 	assert.ErrorIs(t, err, legacy.ErrInvalidFile)
 }
+
+// A new hull leads to the designs.
+func TestGotoDesigns(t *testing.T) {
+	turn, err := legacy.Load(read(t, "hull", "game.xy"), read(t, "hull", "game.m1"), nil)
+	require.NoError(t, err)
+	hulls := 0
+	for _, m := range turn.Messages {
+		if strings.Contains(m.Text, "go to the Ship Design dialog") {
+			hulls++
+			assert.Equal(t, &game.Goto{Kind: game.GotoDesigns}, m.Goto, m.Text)
+		}
+	}
+	assert.Equal(t, 1, hulls)
+}

@@ -57,3 +57,15 @@ test("the messages that the player filters are only shown on demand", async ({ p
   await expect(pane.getByText("This message type has been filtered out and will not be shown by default anymore.")).toBeVisible();
   await expect(pane.getByText("You have built 3 factories on Sparta.")).toBeHidden();
 });
+
+test("the message about a new hull goes to the designs", async ({ page }) => {
+  const pane = await open(page, ["hull/game.xy", "hull/game.m1"]);
+  const hull = pane.getByText("has also given you the Privateer hull type");
+  for (let shown = 1; !(await hull.isVisible()); shown++) {
+    await pane.getByRole("button", { name: "Next" }).click();
+    await expect(pane.getByText(`Messages: ${shown + 1} of `)).toBeVisible();
+  }
+  await expect(hull).toBeVisible();
+  await pane.getByRole("button", { name: "Goto" }).click();
+  await expect(page.getByRole("button", { name: "Ship Design", exact: true })).toHaveAttribute("aria-current", "page");
+});

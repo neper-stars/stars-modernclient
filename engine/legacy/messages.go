@@ -88,6 +88,12 @@ func (r reader) messages(planets []game.Planet) []game.Message {
 // atPlanet replaces the X of a place in a message, and Y is then the number of a planet.
 const atPlanet = -1
 
+// gotoPages are the parts of the interface that messages lead to.
+var gotoPages = map[int]game.GotoKind{
+	blocks.MessageGotoBattleReport: game.GotoBattles, blocks.MessageGotoScore: game.GotoScores, blocks.MessageGotoResearch: game.GotoResearch,
+	blocks.MessageGotoShipDesign: game.GotoDesigns, blocks.MessageGotoRelations: game.GotoRelations,
+}
+
 // gotoTarget is nil when the message is about nothing on the map, or about something that is gone.
 func (r reader) gotoTarget(m blocks.TurnMessage) *game.Goto {
 	if id, ok := m.GotoPlanet(); ok {
@@ -114,14 +120,11 @@ func (r reader) gotoTarget(m blocks.TurnMessage) *game.Goto {
 		}
 		return &game.Goto{Kind: game.GotoBattle, Number: id, Point: place}
 	}
-	if m.Goto == blocks.MessageGotoBattleReport {
-		return &game.Goto{Kind: game.GotoBattles}
-	}
-	if m.Goto == blocks.MessageGotoScore {
-		return &game.Goto{Kind: game.GotoScores}
-	}
-	if m.Goto == blocks.MessageGotoResearch {
-		return &game.Goto{Kind: game.GotoResearch}
+	if kind, ok := gotoPages[m.Goto]; ok {
+		if kind == game.GotoRelations && r.diplomacy().Fixed {
+			return nil
+		}
+		return &game.Goto{Kind: kind}
 	}
 	if kind, item, ok := m.GotoPart(); ok {
 		return r.gotoTechnology(kind, item)

@@ -127,6 +127,8 @@ type Target
     | BattlesReport
     | ScoresReport
     | ResearchDialog
+    | DesignsDialog
+    | RelationsDialog
     | Browser String
 
 
@@ -155,6 +157,12 @@ target turn message =
 
         Just GotoResearch ->
             Just ResearchDialog
+
+        Just GotoDesigns ->
+            Just DesignsDialog
+
+        Just GotoRelations ->
+            Just RelationsDialog
 
         Just (GotoTechnology name) ->
             Just (Browser name)

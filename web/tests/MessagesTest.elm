@@ -58,10 +58,10 @@ suite =
                 Decode.decodeString Turn.decoder Example.turn
                     |> Result.map
                         (\turn ->
-                            [ GotoPlanet (PlanetId 12), GotoFleet 0 2, GotoFleet 0 500, GotoPlace { x = 1201, y = 1307 }, GotoPlace { x = 1, y = 1 }, GotoBattle 0 { x = 1123, y = 1064 }, GotoBattle 0 { x = 1150, y = 1176 }, GotoBattle 0 { x = 1, y = 1 }, GotoBattles, GotoScores, GotoResearch, GotoTechnology "Laser" ]
+                            [ GotoPlanet (PlanetId 12), GotoFleet 0 2, GotoFleet 0 500, GotoPlace { x = 1201, y = 1307 }, GotoPlace { x = 1, y = 1 }, GotoBattle 0 { x = 1123, y = 1064 }, GotoBattle 0 { x = 1150, y = 1176 }, GotoBattle 0 { x = 1, y = 1 }, GotoBattles, GotoScores, GotoResearch, GotoDesigns, GotoRelations, GotoTechnology "Laser" ]
                                 |> List.map (\goto -> { text = "", from = Nothing, to = Nothing, goto = Just goto, topic = 1, filtered = False } |> Messages.target turn |> Maybe.map (describeTarget turn))
                         )
-                    |> Expect.equal (Ok [ Just "Sparta", Just "Little Hen #3", Nothing, Just "Sparta", Nothing, Just "Smaugarian Peeping Tom #7", Just "Woody", Just "1, 1", Just "battles", Just "scores", Just "research", Just "Laser" ])
+                    |> Expect.equal (Ok [ Just "Sparta", Just "Little Hen #3", Nothing, Just "Sparta", Nothing, Just "Smaugarian Peeping Tom #7", Just "Woody", Just "1, 1", Just "battles", Just "scores", Just "research", Just "designs", Just "relations", Just "Laser" ])
         ]
 
 
@@ -82,6 +82,12 @@ describeTarget turn found =
 
         Messages.ResearchDialog ->
             "research"
+
+        Messages.DesignsDialog ->
+            "designs"
+
+        Messages.RelationsDialog ->
+            "relations"
 
         Messages.Browser name ->
             name

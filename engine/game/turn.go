@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 26
+const Schema = 27
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -232,6 +232,10 @@ const (
 	GotoScores GotoKind = "scores"
 	// GotoResearch is the page of research.
 	GotoResearch GotoKind = "research"
+	// GotoDesigns is the page of the designs.
+	GotoDesigns GotoKind = "designs"
+	// GotoRelations is where the player changes their relations.
+	GotoRelations GotoKind = "relations"
 	// GotoTechnology is a technology, with its Name.
 	GotoTechnology GotoKind = "technology"
 )

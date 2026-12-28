@@ -411,6 +411,12 @@ update msg model =
         GoTo Messages.ResearchDialog ->
             update (Show ResearchPage) model
 
+        GoTo Messages.DesignsDialog ->
+            update (Show DesignerPage) model
+
+        GoTo Messages.RelationsDialog ->
+            update OpenRelations model
+
         GoTo (Messages.Browser name) ->
             update (ShowTechnology name) model
 
