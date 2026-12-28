@@ -122,3 +122,67 @@ func TestTokensOfBattle(t *testing.T) {
 		State: game.TokenState{Ships: 1, Armor: 12},
 	}, tokens[2])
 }
+
+// Shields that regenerate, against guns that hit all the tokens around. The game is made by tests/host/newgame, and the
+// numbers are those of SetVCRBoard, GetVCRStats and DrawVCR of the original.
+func TestRegeneratingShieldsAgainstGatlings(t *testing.T) {
+	const small, large, single = 1, 4, 5 // tokens with 2, 3 and 1 ships
+	type states map[int]game.TokenState
+	turn, err := legacy.Load(read(t, "battle-regeneration", "game.xy"), read(t, "battle-regeneration", "game.m1"), nil)
+	require.NoError(t, err)
+	require.Len(t, turn.Battles, 1)
+	battle := turn.Battles[0]
+	require.Len(t, battle.Phases, 37)
+
+	now := states{}
+	for _, i := range []int{small, large, single} {
+		now[i] = battle.Tokens[i].State
+	}
+	assert.Equal(t, states{
+		small: {Ships: 2, Armor: 90, Shields: 224}, large: {Ships: 3, Armor: 135, Shields: 336}, single: {Ships: 1, Armor: 45, Shields: 112},
+	}, now)
+
+	want := map[int]states{ // after each phase
+		20: {small: {Ships: 2, Armor: 90, Shields: 146}, large: {Ships: 3, Armor: 135, Shields: 258}, single: {Ships: 1, Armor: 45, Shields: 34}},
+		21: {small: {Ships: 2, Armor: 90, Shields: 68}, large: {Ships: 3, Armor: 135, Shields: 186}, single: {Ships: 1, Armor: 1, Damaged: 1, Damage: 97}},
+		// The next round: a tenth of the shields is back, but not for those that have none left
+		22: {small: {Ships: 2, Armor: 90, Shields: 90}, large: {Ships: 3, Armor: 135, Shields: 225}, single: {Ships: 1, Armor: 1, Damaged: 1, Damage: 97}},
+		27: {small: {Ships: 2, Armor: 90, Shields: 12}, large: {Ships: 3, Armor: 135, Shields: 147}, single: {}},
+		28: {small: {Ships: 1, Armor: 24, Damaged: 1, Damage: 46}, large: {Ships: 3, Armor: 135, Shields: 75}, single: {}},
+		33: {small: {}, large: {Ships: 3, Armor: 132, Shields: 38, Damaged: 3, Damage: 2}, single: {}},
+		37: {small: {}, large: {}, single: {}},
+	}
+	attacks := map[int]game.Attack{
+		20: {Target: small, Shields: 234}, 21: {Target: small, Shields: 190, Armor: 44}, 27: {Target: small, Shields: 156, Armor: 1, Killed: 1},
+		28: {Target: small, Shields: 90, Armor: 66, Killed: 1}, 33: {Target: small, Shields: 76, Armor: 27, Killed: 1},
+	}
+	for i, p := range battle.Phases {
+		for _, c := range p.Changes {
+			if _, followed := now[c.Token]; followed {
+				now[c.Token] = c.TokenState
+			}
+		}
+		if expected, found := want[i+1]; found {
+			assert.Equal(t, expected, now, "phase %d", i+1)
+		}
+		if expected, found := attacks[i+1]; found {
+			require.NotNil(t, p.Attack)
+			hit := map[int]bool{}
+			for _, shot := range p.Attack.Shots {
+				assert.Equal(t, game.Beam, shot.Weapon)
+				hit[shot.Token] = true
+			}
+			assert.Greater(t, len(hit), 1, "several tokens at once")
+			got := *p.Attack
+			got.Shots = nil
+			assert.Equal(t, expected, got, "phase %d", i+1)
+		}
+	}
+
+	// The original shows less shields to the other player, whose file does not say that they regenerate
+	other, err := legacy.Load(read(t, "battle-regeneration", "game.xy"), read(t, "battle-regeneration", "game.m2"), nil)
+	require.NoError(t, err)
+	require.Len(t, other.Battles, 1)
+	assert.Equal(t, battle.Tokens, other.Battles[0].Tokens)
+	assert.Equal(t, battle.Phases, other.Battles[0].Phases)
+}

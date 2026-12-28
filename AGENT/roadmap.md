@@ -142,8 +142,11 @@ nor gifts to other players.
 - [x] Battle viewer (2026-12-28): the Battle VCR of the original, opened with View from the message of a battle (after
       Goto) or from the report. `engine/legacy/battlereplay.go` replays the recording as `vcr.c` does: the numbers are
       those of the screenshots of the original for two battles. The armor is the one of the file: the original
-      calculates it again, for the wrong race in some cases. No recording of the test turns has shields that regenerate
-      nor an attack on several tokens: only tests with made-up battles cover them. Missing: the pictures of the ships
+      calculates it again, for the wrong race in some cases. Shields that regenerate and guns that hit several tokens:
+      a game was played for them with the real host (`testdata/battle-regeneration`, made by `tests/host/newgame`), and
+      all its phases are those of the functions of the original (`SetVCRBoard`, `GetVCRStats`, `DrawVCR`). To the other
+      player the original shows less shields than there are, because their file does not say that they regenerate: we
+      show the same to both. Missing: the pictures of the ships
       (a shape for each class instead).
 
 Exit: every order of the original game can be given, or is listed as missing.
