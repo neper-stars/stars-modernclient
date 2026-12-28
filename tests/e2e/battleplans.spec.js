@@ -41,10 +41,7 @@ test("a copied plan is renamed, changed and given to a fleet", async ({ page }) 
   await dialog.getByLabel("Dump Cargo").check();
   await expect(dialog.getByLabel("Dump Cargo")).toBeChecked();
   await button("Close").click();
-  // Only one order for the plan, with all of this
-  await orders(1);
-
-  await ofFleet.selectOption("Raid");
+  // Only one order for the plan, with all of this, and another one for the fleet that opened the dialog
   await orders(2);
   await expect(ofFleet.locator("option:checked")).toHaveText("Raid");
   await page.getByRole("button", { name: "Orders (2)" }).click();

@@ -1,4 +1,4 @@
-module BattlePlans exposing (Change(..), Msg(..), State, Step(..), init, update, view)
+module BattlePlans exposing (Change(..), Msg(..), State, Step(..), forFleet, init, update, view)
 
 {-| The battle plans of the player (BattlePlansDlg in battleui.c of the original): what they change is ordered at once.
 -}
@@ -15,10 +15,12 @@ import Strategies
 import Turn exposing (BattlePlan, Foes(..), Prey(..), Strategy, Tactic(..), Turn)
 
 
-{-| `plan` is the ID of the one that the player looks at.
+{-| `plan` is the ID of the one that the player looks at. `fleet` is the one that opened the dialog, and gets this plan at the
+end, as in the original (LOWORD(wParam) == hwndBattleDD in shipui.c).
 -}
 type alias State =
     { plan : Int
+    , fleet : Maybe Int
     , step : Step
     }
 
@@ -39,6 +41,7 @@ type Msg
     | Delete
     | ConfirmDelete
     | Back
+    | Close
 
 
 {-| One field, and not all the strategy: the player can change another one before the screen shows this one.
@@ -53,7 +56,12 @@ type Change
 
 init : Int -> State
 init plan =
-    { plan = plan, step = Looking }
+    { plan = plan, fleet = Nothing, step = Looking }
+
+
+forFleet : { fleet : Int, plan : Int } -> State
+forFleet { fleet, plan } =
+    { plan = plan, fleet = Just fleet, step = Looking }
 
 
 {-| The turn must have the last orders.
@@ -69,10 +77,10 @@ update turn msg state =
     in
     case msg of
         Choose id ->
-            ( init id, [] )
+            ( { state | plan = id, step = Looking }, [] )
 
         Change one ->
-            ( init plan.id, [ change plan.id (with one plan.strategy) ] )
+            ( { state | plan = plan.id, step = Looking }, [ change plan.id (with one plan.strategy) ] )
 
         -- The original also asks for the name of the copy
         Copy ->
@@ -85,13 +93,13 @@ update turn msg state =
                         name =
                             Designer.newName strategy.name
                     in
-                    ( { plan = id, step = Naming name }, [ change id { strategy | name = name } ] )
+                    ( { state | plan = id, step = Naming name }, [ change id { strategy | name = name } ] )
 
                 Nothing ->
                     ( state, [] )
 
         OpenName ->
-            ( { plan = plan.id, step = Naming plan.strategy.name }, [] )
+            ( { state | plan = plan.id, step = Naming plan.strategy.name }, [] )
 
         ChangeName name ->
             ( { state | step = Naming name }, [] )
@@ -103,7 +111,7 @@ update turn msg state =
                         strategy =
                             plan.strategy
                     in
-                    ( init plan.id
+                    ( { state | plan = plan.id, step = Looking }
                     , if String.trim name == strategy.name then
                         []
 
@@ -116,16 +124,37 @@ update turn msg state =
 
         Delete ->
             if List.any (.orders >> Maybe.map .battlePlan >> (==) (Just plan.id)) turn.fleets then
-                ( { plan = plan.id, step = Deleting }, [] )
+                ( { state | plan = plan.id, step = Deleting }, [] )
 
             else
-                delete turn plan
+                delete turn plan state
 
         ConfirmDelete ->
-            delete turn plan
+            delete turn plan state
 
         Back ->
             ( { state | step = Looking }, [] )
+
+        Close ->
+            let
+                hasAnother number =
+                    Turn.fleetWith { owner = turn.player, number = number } turn
+                        |> Maybe.andThen .orders
+                        |> Maybe.map (\{ battlePlan } -> battlePlan /= plan.id)
+                        |> Maybe.withDefault False
+            in
+            ( state
+            , case state.fleet of
+                Just number ->
+                    if hasAnother number then
+                        [ UseBattlePlan { fleet = number, plan = plan.id } ]
+
+                    else
+                        []
+
+                Nothing ->
+                    []
+            )
 
 
 with : Change -> Strategy -> Strategy
@@ -149,8 +178,8 @@ with change strategy =
 
 {-| The one before it takes its place, like for the fleets.
 -}
-delete : Turn -> BattlePlan -> ( State, List Order )
-delete turn plan =
+delete : Turn -> BattlePlan -> State -> ( State, List Order )
+delete turn plan state =
     let
         before =
             turn.battlePlans |> List.map .id |> List.foldl beforeIt ( 0, False ) |> Tuple.first
@@ -162,7 +191,7 @@ delete turn plan =
             else
                 ( id, False )
     in
-    ( init before, [ DeleteBattlePlan plan.id ] )
+    ( { state | plan = before, step = Looking }, [ DeleteBattlePlan plan.id ] )
 
 
 {-| The default one when the plan does not exist: it always does once the engine has done the orders.

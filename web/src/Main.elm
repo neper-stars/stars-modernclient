@@ -220,7 +220,7 @@ type Msg
     | ChangeMerge MergeFleets.Msg
     | OpenRename Turn.Fleet
     | ChangeName String
-    | OpenBattlePlans
+    | OpenBattlePlans (Maybe Int)
     | OpenRelations
     | ChangeBattlePlans BattlePlans.Msg
     | AcceptDialog
@@ -276,7 +276,7 @@ escape dialog =
 
         BattlePlansDialog { step } ->
             if step == BattlePlans.Looking then
-                Just CloseDialog
+                Just (ChangeBattlePlans BattlePlans.Close)
 
             else
                 Just (ChangeBattlePlans BattlePlans.Back)
@@ -677,13 +677,13 @@ update msg model =
                 _ ->
                     ( model, Cmd.none )
 
-        -- With the plan of the fleet that receives the orders, like the original
-        OpenBattlePlans ->
+        -- With the plan of the fleet that receives the orders, like the original. The fleet is given when it asks for a plan.
+        OpenBattlePlans fleet ->
             let
                 plan =
                     model.game |> Maybe.andThen commandedFleet |> Maybe.andThen .orders |> Maybe.map .battlePlan |> Maybe.withDefault 0
             in
-            ( { model | dialog = BattlePlansDialog (BattlePlans.init plan) }, focusDialog )
+            ( { model | dialog = BattlePlansDialog (fleet |> Maybe.map (\number -> BattlePlans.forFleet { fleet = number, plan = plan }) |> Maybe.withDefault (BattlePlans.init plan)) }, focusDialog )
 
         -- Not without other humans, like the original
         OpenRelations ->
@@ -705,7 +705,14 @@ update msg model =
                                 BattlePlans.update turn change state
 
                             shown =
-                                { model | dialog = BattlePlansDialog changed }
+                                { model
+                                    | dialog =
+                                        if change == BattlePlans.Close then
+                                            NoDialog
+
+                                        else
+                                            BattlePlansDialog changed
+                                }
 
                             focus =
                                 if changed.step == BattlePlans.Looking && state.step == BattlePlans.Looking || isTyping change then
@@ -1309,7 +1316,7 @@ press action model =
             update (Show DesignerPage) model
 
         Keyboard.OpenBattlePlans ->
-            update OpenBattlePlans model
+            update (OpenBattlePlans Nothing) model
 
         Keyboard.OpenRelations ->
             update OpenRelations model
@@ -1338,7 +1345,7 @@ view model =
                 text ""
 
               else
-                nav [ class "join max-md:order-last max-w-full overflow-x-auto" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets", viewTab model.page (ReportPage Report.Battles) "Battles", viewTab model.page ScoresPage "Score", viewTab model.page ResearchPage "Research", viewTab model.page DesignerPage "Ship Design", button [ class "join-item btn btn-sm", onClick OpenBattlePlans ] [ text "Battle Plans" ], button [ class "join-item btn btn-sm", disabled (relationsAreFixed model), onClick OpenRelations ] [ text "Player Relations" ], viewTab model.page TechnologiesPage "Technology Browser", viewTab model.page RacePage "Race" ]
+                nav [ class "join max-md:order-last max-w-full overflow-x-auto" ] [ viewTab model.page MapPage "Scanner", viewTab model.page (ReportPage Report.Planets) "Planets", viewTab model.page (ReportPage Report.Fleets) "Fleets", viewTab model.page (ReportPage Report.OthersFleets) "Others' Fleets", viewTab model.page (ReportPage Report.Battles) "Battles", viewTab model.page ScoresPage "Score", viewTab model.page ResearchPage "Research", viewTab model.page DesignerPage "Ship Design", button [ class "join-item btn btn-sm", onClick (OpenBattlePlans Nothing) ] [ text "Battle Plans" ], button [ class "join-item btn btn-sm", disabled (relationsAreFixed model), onClick OpenRelations ] [ text "Player Relations" ], viewTab model.page TechnologiesPage "Technology Browser", viewTab model.page RacePage "Race" ]
             , model.game |> Maybe.map (viewOrders model) |> Maybe.withDefault (text "")
             , if model.choosesTurn then
                 viewOpen model "Open..."
@@ -1467,7 +1474,7 @@ viewDialog model game =
 
         BattlePlansDialog state ->
             BattlePlans.view
-                { change = ifOrders model game ChangeBattlePlans, choose = BattlePlans.Choose >> ChangeBattlePlans, close = CloseDialog }
+                { change = ifOrders model game ChangeBattlePlans, choose = BattlePlans.Choose >> ChangeBattlePlans, close = ChangeBattlePlans BattlePlans.Close }
                 game.turn
                 state
 
@@ -1590,7 +1597,7 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                             , waypoint = waypoint
                             , production = ifOrders model game { change = OpenProduction, clear = \planet -> Give (Order.ChangeQueue planet.id []), packets = \planet target -> EditPlanet planet.id (SetPacketTarget target) }
                             , route = commandedFleet game |> Maybe.andThen (\{ number } -> ifOrders model game { edit = EditRoute number, zipOrders = ZipOrders.all model.settings.zipOrders, customize = OpenZipOrders })
-                            , fleets = ifOrders model game { cargo = OpenCargo, gift = OpenGift, ships = OpenShips, splitAll = SplitAll, merge = OpenMerge, rename = OpenRename, battlePlan = \{ number } plan -> Give (Order.UseBattlePlan { fleet = number, plan = plan }), battlePlans = always OpenBattlePlans }
+                            , fleets = ifOrders model game { cargo = OpenCargo, gift = OpenGift, ships = OpenShips, splitAll = SplitAll, merge = OpenMerge, rename = OpenRename, battlePlan = \{ number } plan -> Give (Order.UseBattlePlan { fleet = number, plan = plan }), battlePlans = .number >> Just >> OpenBattlePlans }
                             }
                             turn
                             object
