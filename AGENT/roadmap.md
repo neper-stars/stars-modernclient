@@ -176,6 +176,12 @@ N3, N5 and A4. Details in lobby.md.
 Exit: a new player with only a browser registers, makes a race, joins a game and plays it with
 players of astrum. A manager creates and runs this game from a browser too.
 
+- [x] Exit test (2026-12-28): the released neper v0.14.0 and astrum v0.14.0 with `stars-host`, and this client with the fix
+      below. A manager and a newcomer in browsers, and a player with the code of astrum, went from the registration to 3
+      played years, only through the screens. Their orders and messages reached the next turns.
+- [x] Found and fixed: a newcomer was disconnected when their registration was approved.
+- [ ] Found in neper, not fixed: requests N9 and N10. **N10 is serious.**
+
 ## Phase 6: comfort (M)
 
 - [ ] Search, tooltips, phones, saved plans, accessibility, translations.

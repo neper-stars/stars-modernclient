@@ -135,6 +135,35 @@ test("a new player sees their key, and is connected", async ({ page, context, br
   await expect(page.locator(".header")).toContainText("merry");
 });
 
+test("a player whose registration is approved stays connected, with their new rights", async ({ page }) => {
+  const { answers, listeners, named } = await neper(page, { "GET /sessions": [] });
+  await signIn(page);
+  await expect(page.getByText("No sessions found")).toBeVisible();
+  await expect.poll(() => listeners.length).toBe(1);
+  const approved = (id) => JSON.stringify({ type: "pending_registration", id, action: "approved", timestamp: 1, metadata: { user_profile_id: id, nickname: "x" } });
+
+  // Not theirs
+  listeners[0].send(approved("pippinID"));
+  await page.waitForTimeout(200);
+  expect(named("POST /auth/authenticate")).toHaveLength(1);
+
+  answers["GET /sessions"] = [session()];
+  listeners[0].send(approved("merryID"));
+  await expect(page.locator(".session-card", { hasText: "Ring" })).toBeVisible();
+  expect(named("POST /auth/authenticate")).toHaveLength(2);
+  expect(named("GET /sessions").at(-1).token).toBe("Bearer token2");
+  await expect.poll(() => listeners.length).toBe(2);
+  await expect(page.locator(".dialog")).toHaveCount(0);
+
+  // But the key is gone when they leave
+  await page.locator(".header__user-btn").click();
+  await page.locator(".user-menu").getByText("Disconnect").click();
+  await expect(page.getByRole("heading", { name: "Not Connected" })).toBeVisible();
+  if (!(await page.locator(".dialog").count())) await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page.getByPlaceholder("Your API key")).toHaveValue("");
+  expect(named("POST /auth/authenticate")).toHaveLength(2);
+});
+
 test("a new turn is told, on the desktop too", async ({ page }) => {
   await page.clock.install();
   const { answers, listeners, named } = await neper(page, { "GET /sessions/ring/turn/latest": { year: 2400, turn: {} } });

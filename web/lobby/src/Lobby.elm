@@ -70,6 +70,7 @@ type alias Model =
     , zoom : Int
     , account : Maybe SignedIn
     , registered : Maybe Credentials -- to connect when the dialog of the registration closes
+    , approved : Bool -- just now: the interface disconnects and connects again, to get the new rights
     , visible : Bool
     , listening : Listening
     , computing : Dict Int ( Question, D.Value -> Reply ) -- what waits for the engine
@@ -116,7 +117,7 @@ main =
 
 init : { server : String, zoom : Int } -> ( Model, Cmd Msg )
 init { server, zoom } =
-    ( { server = server, zoom = zoom, account = Nothing, registered = Nothing, visible = True, listening = Deaf 0, computing = Dict.empty, computations = 0 }, Cmd.none )
+    ( { server = server, zoom = zoom, account = Nothing, registered = Nothing, approved = False, visible = True, listening = Deaf 0, computing = Dict.empty, computations = 0 }, Cmd.none )
 
 
 subscriptions : Model -> Sub Msg
@@ -232,7 +233,7 @@ update msg model =
                     ( { model | listening = Heard }, sessionsUpdated model )
 
                 Ok ( "message", data ) ->
-                    ( model, notified data model )
+                    notified data model
 
                 Ok ( "close", _ ) ->
                     deaf model
@@ -325,7 +326,19 @@ act asked action model =
                     ( model, reply asked (Err (Other "no saved credentials")) )
 
         Disconnect ->
-            ( { model | account = Nothing, registered = Nothing }, Cmd.batch [ stopListening, reply asked (Ok E.null) ] )
+            ( { model
+                | account = Nothing
+                , approved = False
+                , registered =
+                    if model.approved then
+                        Maybe.map .credentials model.account
+
+                    else
+                        -- The player leaves: their key must not stay here
+                        Nothing
+              }
+            , Cmd.batch [ stopListening, reply asked (Ok E.null) ]
+            )
 
         Register decoder ->
             with decoder
@@ -621,11 +634,12 @@ deaf model =
             ( model, Cmd.none )
 
 
-notified : D.Value -> Model -> Cmd Msg
+notified : D.Value -> Model -> ( Model, Cmd Msg )
 notified data model =
     case ( D.decodeValue D.string data |> Result.andThen (D.decodeString Notifications.decoder), model.account ) of
         ( Ok change, Just { player } ) ->
-            Cmd.batch
+            ( { model | approved = model.approved || Notifications.approves player.user change }
+            , Cmd.batch
                 [ Notifications.forInterface model.server change
                     |> Maybe.map (\( name, value ) -> tell name value)
                     |> Maybe.withDefault Cmd.none
@@ -633,9 +647,10 @@ notified data model =
                     |> Maybe.map (\toReply -> Task.perform (Ready { name = "notify", data = E.null } toReply) Time.now)
                     |> Maybe.withDefault Cmd.none
                 ]
+            )
 
         _ ->
-            Cmd.none
+            ( model, Cmd.none )
 
 
 

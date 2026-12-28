@@ -1,4 +1,4 @@
-module Lobby.Notifications exposing (Change, decoder, forInterface, forPlayer, ports, protocols, retryDelay)
+module Lobby.Notifications exposing (Change, approves, decoder, forInterface, forPlayer, ports, protocols, retryDelay)
 
 {-| What neper tells by itself, through a WebSocket: what initWailsEvents and app\_auth.go of astrum do.
 -}
@@ -127,6 +127,18 @@ detail name =
 -- FOR THE PLAYER, EVEN WHEN THE PAGE IS NOT VISIBLE
 
 
+{-| The registration of this player is accepted.
+-}
+approves : User -> Change -> Bool
+approves user { kind, action, meta } =
+    kind == "pending_registration" && action == "approved" && isAbout user meta
+
+
+isAbout : User -> D.Value -> Bool
+isAbout user meta =
+    D.decodeValue (Json.text "user_profile_id") meta == Ok user.id
+
+
 {-| What the browser shows on the desktop, with the texts of astrum.
 -}
 forPlayer : User -> Change -> Maybe (Access -> Reply)
@@ -142,7 +154,7 @@ forPlayer user { kind, id, action, meta } =
             D.decodeValue (Json.flag "all_years") meta |> Result.withDefault False
 
         isMine =
-            text "user_profile_id" == user.id
+            isAbout user meta
     in
     case ( kind, action ) of
         ( "session_turn", "ready" ) ->
