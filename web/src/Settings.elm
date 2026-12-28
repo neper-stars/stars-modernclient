@@ -36,6 +36,7 @@ type alias Settings =
     , scanners : Bool
     , minefields : Bool
     , minefieldsOf : Choice Relation
+    , playerColors : Bool
     , scannerPercent : Int
     , idleOnly : Bool
     , designFilter : Bool
@@ -82,6 +83,7 @@ init =
     , scanners = True
     , minefields = True
     , minefieldsOf = Choice.all
+    , playerColors = False
     , scannerPercent = 100
     , idleOnly = False
     , designFilter = False

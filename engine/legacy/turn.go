@@ -133,6 +133,7 @@ func load(universe, turn []byte, past func(*blocks.FileHeader) (history, error))
 		Battles:         r.battlesReport(),
 		Scores:          r.scoresReport(),
 		Victory:         victory(places),
+		Parameters:      r.parameters(),
 
 		Research:     r.research(),
 		Colonies:     r.colonies(),

@@ -1,4 +1,4 @@
-module Map exposing (Click, Event(..), Model, Msg, click, commanded, init, locate, measureAgain, measured, pan, place, refresh, reveal, select, selected, show, subscriptions, update, view, zoomIn, zoomOut)
+module Map exposing (Click, Event(..), Model, Msg, click, commanded, init, locate, measureAgain, measured, pan, place, refresh, reveal, select, selected, show, subscriptions, update, view, zoomIn, zoomOut, zoomTo)
 
 {-| The map: moving, zooming, selecting.
 
@@ -132,6 +132,7 @@ type Msg
     | PointerLost Int
     | Wheel ( Float, Float ) Float
     | Zoom Float
+    | ZoomTo Int
     | ShowAll
     | MovementStopped Int
     | Pan Float Float
@@ -147,6 +148,11 @@ type Msg
     | Choose Object
     | CloseMenu
     | Ignored
+
+
+zoomTo : Int -> Msg
+zoomTo =
+    ZoomTo
 
 
 zoomIn : Msg
@@ -485,6 +491,10 @@ updateReady turn stops msg state =
 
         Zoom factor ->
             moveTo (Viewport.zoomAt ( state.size.width / 2, state.size.height / 2 ) factor state.now) state
+
+        -- As in the original, 100% is one pixel for a light-year
+        ZoomTo percent ->
+            moveTo (Viewport.zoomAt ( state.size.width / 2, state.size.height / 2 ) (toFloat percent / 100 / state.now.scale) state.now) state
 
         ShowAll ->
             moveTo (showAll state.size turn) state |> Tuple.mapFirst (\moved -> { moved | whole = True })

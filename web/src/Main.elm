@@ -27,6 +27,7 @@ import MapMode exposing (MapMode)
 import MergeFleets
 import Messages
 import Order exposing (Order)
+import Parameters
 import Production
 import Race
 import Relations
@@ -140,6 +141,7 @@ type Dialog
     | BattlePlansDialog BattlePlans.State
     | RelationsDialog
     | FindDialog Find.State
+    | ParametersDialog
     | BattleDialog BattleVcr.State
     | QuestionDialog (Dialog.Question Msg)
 
@@ -256,6 +258,7 @@ type Msg
     | Explain Explain.Shown
     | CloseExplanation
     | OpenFind
+    | FromViewMenu ViewMenu.Action
     | ChangeFind String
     | AcceptFind
     | ChangeBattlePlans BattlePlans.Msg
@@ -890,6 +893,27 @@ update msg model =
 
         CloseExplanation ->
             ( { model | explained = Nothing }, Cmd.none )
+
+        FromViewMenu action ->
+            let
+                settings =
+                    model.settings
+            in
+            case action of
+                ViewMenu.Arrange arrangement ->
+                    update (Arrange arrangement) model
+
+                ViewMenu.ColorPlayers wanted ->
+                    save { model | settings = { settings | playerColors = wanted } }
+
+                ViewMenu.Find ->
+                    update OpenFind model
+
+                ViewMenu.Zoom percent ->
+                    update (MapMsg (Map.zoomTo percent)) { model | page = MapPage }
+
+                ViewMenu.ShowParameters ->
+                    ( { model | dialog = ParametersDialog }, focusDialog )
 
         OpenFind ->
             ( { model | dialog = FindDialog Find.init }, Browser.Dom.focus "find" |> Task.attempt (always NoOp) )
@@ -1780,7 +1804,7 @@ view model =
                 text ""
 
               else
-                ViewMenu.view { arrange = Arrange, find = OpenFind } (Layout.now model.window model.settings.layout) model.settings.layout
+                Html.map FromViewMenu (ViewMenu.view { layout = Layout.now model.window model.settings.layout, arrangement = model.settings.layout, playerColors = model.settings.playerColors })
             , model.game |> Maybe.map (viewOrders model) |> Maybe.withDefault (text "")
             , if model.choosesTurn then
                 viewOpen model "Open..."
@@ -1931,6 +1955,9 @@ viewDialog model game =
 
         MergeDialog state ->
             MergeFleets.view { change = ChangeMerge, ok = AcceptDialog, cancel = CloseDialog } state
+
+        ParametersDialog ->
+            Parameters.view CloseDialog game.turn
 
         FindDialog state ->
             Find.view { change = ChangeFind, ok = AcceptFind, cancel = CloseDialog } state

@@ -17,3 +17,15 @@ export function mapImage(page) {
     return `${canvas.width}x${canvas.height} ${[...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
   });
 }
+
+// How many pixels of the map nearly have this color.
+export function colorsOf(canvas, wanted) {
+  return canvas.evaluate((element, [red, green, blue]) => {
+    const { data } = element.getContext("2d").getImageData(0, 0, element.width, element.height);
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (Math.abs(data[i] - red) + Math.abs(data[i + 1] - green) + Math.abs(data[i + 2] - blue) < 30) count++;
+    }
+    return count;
+  }, wanted);
+}

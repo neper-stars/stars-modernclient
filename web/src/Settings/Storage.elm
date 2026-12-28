@@ -88,6 +88,7 @@ encode { settings, games } =
         , ( "ships", Encode.bool settings.ships )
         , ( "routes", Encode.bool settings.routes )
         , ( "scanners", Encode.bool settings.scanners )
+        , ( "playerColors", Encode.bool settings.playerColors )
         , ( "scannerPercent", Encode.int settings.scannerPercent )
         , ( "minefields", Encode.bool settings.minefields )
         , ( "minefieldsOf", Choice.encode (encodeNamed relations) settings.minefieldsOf )
@@ -169,6 +170,7 @@ decodeSettings value =
     , ships = read "ships" Decode.bool first.ships
     , routes = read "routes" Decode.bool first.routes
     , scanners = read "scanners" Decode.bool first.scanners
+    , playerColors = read "playerColors" Decode.bool first.playerColors
     , scannerPercent = read "scannerPercent" (only (\percent -> percent >= 2 && percent <= 100) Decode.int) first.scannerPercent
     , minefields = read "minefields" Decode.bool first.minefields
     , minefieldsOf = read "minefieldsOf" (Choice.decoder (named relations)) first.minefieldsOf

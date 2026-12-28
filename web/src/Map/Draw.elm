@@ -13,6 +13,7 @@ import Color exposing (Color)
 import Dict exposing (Dict)
 import Map.Object as Object exposing (Object)
 import Map.Viewport as Viewport exposing (Size, Viewport)
+import PlayerColor
 import Set exposing (Set)
 import Settings exposing (Settings, View(..))
 import Turn exposing (Course, Fleet, Minerals, Planet, Point, Relation(..), Turn)
@@ -72,8 +73,18 @@ draw settings size viewport ({ selected } as marked) turn =
 
         -- All the ships of a place together
         ships =
-            List.foldl (\fleet -> Dict.update (key fleet.position) (Maybe.withDefault 0 >> (+) (Settings.shipsShown settings turn fleet) >> Just)) Dict.empty fleets
-                |> Dict.filter (\_ count -> count > 0)
+            fleets
+                |> List.map (\fleet -> { owner = fleet.owner, place = key fleet.position, count = Settings.shipsShown settings turn fleet })
+                |> List.filter (\{ count } -> count > 0)
+                |> List.foldl (\one -> Dict.update one.place (together one >> Just)) Dict.empty
+
+        -- "No Player Info View" says nothing of them
+        colorOf owner =
+            if settings.playerColors && settings.view /= NoPlayers then
+                PlayerColor.of_ turn owner |> PlayerColor.toColor
+
+            else
+                plainText
 
         mine owner =
             owner == turn.player
@@ -129,18 +140,41 @@ draw settings size viewport ({ selected } as marked) turn =
           , outlines Color.yellow (diamond (outline viewport.scale + 1)) turn.salvages
           ]
         , if settings.ships && Dict.size ships <= 2 * roomForLabels size then
-            shipCounts project ships
+            shipCounts (Maybe.map colorOf >> Maybe.withDefault plainText) project ships
 
           else
             []
         , if settings.names && List.length planets <= roomForLabels size then
-            List.map (\planet -> planetName (nameOffset settings viewport.scale) (project planet.position) planet.name) planets
+            List.map (\planet -> planetName (planet.owner |> Maybe.map colorOf |> Maybe.withDefault plainText) (nameOffset settings viewport.scale) (project planet.position) planet.name) planets
 
           else
             []
         , drawCommanded project turn marked
         , drawSelected viewport.scale project turn selected
         ]
+
+
+{-| The ships of a place, and who has them when they are all of the same player.
+-}
+type alias Crowd =
+    { count : Int, owner : Maybe Int }
+
+
+together : { a | owner : Int, count : Int } -> Maybe Crowd -> Crowd
+together { owner, count } before =
+    case before of
+        Just crowd ->
+            { count = crowd.count + count
+            , owner =
+                if crowd.owner == Just owner then
+                    crowd.owner
+
+                else
+                    Nothing
+            }
+
+        Nothing ->
+            { count = count, owner = Just owner }
 
 
 {-| The filters do not hide the selected fleet, as in the original.
@@ -437,16 +471,16 @@ populationRadius scale people =
 
 {-| On the right of each place.
 -}
-shipCounts : (Point -> Canvas.Point) -> Dict ( Int, Int ) Int -> List Renderable
-shipCounts project places =
+shipCounts : (Maybe Int -> Color) -> (Point -> Canvas.Point) -> Dict ( Int, Int ) Crowd -> List Renderable
+shipCounts colorOf project places =
     Dict.toList places
         |> List.map
-            (\( ( x, y ), ships ) ->
+            (\( ( x, y ), { count, owner } ) ->
                 let
                     ( screenX, screenY ) =
                         project { x = x, y = y }
                 in
-                label Text.Start ( screenX + 11, screenY + 4 ) (String.fromInt ships)
+                label (colorOf owner) Text.Start ( screenX + 11, screenY + 4 ) (String.fromInt count)
             )
 
 
@@ -583,15 +617,20 @@ nameOffset settings scale =
         20
 
 
-planetName : Float -> Canvas.Point -> String -> Renderable
-planetName below ( x, y ) =
-    label Text.Center ( x, y + below )
+planetName : Color -> Float -> Canvas.Point -> String -> Renderable
+planetName color below ( x, y ) =
+    label color Text.Center ( x, y + below )
 
 
-label : Text.TextAlign -> Canvas.Point -> String -> Renderable
-label align =
+plainText : Color
+plainText =
+    Color.rgb255 220 220 220
+
+
+label : Color -> Text.TextAlign -> Canvas.Point -> String -> Renderable
+label color align =
     Canvas.text
-        [ fill (Color.rgb255 220 220 220)
+        [ fill color
         , Text.font { size = 12, family = "'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" }
         , Text.align align
         ]

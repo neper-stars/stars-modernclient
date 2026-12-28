@@ -53,6 +53,7 @@ suite =
                         , ships = True
                         , routes = False
                         , scanners = False
+                        , playerColors = True
                         , scannerPercent = 35
                         , minefields = False
                         , minefieldsOf = Choice.none |> Choice.flip Friend

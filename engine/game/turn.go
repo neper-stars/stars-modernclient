@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 32
+const Schema = 33
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -49,6 +49,8 @@ type Turn struct {
 	// Scores are by player, then by year. Those of the other players are only known when they are public.
 	Scores  []Score `json:"scores"`
 	Victory Victory `json:"victory"`
+	// Parameters are those of the new game.
+	Parameters Parameters `json:"parameters"`
 
 	Research ResearchStatus `json:"research"`
 	Colonies ColoniesPlan   `json:"colonies"`
@@ -169,6 +171,20 @@ type Score struct {
 	Met []ConditionKind `json:"met"`
 	// Winner is true when the player meets all that is needed to win.
 	Winner bool `json:"winner"`
+}
+
+// Parameters are what was chosen when the game was created. The first ones have the names of the game.
+type Parameters struct {
+	UniverseSize    string `json:"universeSize"`
+	Density         string `json:"density"`
+	PlayerPositions string `json:"playerPositions"`
+	MaximumMinerals bool   `json:"maximumMinerals"`
+	SlowerTech      bool   `json:"slowerTech"`
+	AcceleratedPlay bool   `json:"acceleratedPlay"`
+	NoRandomEvents  bool   `json:"noRandomEvents"`
+	ComputersAllied bool   `json:"computersAllied"`
+	PublicScores    bool   `json:"publicScores"`
+	GalaxyClumping  bool   `json:"galaxyClumping"`
 }
 
 // Victory is how to win the game.

@@ -8,6 +8,7 @@ import Html exposing (Html, button, div, h2, label, option, p, select, span, tab
 import Html.Attributes exposing (attribute, class, classList, scope, selected, style, tabindex, value)
 import Html.Events exposing (on, onBlur, onClick, onInput, preventDefaultOn)
 import Json.Decode as Decode
+import PlayerColor
 import Svg exposing (Svg, polyline, svg)
 import Svg.Attributes
 import Turn exposing (Condition, ConditionKind(..), Player, Relation(..), Score, Turn)
@@ -280,35 +281,24 @@ type alias Series =
     }
 
 
-{-| Colors that people who do not see all of them can tell apart, in this order on this background. Past them, the lines
-are dashed.
--}
-colors : List String
-colors =
-    [ "#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263" ]
-
-
-{-| The player is white, as in the original. The others keep their color whatever the timeline shows.
--}
 seriesOf : Turn -> Measure -> List Series
 seriesOf turn measure =
     let
         ( own, others ) =
             List.partition (\player -> player.id == turn.player) turn.players
 
-        series player ( color, dashed ) =
+        series player =
+            let
+                style_ =
+                    PlayerColor.of_ turn player.id
+            in
             { player = player
-            , color = color
-            , dashed = dashed
+            , color = PlayerColor.css style_
+            , dashed = style_.dashed
             , points = turn.scores |> List.filter (\score -> score.player == player.id) |> List.map (\score -> ( score.year, measure.get score ))
             }
-
-        styles =
-            List.map (\color -> ( color, False )) colors ++ List.map (\color -> ( color, True )) colors
     in
-    List.map (\player -> series player ( "#ffffff", False )) own
-        ++ List.map2 series others styles
-        |> List.filter (\{ points } -> points /= [])
+    List.map series (own ++ others) |> List.filter (\{ points } -> points /= [])
 
 
 viewTimeline : (State -> msg) -> Turn -> State -> Html msg
