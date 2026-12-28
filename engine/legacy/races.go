@@ -14,8 +14,11 @@ import (
 
 // This is what app_race_builder.go of astrum does, with the same JSON: the race builder of the lobby is the one of astrum.
 
-// ErrInvalidRace is a race that cannot be made
-var ErrInvalidRace = errors.New("validation failed")
+// The reasons why a race cannot be made
+var (
+	ErrInvalidRace    = errors.New("validation failed")
+	ErrNegativePoints = errors.New("race has negative advantage points")
+)
 
 // raceIcons are numbered from 1 in the builder. The file has 0 for the last one.
 const raceIcons = 32
@@ -161,8 +164,11 @@ func ReadRace(file []byte) (RaceConfig, error) {
 // MakeRace gives a race file
 func MakeRace(config RaceConfig) ([]byte, error) {
 	builder := builderOf(config)
-	if state := builder.Get(); len(state.Errors) == 0 && state.Points < 0 {
-		return nil, fmt.Errorf("%w: race has negative advantage points", ErrInvalidRace)
+	switch state := builder.Get(); {
+	case len(state.Errors) > 0:
+		return nil, fmt.Errorf("%w: %s", ErrInvalidRace, state.Errors[0].Message)
+	case state.Points < 0:
+		return nil, ErrNegativePoints
 	}
 	made, err := builder.Finish()
 	if err != nil {

@@ -167,8 +167,12 @@ N3, N5 and A4. Details in lobby.md.
 **5b, playing**
 
 - [x] The client opens from the page of a session.
-- [ ] Compression and cache of the engine.
-- [ ] Security review: token storage, content security policy, messages between frames.
+- [x] Compression and cache of the engine: neper compresses the files, and the browser only asks if they changed.
+- [x] Compared with astrum (lobby.md).
+- [x] Security review of the client (2026-12-28): API key and tokens only in memory, no script from elsewhere
+      (content security policy), tokens only given to the frame of the client, damaged race files, known problems of the
+      Go modules (`govulncheck`). The review of neper gave problems that existed before: they wait for a decision of the
+      user, and are not described here before they are fixed.
 
 Exit: a new player with only a browser registers, makes a race, joins a game and plays it with
 players of astrum. A manager creates and runs this game from a browser too.

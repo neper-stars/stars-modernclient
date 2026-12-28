@@ -76,5 +76,18 @@ version of the original Stars! is not kept (decision 13).
       fails when astrum adds a port that the table does not know.
 - [x] Each dialog of `Model.elm` (`type Dialog`) opened once in the end to end tests (`tests/e2e/lobby.spec.js`), with
       a simulated neper.
-- [ ] Each dialog against a real neper: done for the races, the race builder, the rules, creating and starting a game.
-- [ ] Side by side comparison with astrum, for a player, a session manager and an administrator.
+- [x] Side by side comparison with astrum (2026-12-28), each with its own real neper and the same data:
+  - 242 questions of the interface: 214 answers are identical. The others are settings of the desktop, texts of some
+    errors, and what is below.
+  - The screens and most dialogs opened as a player, a session manager, an administrator, an invited player and one whose
+    registration is pending: the same texts and the same look, except what the browser hides on purpose.
+- [ ] Not opened on both sides: the dialogs that ask to confirm (delete, quit), the order of the players, creating a user.
+      Only their answers were compared.
+
+Different on purpose, or because astrum is wrong:
+
+| What | astrum | Lobby |
+|------|--------|-------|
+| Race file with an immunity, opened in the builder | center 127, width -128 | 50 and 50 |
+| Leftover points of Nucleotid and Silicanoid | Wrong until it has the next houston | Right |
+| Registering | Keeps the key in the keyring | Gives the key to the player, who must keep it |

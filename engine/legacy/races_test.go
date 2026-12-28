@@ -62,8 +62,20 @@ func TestCheckRace(t *testing.T) {
 	assert.False(t, check.IsValid)
 	assert.Less(t, check.Points, 0)
 	_, err = legacy.MakeRace(config)
-	require.ErrorIs(t, err, legacy.ErrInvalidRace)
-	require.ErrorContains(t, err, "negative advantage points")
+	require.ErrorIs(t, err, legacy.ErrNegativePoints)
+
+	config.SingularName = ""
+	_, err = legacy.MakeRace(config)
+	require.EqualError(t, err, "validation failed: singular name is required", "as in astrum")
+}
+
+func TestDamagedRace(t *testing.T) {
+	config, err := legacy.RaceTemplate("humanoid")
+	require.NoError(t, err)
+	config.GravityWidth = 0
+	check := legacy.CheckRace(config)
+	assert.False(t, check.IsValid)
+	assert.NotEmpty(t, check.Errors)
 }
 
 func TestLastRaceIcon(t *testing.T) {
