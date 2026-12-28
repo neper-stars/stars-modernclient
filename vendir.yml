@@ -4,12 +4,12 @@ directories:
   - path: dependencies/astrum
     contents:
       - path: .
-        # When astrum has a release with the flag inBrowser, take it from there:
-        # git: { url: https://github.com/neper-stars/astrum, ref: v... } and newRootPath: frontend.
-        # The includePaths then start with frontend/
-        directory:
-          path: ../astrum/frontend
+        # To try a local copy of astrum: directory: { path: ../astrum }, and mise r --force deps after each change
+        git:
+          url: https://github.com/neper-stars/astrum
+          ref: v0.14.0
+        newRootPath: frontend
         includePaths:
-          - src/**/*
-          - styles/**/*
-          - static/icons/**/*
+          - frontend/src/**/*
+          - frontend/styles/**/*
+          - frontend/static/icons/**/*

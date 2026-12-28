@@ -58,6 +58,8 @@ cp -r web/static/. web/js node_modules/elm-canvas/elm-canvas.js dist/
 
 [tasks.deps]
 description = "Fetch the interface of astrum, for the lobby"
+sources = ["vendir.yml"]
+outputs = ["dependencies/astrum/src/Main.elm"]
 run = "vendir sync"
 
 [tasks."build:lobby"]

@@ -1,7 +1,11 @@
 apiVersion: vendir.k14s.io/v1alpha1
 directories:
 - contents:
-  - directory: {}
+  - git:
+      commitTitle: Release v0.14.0
+      sha: 6e7d6f2376a38c933adeef6f01789b9cb5bcbf39
+      tags:
+      - v0.14.0
     path: .
   path: dependencies/astrum
 kind: LockConfig
