@@ -15,6 +15,10 @@ what is still missing. It never changes `new/`: only `tools/slots.py` writes the
 | `technologies/` | The parts, and what planets use |
 | `slots/` | The empty slots of the ship designer. Done: `python3 tools/slots.py` draws them (needs fontTools). Nothing in their bottom quarter, where the designer writes the count |
 
+`terraforming/` has the layers of the pictures of terraforming, all 256 x 256: three planets without a number, and the ring of
+each kind. `python3 tools/terraforming.py total 40` puts them together with a number, for a new technology (it needs Pillow).
+The game only uses the pictures of `list.csv`.
+
 The client shows them after the next `mise run build`: `tools/pictures` copies them and tells the interface which ones there
 are. It writes the names of files that the game does not use, and the interface shows a text instead of what is missing.
 
