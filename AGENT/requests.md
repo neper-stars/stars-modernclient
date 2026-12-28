@@ -31,7 +31,7 @@ pushed nor released. For houston see [content.md](content.md). For the other pro
 | **N10** | **`PUT /sessions/{id}/reorder_players` changes the order of these players in all their sessions**, also those already started, and accepts users who are not in the session. Filter on the session, refuse a started one, unknown players and bots given by their common user | Any user can take the place of another player in a running game and see their turns: proven on 2026-12-28 | **Done** in the local `master` of neper, to be released |
 | N9 | Put the human players before the bots when a game starts, or refuse with a clear message | The engine refuses a bot as first player (`create.c`): a game whose bot was added first does not start, with an error 500 | **Done** in the local `master` of neper: the first human takes the first place |
 | N4 | Optional: replace orders until the turn is generated | A mistake cannot be corrected today | Optional |
-| **N5** | **Give turns and accept orders as JSON** (`engine/game`). Until tycho, neper converts them itself with `engine/legacy` | No file nor registration outside neper. MCP can start | **Done** on the branch `turn-state` of neper: `GET /v1/sessions/{id}/turn/{year}/state` and `/turn/latest/state`, `PUT /v1/sessions/{id}/turn/{year}/orders` (only with `stars-host`) |
+| **N5** | **Give turns and accept orders as JSON** (`engine/game`). Until tycho, neper converts them itself with `engine/legacy` | No file nor registration outside neper. MCP can start | **Done** on the branch `turn-state` of neper: `GET /v1/sessions/{id}/turn/{year}/state` and `/turn/latest/state`, `PUT /v1/sessions/{id}/turn/{year}/orders` |
 
 N5 goes with **replacing `stars.exe` and Wine by `stars-host`** (decision 14): it accepts orders without
 registration, so neper no longer has to keep serials. `stars.exe` marks such players as cheaters.
@@ -39,12 +39,12 @@ registration, so neper no longer has to keep serials. `stars.exe` marks such pla
 `stars`): the usual test would take a failure for a success. Also check that the year advanced.
 After starting a game (`-a game.def`) the status is always 0: look for the files.
 
-Wine is still in neper: without `NEPER_SERVE_STARS_HOST` it uses `stars.exe`. The CI of neper uses `stars-host` since
-2026-12-28 (Wine did not start there, so v0.14.0 was never published).
+**Wine is removed from neper** (2026-12-28, in its local `master`): `stars-host` makes everything, found in the `PATH` or
+with `--stars-host`. Its CI used Wine, which did not start there, so v0.14.0 was never published. neper still has
+`stars.exe`, only because astrum downloads it for players who want the original game.
 
 All the tests of neper pass with `stars-host`, also those that change the bots and that look for the orders blocking a
-turn. The image of neper has it, used when
-`NEPER_SERVE_STARS_HOST` is `/usr/local/bin/stars-host`. It is a C program that also reads the order files uploaded by
+turn. The image of neper has it, without any setting. It is a C program that also reads the order files uploaded by
 players, now without Wine around it, so neper must run with few rights.
 
 N1 (registration added to a submitted `.x`) and H2 (read an `.x` back) are dropped: players no longer send files.
