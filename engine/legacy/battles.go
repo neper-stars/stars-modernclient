@@ -39,6 +39,7 @@ func (r reader) battlesReport() []game.Battle {
 				}
 			}
 		}
+		battle.Tokens, battle.Phases = r.replay(b)
 		list = append(list, battle)
 	}
 	return list

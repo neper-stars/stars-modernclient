@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 28
+const Schema = 29
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -247,34 +247,6 @@ type Goto struct {
 	Owner  int      `json:"owner"`
 	Number int      `json:"number"`
 	Name   string   `json:"name"`
-}
-
-// Battle is a battle of the last year that the player recorded.
-type Battle struct {
-	Point
-	ID int `json:"id"`
-	// Planet is nil in space.
-	Planet *int `json:"planet"`
-	// Sides is how many players fought.
-	Sides  int    `json:"sides"`
-	Ours   Forces `json:"ours"`
-	Theirs Forces `json:"theirs"`
-	// Classes are the ships of all sides, without starbases.
-	Classes []ClassCount `json:"classes"`
-}
-
-// Forces are those of the player in a battle, or those of all the others.
-type Forces struct {
-	// Units include the starbase.
-	Units    int  `json:"units"`
-	Dead     int  `json:"dead"`
-	Starbase bool `json:"starbase"`
-}
-
-// ClassCount is how many ships of a class there are.
-type ClassCount struct {
-	Class ShipClass `json:"class"`
-	Ships int       `json:"ships"`
 }
 
 // Player is somebody the player met, or the player.
