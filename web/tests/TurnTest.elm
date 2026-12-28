@@ -32,6 +32,7 @@ suite =
                                         , homeworld = False
                                         , starbase = False
                                         , starbaseDesign = ""
+                                        , starbaseId = Nothing
                                         , population = 0
                                         , maxPopulation = 0
                                         , defensesSeen = Nothing

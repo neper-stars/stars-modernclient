@@ -117,12 +117,17 @@ func TestJumps(t *testing.T) {
 	p.play(t)
 
 	after := p.turnOf(t, traveler)
-	for _, number := range []int{peepingTom, defender, privateer} {
+	for number, damage := range map[int]int{peepingTom: 0, defender: 38, privateer: 50} {
 		before, now := fleet(turn, number), fleet(after, number)
 		require.NotNil(t, now)
 		assert.Equal(t, colony.Point, now.Point, now.Name)
 		assert.Empty(t, now.Route)
-		assert.Equal(t, before.Composition, now.Composition)
+		require.Len(t, now.Composition, len(before.Composition))
+		for i, s := range now.Composition {
+			assert.Equal(t, before.Composition[i].Ships, s.Ships, now.Name)
+			assert.Equal(t, damage, s.Damage/5, now.Name)
+			assert.Equal(t, damage > 0, s.Damaged == 100, now.Name)
+		}
 	}
 	assert.Equal(t, 100, fleet(after, privateer).Cargo.Ironium)
 	assert.Equal(t, 500, fleet(after, privateer).Cargo.Colonists)

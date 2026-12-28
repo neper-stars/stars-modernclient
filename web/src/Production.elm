@@ -504,7 +504,7 @@ viewCost : Cost -> Int -> Html msg
 viewCost { minerals, resources } count =
     div []
         [ h3 [ class "font-bold opacity-70" ] [ text "Required Minerals:" ]
-        , Pane.minerals
+        , Pane.minerals (always identity)
             [ ( "Ironium", minerals.ironium * count )
             , ( "Boranium", minerals.boranium * count )
             , ( "Germanium", minerals.germanium * count )

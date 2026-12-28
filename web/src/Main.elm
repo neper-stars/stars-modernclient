@@ -11,6 +11,7 @@ import Command
 import Designer
 import Dialog
 import Draft exposing (Draft)
+import Explain
 import Find
 import Html exposing (Html, aside, button, div, h1, header, main_, nav, p, text)
 import Html.Attributes exposing (attribute, class, classList, disabled, id)
@@ -76,7 +77,7 @@ init flags =
             Decode.decodeValue (Decode.field "submits" Decode.bool) flags |> Result.withDefault False
 
         model =
-            { choosesTurn = choosesTurn, submits = submits, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, drawing = Bridge.first, waiting = False, plotting = Nothing, queued = [], submitting = Nothing, dialog = NoDialog, mode = MapMode.Select, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init, scores = Scores.init, research = Research.init, technologies = Technologies.init, designer = Designer.init, drag = Nothing, border = Nothing, window = { width = 1280, height = 720 } }
+            { choosesTurn = choosesTurn, submits = submits, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, drawing = Bridge.first, waiting = False, plotting = Nothing, queued = [], submitting = Nothing, dialog = NoDialog, explained = Nothing, mode = MapMode.Select, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, report = Report.init, scores = Scores.init, research = Research.init, technologies = Technologies.init, designer = Designer.init, drag = Nothing, border = Nothing, window = { width = 1280, height = 720 } }
 
         measured =
             Browser.Dom.getViewport |> Task.perform (\{ viewport } -> Resized viewport.width viewport.height)
@@ -121,6 +122,7 @@ type alias Model =
     , designer : Designer.State
     , drag : Maybe Tiles.Drag
     , border : Maybe Layout.Drag
+    , explained : Maybe Explain.Shown
     , window : { width : Float, height : Float }
     }
 
@@ -249,6 +251,8 @@ type Msg
     | ChangeName String
     | OpenBattlePlans (Maybe Int)
     | OpenRelations
+    | Explain Explain.Shown
+    | CloseExplanation
     | OpenFind
     | ChangeFind String
     | AcceptFind
@@ -271,7 +275,10 @@ subscriptions model =
           else
             Sub.batch
                 [ Sub.map MapMsg Map.subscriptions
-                , if model.dialog == NoDialog then
+                , if model.explained /= Nothing then
+                    Dialog.escape CloseExplanation
+
+                  else if model.dialog == NoDialog then
                     Sub.map KeyPressed (Keyboard.subscription { onMap = model.page == MapPage })
 
                   else
@@ -837,6 +844,12 @@ update msg model =
 
             else
                 ( { model | dialog = RelationsDialog }, focusDialog )
+
+        Explain shown ->
+            ( { model | explained = Just shown }, Browser.Dom.focus "explanation" |> Task.attempt (always NoOp) )
+
+        CloseExplanation ->
+            ( { model | explained = Nothing }, Cmd.none )
 
         OpenFind ->
             ( { model | dialog = FindDialog Find.init }, Browser.Dom.focus "find" |> Task.attempt (always NoOp) )
@@ -1759,6 +1772,7 @@ view model =
                         )
                     ]
         , model.game |> Maybe.map (viewDialog model) |> Maybe.withDefault (text "")
+        , Maybe.map2 (\{ turn } -> Explain.view CloseExplanation model.window turn) model.game model.explained |> Maybe.withDefault (text "")
         ]
 
 
@@ -1979,7 +1993,7 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
             , aside [ class "layout-summary bg-base-200 p-2" ]
                 [ case Map.selected map of
                     Just object ->
-                        Summary.view Select settings.mineralScale turn object
+                        Summary.view { select = Select, explain = Explain } settings.mineralScale turn object
 
                     Nothing ->
                         p [ class "font-bold" ] [ text (Turn.playerName turn turn.player) ]
@@ -1999,6 +2013,7 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                             , mode = model.mode
                             , setMode = SetMode
                             , select = SelectAndReveal
+                            , explain = Explain
                             , selectWaypoint = SelectWaypoint
                             , previous = previous
                             , next = next

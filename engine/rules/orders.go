@@ -326,10 +326,10 @@ func (w *world) moveShips(t *game.ShipTransfer) error {
 		if i < 0 || m.Ships < 1 || from.Composition[i].Ships < m.Ships {
 			return fmt.Errorf("fleet %d does not have %d ships of the design %d", t.From, m.Ships, m.Design)
 		}
-		squadron := from.Composition[i]
-		squadron.Ships = m.Ships
+		rest, squadron := separate(from.Composition[i], m.Ships)
+		from.Composition[i] = rest
 		moved.Composition = join(moved.Composition, squadron)
-		if from.Composition[i].Ships -= m.Ships; from.Composition[i].Ships == 0 {
+		if rest.Ships == 0 {
 			from.Composition = slices.Delete(from.Composition, i, i+1)
 		}
 	}
@@ -377,11 +377,49 @@ func join(list []game.Squadron, s game.Squadron) []game.Squadron {
 	case i < 0:
 		return append(list, s)
 	case list[i].Design == s.Design:
-		list[i].Ships += s.Ships
+		list[i] = together(list[i], s)
 		return list
 	default:
 		return slices.Insert(list, i, s)
 	}
+}
+
+func damagedShips(s game.Squadron) int {
+	return s.Damaged * s.Ships / 100
+}
+
+// withDamage gives this damage to some of the ships.
+func withDamage(s game.Squadron, damaged, damage int) game.Squadron {
+	s.Damaged, s.Damage = 0, 0
+	if damaged > 0 {
+		s.Damaged, s.Damage = (damaged*100+s.Ships-1)/s.Ships, damage
+	}
+	return s
+}
+
+// separate takes ships from a squadron, the damaged ones first (ship.c of the original, where ships go from a fleet to
+// another, like together).
+func separate(s game.Squadron, ships int) (rest, taken game.Squadron) {
+	damaged := damagedShips(s)
+	leaving := min(damaged, ships)
+	rest, taken = s, s
+	rest.Ships, taken.Ships = s.Ships-ships, ships
+	return withDamage(rest, damaged-leaving, s.Damage), withDamage(taken, leaving, s.Damage)
+}
+
+// together adds to a squadron ships of the same design.
+func together(s, more game.Squadron) game.Squadron {
+	present, coming := damagedShips(s), damagedShips(more)
+	damage := s.Damage
+	s.Ships += more.Ships
+	switch {
+	case present == 0:
+		damage = more.Damage
+	case coming > 0:
+		// The original divides by all the ships, not by the damaged ones
+		damage = (present*s.Damage + coming*more.Damage + s.Ships - 1) / s.Ships
+	}
+	return withDamage(s, present+coming, damage)
 }
 
 // shareOf is the cargo that goes with ships that leave their fleet (FleetTransferCargoBalance in ship.c). `whole` is

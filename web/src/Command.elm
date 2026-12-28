@@ -3,6 +3,7 @@ module Command exposing (view)
 {-| The command pane of the original: the planet or the fleet of the player that receives the orders.
 -}
 
+import Explain exposing (Subject(..))
 import Format exposing (number)
 import Html exposing (Html, button, div, input, label, li, option, section, select, span, text, ul)
 import Html.Attributes as Attributes exposing (attribute, checked, class, classList, disabled, selected, type_, value)
@@ -15,7 +16,7 @@ import Pane
 import Picture
 import Route
 import Tiles exposing (Tile)
-import Turn exposing (Cargo, Economy, Fleet, Installations, Orders, PacketTarget, Planet, PlanetId, PlanetScanner, Starbase, TargetKind(..), TransportOrder, Turn, Waypoint)
+import Turn exposing (Cargo, CargoKind(..), Economy, Fleet, Installations, Orders, PacketTarget, Planet, PlanetId, PlanetScanner, Starbase, TargetKind(..), TransportOrder, Turn, Waypoint)
 import WaypointTask
 import ZipOrders exposing (ZipOrder)
 
@@ -27,6 +28,7 @@ the shorter tiles of small screens.
 -}
 type alias Config msg =
     { select : Object -> msg
+    , explain : Explain.Shown -> msg
     , tiles : { arrangement : Tiles.Arrangement, drag : Maybe Tiles.Drag, toMsg : Tiles.Msg -> msg }
     , small : Bool
     , other : Maybe Object
@@ -175,22 +177,28 @@ planetTile config turn planet installations economy wanted =
         Tiles.Minerals ->
             tile "Minerals On Hand"
                 [ planet.surface
-                    |> Maybe.map (\{ ironium, boranium, germanium } -> Pane.minerals [ ( "Ironium", ironium ), ( "Boranium", boranium ), ( "Germanium", germanium ) ])
+                    |> Maybe.map
+                        (\{ ironium, boranium, germanium } ->
+                            Pane.minerals (\name amount -> Explain.link config.explain (Mineral planet.id (kindOf name)) [ amount ])
+                                [ ( "Ironium", ironium ), ( "Boranium", boranium ), ( "Germanium", germanium ) ]
+                        )
                     |> Maybe.withDefault (text "")
-                , Pane.rows
-                    [ ( "Mines"
-                      , if economy.orbital then
+                , Pane.rowsOf
+                    [ Explain.row config.explain
+                        (Mines planet.id)
+                        ( "Mines"
+                        , if economy.orbital then
                             number economy.operatingMines
 
-                        else
+                          else
                             ofMost installations.mines economy.maxMines
-                      )
-                    , ( "Factories", unlessOrbital economy (ofMost installations.factories economy.maxFactories) )
+                        )
+                    , Explain.row config.explain (Factories planet.id) ( "Factories", unlessOrbital economy (ofMost installations.factories economy.maxFactories) )
                     ]
                 ]
 
         Tiles.Status ->
-            tile "Status" [ Pane.rows (status planet installations economy) ]
+            tile "Status" [ Pane.rowsOf (status config planet installations economy) ]
 
         Tiles.Orbit ->
             tile "Fleets in Orbit" (fleetsHere config turn (Object.Planet planet))
@@ -201,13 +209,18 @@ planetTile config turn planet installations economy wanted =
         Tiles.Starbase ->
             case economy.starbase of
                 Just starbase ->
-                    tile planet.starbaseDesign [ Pane.rows (starbaseRows turn economy starbase), packetOrders config planet economy starbase ]
+                    tile planet.starbaseDesign [ Pane.rowsOf (starbaseRows config turn planet economy starbase), packetOrders config planet economy starbase ]
 
                 Nothing ->
                     { title = "< no starbase >", main = False, content = text "" }
 
         _ ->
             identityTile config turn (Object.Planet planet) (Picture.planet planet.id |> Maybe.map (Picture.view "size-16 shrink-0")) []
+
+
+kindOf : String -> CargoKind
+kindOf name =
+    [ Ironium, Boranium ] |> List.filter (Orders.cargoName >> (==) name) |> List.head |> Maybe.withDefault Germanium
 
 
 ofMost : Int -> Int -> String
@@ -224,9 +237,19 @@ unlessOrbital { orbital } value =
         value
 
 
-status : Planet -> Installations -> Economy -> List ( String, String )
-status planet { defenses } economy =
+status : Config msg -> Planet -> Installations -> Economy -> List ( Html msg, Html msg )
+status { explain } planet { defenses } economy =
     let
+        technology name row =
+            if name == "" then
+                plain row
+
+            else
+                Explain.row explain (Technology name) row
+
+        scanner =
+            economy.scanner |> Maybe.map .name |> Maybe.withDefault ""
+
         withDefenses value =
             unlessOrbital economy
                 (if defenses == 0 then
@@ -236,14 +259,19 @@ status planet { defenses } economy =
                     value
                 )
     in
-    [ ( "Population", number planet.population )
-    , ( "Resources/Year", ofMost economy.available economy.resources )
-    , ( "Scanner Type", economy.scanner |> Maybe.map .name |> Maybe.withDefault none )
-    , ( "Scanner Range", economy.scanner |> Maybe.map scannerRange |> Maybe.withDefault none )
-    , ( "Defenses", unlessOrbital economy (ofMost defenses economy.maxDefenses) )
-    , ( "Defense Type", withDefenses economy.defenseType )
-    , ( "Def Coverage", withDefenses (Format.coverage economy.coverage) )
+    [ Explain.row explain (People planet.id) ( "Population", number planet.population )
+    , Explain.row explain (Resources planet.id) ( "Resources/Year", ofMost economy.available economy.resources )
+    , technology scanner ( "Scanner Type", economy.scanner |> Maybe.map .name |> Maybe.withDefault none )
+    , technology scanner ( "Scanner Range", economy.scanner |> Maybe.map scannerRange |> Maybe.withDefault none )
+    , plain ( "Defenses", unlessOrbital economy (ofMost defenses economy.maxDefenses) )
+    , technology economy.defenseType ( "Defense Type", withDefenses economy.defenseType )
+    , technology economy.defenseType ( "Def Coverage", withDefenses (Format.coverage economy.coverage) )
     ]
+
+
+plain : ( String, String ) -> ( Html msg, Html msg )
+plain =
+    Tuple.mapBoth text text
 
 
 scannerRange : PlanetScanner -> String
@@ -297,9 +325,23 @@ production config turn planet { queue, route, researchGetsLeftovers } =
     ]
 
 
-starbaseRows : Turn -> Economy -> Starbase -> List ( String, String )
-starbaseRows turn economy { dock, armor, shields, damage, driver, drivers } =
+starbaseRows : Config msg -> Turn -> Planet -> Economy -> Starbase -> List ( Html msg, Html msg )
+starbaseRows { explain } turn planet economy { dock, armor, shields, damage, driver, drivers } =
     let
+        design =
+            planet.starbaseId |> Maybe.map (\id -> Explain.row explain (Explain.Starbase { owner = turn.player, id = id })) |> Maybe.withDefault plain
+
+        -- The parts have their warp in their name
+        driverRow =
+            turn.starbaseDesigns
+                |> List.filter (.id >> Just >> (==) planet.starbaseId)
+                |> List.concatMap (.slots >> Maybe.withDefault [])
+                |> List.map .part
+                |> List.filter (\part -> String.contains "Driver" part && String.endsWith (" " ++ String.fromInt driver) part)
+                |> List.head
+                |> Maybe.map (Technology >> Explain.row explain)
+                |> Maybe.withDefault plain
+
         unlessZero value format =
             if value == 0 then
                 none
@@ -307,12 +349,13 @@ starbaseRows turn economy { dock, armor, shields, damage, driver, drivers } =
             else
                 format value
     in
-    [ ( "Dock Capacity", dock |> Maybe.map (\capacity -> unlessZero capacity (\some -> number some ++ "kT")) |> Maybe.withDefault "Unlimited" )
-    , ( "Armor", unlessZero armor (\value -> String.fromInt value ++ "dp") )
-    , ( "Shields", unlessZero shields (\value -> String.fromInt value ++ "dp") )
-    , ( "Damage", unlessZero damage (\value -> String.fromInt value ++ "%") )
-    , ( "Mass Driver"
-      , unlessZero driver
+    [ plain ( "Dock Capacity", dock |> Maybe.map (\capacity -> unlessZero capacity (\some -> number some ++ "kT")) |> Maybe.withDefault "Unlimited" )
+    , design ( "Armor", unlessZero armor (\value -> String.fromInt value ++ "dp") )
+    , design ( "Shields", unlessZero shields (\value -> String.fromInt value ++ "dp") )
+    , design ( "Damage", unlessZero damage (\value -> String.fromInt value ++ "%") )
+    , driverRow
+        ( "Mass Driver"
+        , unlessZero driver
             (\warp ->
                 "Warp: "
                     ++ String.fromInt warp
@@ -323,8 +366,8 @@ starbaseRows turn economy { dock, armor, shields, damage, driver, drivers } =
                             ""
                        )
             )
-      )
-    , ( "Destination", economy.packets |> Maybe.map (\{ planet, warp } -> planetName turn planet ++ " Warp " ++ String.fromInt warp) |> Maybe.withDefault none )
+        )
+    , plain ( "Destination", economy.packets |> Maybe.map (\target -> planetName turn target.planet ++ " Warp " ++ String.fromInt target.warp) |> Maybe.withDefault none )
     ]
 
 
@@ -399,12 +442,12 @@ fleetTile config turn fleet orders cargo wanted =
         Tiles.FuelAndCargo ->
             tile "Fuel & Cargo"
                 [ Pane.fuelGauge fleet
-                , Pane.cargoGauge fleet
+                , cargoButton config turn fleet orders (Pane.cargoGauge fleet)
                 , if config.small then
                     text ""
 
                   else
-                    Pane.minerals
+                    Pane.minerals (always identity)
                         [ ( "Ironium", cargo.minerals.ironium )
                         , ( "Boranium", cargo.minerals.boranium )
                         , ( "Germanium", cargo.minerals.germanium )
@@ -426,18 +469,40 @@ fleetTile config turn fleet orders cargo wanted =
                 [ config.fleets |> Maybe.map (\{ rename } -> action "Rename" (Just (rename fleet))) |> Maybe.withDefault (text "") ]
 
 
+{-| A click on the gauge of the cargo opens the transfer, as in the original.
+-}
+cargoButton : Config msg -> Turn -> Fleet -> Orders -> Html msg -> Html msg
+cargoButton config turn fleet { cargoCapacity } content =
+    let
+        opening { cargo, jettison } =
+            case Turn.planetAt fleet.position turn of
+                Just planet ->
+                    Just (cargo fleet (Object.Planet planet))
+
+                Nothing ->
+                    only (not (List.any Object.isMinerals (Object.at fleet.position turn))) (jettison fleet)
+    in
+    case ( cargoCapacity > 0, Maybe.andThen opening config.fleets ) of
+        ( True, Just msg ) ->
+            button [ type_ "button", class "w-full cursor-pointer", onClick msg ] [ content ]
+
+        _ ->
+            content
+
+
 composition : Config msg -> Turn -> Fleet -> Orders -> Html msg
 composition config turn fleet orders =
     div [ class "flex flex-col gap-1" ]
-        [ Pane.rows
-            (List.map (\{ name, ships } -> ( name, number ships )) fleet.composition
-                ++ (case config.fleets of
-                        Just _ ->
-                            []
+        [ Pane.rowsOf
+            (List.map (\{ design, name, ships } -> ( Explain.link config.explain (Ship { owner = fleet.owner, id = design }) [ text name ], text (number ships) )) fleet.composition)
+        , Pane.rows
+            ((case config.fleets of
+                Just _ ->
+                    []
 
-                        Nothing ->
-                            [ ( "Battle Plan", Turn.battlePlanName turn orders.battlePlan ) ]
-                   )
+                Nothing ->
+                    [ ( "Battle Plan", Turn.battlePlanName turn orders.battlePlan ) ]
+             )
                 ++ [ ( "Est. Range", orders.range |> Maybe.map (\distance -> number distance ++ " l.y.") |> Maybe.withDefault "Infinite" )
                    , ( "Percent Cloaked"
                      , if orders.cloak == 0 then

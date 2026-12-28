@@ -54,6 +54,8 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   `go.mod` has a `replace`, to remove when houston is released (CI fails until then).
 - 2026-12-29: step 4 done: Find (`Find.elm`), the status bar under the map (`StatusBar.elm`), and the other keys of the original
   (`Keyboard.elm`). Elm gives the page the list of its keys, and the browser does nothing with them (port `ownKeys`): F5 opens the research.
+- 2026-12-29: step 5 done: a click explains a value (`Explain.elm`), in the command pane and in the summary; in the reports with step 6.
+  The turn also has the damage of the ships and the type of minefields. Found missing: the order "Detonate Mine Field Next Year".
 
 ## Decisions
 

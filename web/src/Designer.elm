@@ -1278,7 +1278,7 @@ viewHold hull figures =
 viewCost : Turn.Cost -> Html msg
 viewCost { minerals, resources } =
     div []
-        [ Pane.minerals [ ( "Ironium", minerals.ironium ), ( "Boranium", minerals.boranium ), ( "Germanium", minerals.germanium ) ]
+        [ Pane.minerals (always identity) [ ( "Ironium", minerals.ironium ), ( "Boranium", minerals.boranium ), ( "Germanium", minerals.germanium ) ]
         , Pane.rows [ ( "Resources", number resources ) ]
         ]
 

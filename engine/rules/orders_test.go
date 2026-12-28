@@ -266,3 +266,31 @@ func TestTransferInSpace(t *testing.T) {
 	turn.Fleets[0].Point = at(1000)
 	wrong("at a planet", load(game.TargetSpace, at(1000), 0, 0, ironium(-1)))
 }
+
+// The damaged ships leave first, and the damage is shared as in the original.
+func TestDamageOfMovedShips(t *testing.T) {
+	turn := small()
+	number := turn.Fleets[0].Number
+	turn.Fleets[0].Composition = []game.Squadron{{Design: scout, Ships: 10, Damaged: 30, Damage: 100}}
+	move := func(from, to, ships int) game.Order {
+		return game.Order{Ships: &game.ShipTransfer{From: from, To: to, Ships: []game.Moved{{Design: scout, Ships: ships}}}}
+	}
+	squadrons := func(changes *game.Changes) map[int]game.Squadron {
+		found := map[int]game.Squadron{}
+		for _, f := range changes.Fleets {
+			found[f.Number] = f.Composition[0]
+		}
+		return found
+	}
+	const other = 2
+	split := squadrons(preview(t, turn, move(number, other, 2)))
+	assert.Equal(t, game.Squadron{Design: scout, Ships: 2, Damaged: 100, Damage: 100}, split[other])
+	assert.Equal(t, game.Squadron{Design: scout, Ships: 8, Damaged: 13, Damage: 100}, split[number], "1 of 8, rounded up")
+
+	split = squadrons(preview(t, turn, move(number, other, 5)))
+	assert.Equal(t, game.Squadron{Design: scout, Ships: 5, Damaged: 60, Damage: 100}, split[other])
+	assert.Equal(t, game.Squadron{Design: scout, Ships: 5}, split[number])
+
+	back := squadrons(preview(t, turn, move(number, other, 5), move(number, other, 1)))
+	assert.Equal(t, game.Squadron{Design: scout, Ships: 6, Damaged: 50, Damage: 100}, back[other], "joined by a ship without damage")
+}

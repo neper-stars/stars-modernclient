@@ -472,12 +472,15 @@ type ShipClass
 
 
 {-| The ships of the same design in a fleet. `class` is Nothing when the player does not know the design.
+`damaged` is the percentage of the ships that are, and `damage` what each lost, in 1/500 of its armor.
 -}
 type alias Squadron =
     { design : Int
     , name : String
     , class : Maybe ShipClass
     , ships : Int
+    , damaged : Int
+    , damage : Int
     }
 
 
@@ -709,6 +712,7 @@ type alias Planet =
     , homeworld : Bool
     , starbase : Bool
     , starbaseDesign : String
+    , starbaseId : Maybe Int
     , population : Int
     , maxPopulation : Int
     , defensesSeen : Maybe Int
@@ -734,11 +738,12 @@ type alias Minerals =
     }
 
 
-{-| What a planet can become with the present technology of the player.
+{-| What a planet can become with the present technology of the player. `alone` is its value when only one factor changes.
 -}
 type alias Terraformed =
     { value : Int
     , environment : Environment
+    , alone : Environment
     }
 
 
@@ -750,7 +755,7 @@ type alias Installations =
 
 
 {-| What a planet of the player produces, and what it could. The maximums of installations are what the present
-population can operate, and `coverage` is the share of the bombs that the defenses stop, from 0 to 1. `products` are
+population can operate, `mostMines` and `mostFactories` are for a full planet, and `coverage` is the share of the bombs that the defenses stop, from 0 to 1. `products` are
 what the player can add to the queue.
 -}
 type alias Economy =
@@ -762,6 +767,8 @@ type alias Economy =
     , maxMines : Int
     , maxFactories : Int
     , maxDefenses : Int
+    , mostMines : Int
+    , mostFactories : Int
     , coverage : Float
     , defenseType : String
     , scanner : Maybe PlanetScanner
@@ -1019,6 +1026,8 @@ type alias Minefield =
     , owner : Int
     , number : Int
     , radius : Int
+    , kind : String
+    , technology : String
     }
 
 
@@ -1226,7 +1235,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    30
+    31
 
 
 decoder : Decoder Turn
@@ -1561,6 +1570,7 @@ planet =
         |> field "homeworld" Decode.bool
         |> field "starbase" Decode.bool
         |> field "starbaseDesign" Decode.string
+        |> field "starbaseId" (Decode.nullable Decode.int)
         |> field "population" Decode.int
         |> field "maxPopulation" Decode.int
         |> field "defensesSeen" (Decode.nullable Decode.int)
@@ -1585,6 +1595,8 @@ economy =
         |> field "maxMines" Decode.int
         |> field "maxFactories" Decode.int
         |> field "maxDefenses" Decode.int
+        |> field "mostMines" Decode.int
+        |> field "mostFactories" Decode.int
         |> field "coverage" Decode.float
         |> field "defenseType" Decode.string
         |> field "scanner" (Decode.nullable planetScanner)
@@ -1696,9 +1708,10 @@ encodeQueueItem item =
 
 terraformed : Decoder Terraformed
 terraformed =
-    Decode.map2 Terraformed
+    Decode.map3 Terraformed
         (Decode.field "value" Decode.int)
         (Decode.field "environment" environment)
+        (Decode.field "alone" environment)
 
 
 installations : Decoder Installations
@@ -1874,11 +1887,13 @@ encodeBlueprint plan =
 
 squadron : Decoder Squadron
 squadron =
-    Decode.map4 Squadron
+    Decode.map6 Squadron
         (Decode.field "design" Decode.int)
         (Decode.field "name" Decode.string)
         (Decode.field "class" (Decode.nullable (Decode.andThen classNamed Decode.string)))
         (Decode.field "ships" Decode.int)
+        (Decode.field "damaged" Decode.int)
+        (Decode.field "damage" Decode.int)
 
 
 classNamed : String -> Decoder ShipClass
@@ -2299,11 +2314,13 @@ seenFleet =
 
 minefield : Decoder Minefield
 minefield =
-    Decode.map4 Minefield
+    Decode.map6 Minefield
         point
         (Decode.field "owner" Decode.int)
         (Decode.field "number" Decode.int)
         (Decode.field "radius" Decode.int)
+        (Decode.field "type" Decode.string)
+        (Decode.field "technology" Decode.string)
 
 
 packet : Decoder Packet

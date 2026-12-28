@@ -54,6 +54,17 @@ func TestLoad(t *testing.T) {
 	assert.Equal(t, 69, *sparta.Value)
 	require.NotNil(t, sparta.Terraformed)
 	assert.Equal(t, 76, sparta.Terraformed.Value)
+	assert.Equal(t, *sparta.Value, sparta.Terraformed.Alone.Gravity, "immune")
+	for _, value := range []int{sparta.Terraformed.Alone.Temperature, sparta.Terraformed.Alone.Radiation} {
+		assert.GreaterOrEqual(t, value, *sparta.Value)
+		assert.LessOrEqual(t, value, sparta.Terraformed.Value)
+	}
+	assert.GreaterOrEqual(t, sparta.Economy.MostMines, sparta.Economy.MaxMines)
+	assert.GreaterOrEqual(t, sparta.Economy.MostFactories, sparta.Economy.MaxFactories)
+	for _, field := range turn.Minefields {
+		assert.NotEmpty(t, field.Type)
+		assert.NotEmpty(t, field.Technology)
+	}
 	// 4.88g, 64°C and 23mR. The interface converts them.
 	assert.Equal(t, &game.Environment{Gravity: 87, Temperature: 66, Radiation: 23}, sparta.Environment)
 	assert.Nil(t, turn.Race.Gravity, "immune")

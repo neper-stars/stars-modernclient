@@ -1,4 +1,4 @@
-module Pane exposing (Bar, cargoGauge, fuelGauge, gauge, mineralColor, mineralText, minerals, rows, scheduleColor, section)
+module Pane exposing (Bar, cargoGauge, fuelGauge, gauge, mineralColor, mineralText, minerals, rows, rowsOf, scheduleColor, section)
 
 {-| What the command pane and the summary draw in the same way.
 -}
@@ -19,21 +19,28 @@ section title content =
 
 
 rows : List ( String, String ) -> Html msg
-rows list =
-    dl [ class "grid grid-cols-[auto_1fr] gap-x-2" ]
-        (List.concatMap (\( name, value ) -> [ dt [ class "opacity-70" ] [ text name ], dd [ class "text-right" ] [ text value ] ]) list)
+rows =
+    List.map (Tuple.mapBoth text text) >> rowsOf
 
 
-{-| As in the original.
+{-| When some of them are more than words.
 -}
-minerals : List ( String, Int ) -> Html msg
-minerals list =
+rowsOf : List ( Html msg, Html msg ) -> Html msg
+rowsOf list =
+    dl [ class "grid grid-cols-[auto_1fr] gap-x-2" ]
+        (List.concatMap (\( name, value ) -> [ dt [ class "opacity-70" ] [ name ], dd [ class "text-right" ] [ value ] ]) list)
+
+
+{-| As in the original. `around` can explain an amount.
+-}
+minerals : (String -> Html msg -> Html msg) -> List ( String, Int ) -> Html msg
+minerals around list =
     let
         color name =
             [ Ironium, Boranium, Germanium ] |> List.filter (Orders.cargoName >> (==) name) |> List.map mineralText |> String.concat
     in
     dl [ class "grid grid-cols-[auto_1fr] gap-x-2" ]
-        (List.concatMap (\( name, amount ) -> [ dt [ class (color name) ] [ text name ], dd [ class "text-right" ] [ text (number amount ++ "kT") ] ]) list)
+        (List.concatMap (\( name, amount ) -> [ dt [ class (color name) ] [ text name ], dd [ class "text-right" ] [ around name (text (number amount ++ "kT")) ] ]) list)
 
 
 {-| Those of the original: green for what is complete next year, blue for what is started, gray for what the planet does

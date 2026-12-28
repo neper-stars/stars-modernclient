@@ -69,6 +69,7 @@ func (r reader) planet(p *store.PlanetEntity) game.Planet {
 		planet.MaxPopulation = p.MaxPopulation(r.store, r.player)
 		planet.Terraformed = &game.Terraformed{
 			Value: p.TerraformedHabitabilityValue(r.store, r.player), Environment: environment(p.TerraformedEnvironment(r.player)),
+			Alone: r.terraformedAlone(p),
 		}
 		present := environment(p.Environment())
 		planet.Environment = &present
@@ -86,10 +87,35 @@ func (r reader) planet(p *store.PlanetEntity) game.Planet {
 	}
 	if p.HasStarbase {
 		if d, ok := r.store.StarbaseDesign(p.Owner, p.StarbaseDesign); ok {
-			planet.StarbaseDesign = d.Name
+			id := p.StarbaseDesign
+			planet.StarbaseDesign, planet.StarbaseID = d.Name, &id
 		}
 	}
 	return planet
+}
+
+// terraformedAlone is the value of the planet after the terraforming of each factor without the others.
+func (r reader) terraformedAlone(p *store.PlanetEntity) game.Environment {
+	best := p.TerraformedEnvironment(r.player)
+	value := func(change func(*store.PlanetEntity)) int {
+		changed := *p
+		change(&changed)
+		return changed.HabitabilityValue(r.store, r.player)
+	}
+	return game.Environment{
+		Gravity:     value(func(p *store.PlanetEntity) { p.Gravity = best.Gravity }),
+		Temperature: value(func(p *store.PlanetEntity) { p.Temperature = best.Temperature }),
+		Radiation:   value(func(p *store.PlanetEntity) { p.Radiation = best.Radiation }),
+	}
+}
+
+// layers are the parts that the original shows for each type of minefield (mpiTypeiItem in globalsui.c).
+var layers = map[int]string{
+	blocks.MinefieldTypeStandard: "Mine Dispenser 40", blocks.MinefieldTypeHeavy: "Heavy Dispenser 50", blocks.MinefieldTypeSpeedBump: "Speed Trap 20",
+}
+
+var minefieldTypes = map[int]string{
+	blocks.MinefieldTypeStandard: "Standard", blocks.MinefieldTypeHeavy: "Heavy", blocks.MinefieldTypeSpeedBump: "Speed Bump",
 }
 
 // defensesSeen is the middle of each part of the estimate (PtDisplayPlanetPopInfo in popup.c of the original).
@@ -183,6 +209,7 @@ func (r reader) objects(turn *game.Turn) {
 		case o.IsMinefield():
 			turn.Minefields = append(turn.Minefields, game.Minefield{
 				Point: place, Owner: o.Owner, Number: o.Number, Radius: int(math.Sqrt(float64(o.MineCount))),
+				Type: minefieldTypes[o.MinefieldType], Technology: layers[o.MinefieldType],
 			})
 		case o.IsPacket():
 			turn.Packets = append(turn.Packets, game.Packet{

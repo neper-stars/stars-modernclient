@@ -15,11 +15,12 @@ func completeEconomy(p *game.Planet, race Race) {
 	e.OperatingMines = planet.operatingMines(race)
 	working := min(planet.Defenses, e.MaxDefenses)
 	if race.AlternateReality {
-		e.MaxMines, e.MaxFactories, e.MaxDefenses = 0, 0, 0
+		e.MaxMines, e.MaxFactories, e.MaxDefenses, e.MostMines, e.MostFactories = 0, 0, 0, 0, 0
 		return
 	}
-	e.MaxMines = race.operable(planet.Population, race.MinesOperated, planet.maxInstallations(race.MinesOperated))
-	e.MaxFactories = race.operable(planet.Population, race.FactoriesOperated, planet.maxInstallations(race.FactoriesOperated))
+	e.MostMines, e.MostFactories = planet.maxInstallations(race.MinesOperated), planet.maxInstallations(race.FactoriesOperated)
+	e.MaxMines = race.operable(planet.Population, race.MinesOperated, e.MostMines)
+	e.MaxFactories = race.operable(planet.Population, race.FactoriesOperated, e.MostFactories)
 	e.MaxDefenses = min(planet.maxDefenses(), (planet.Population+24)/25)
 	if now := min(planet.Defenses, e.MaxDefenses); working > 0 && now != working {
 		// Each defense stops the same share of what the others let through

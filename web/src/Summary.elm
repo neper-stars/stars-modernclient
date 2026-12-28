@@ -3,34 +3,34 @@ module Summary exposing (view)
 {-| What the player knows about the selected object.
 -}
 
+import Explain exposing (Subject(..))
 import Format exposing (number)
 import Html exposing (Html, button, div, h2, li, p, span, text, ul)
-import Html.Attributes exposing (class, style, title)
+import Html.Attributes exposing (class, style)
 import Html.Events exposing (onClick)
 import Map.Object as Object exposing (Object)
 import Orders
 import Pane
 import Picture
-import Population
-import Turn exposing (Cargo, Environment, Fleet, Minerals, Orders, Planet, PlanetId(..), Point, Race, Range, Terraformed, Turn)
+import Turn exposing (CargoKind(..), Environment, Fleet, Minerals, Orders, Planet, PlanetId(..), Point, Race, Range, Terraformed, Turn)
 
 
 {-| `scale` is the amount of minerals that fills a bar, in kT.
 -}
-view : (Object -> msg) -> Int -> Turn -> Object -> Html msg
-view select scale turn object =
+view : { select : Object -> msg, explain : Explain.Shown -> msg } -> Int -> Turn -> Object -> Html msg
+view { select, explain } scale turn object =
     let
         place =
             Object.position object
 
         { facts, graphs } =
-            details scale turn object
+            details explain scale turn object
     in
     div [ class "@container text-sm" ]
         [ div [ class "grid grid-cols-1 @min-[38rem]:grid-cols-2 gap-x-6 gap-y-2 items-start" ]
             [ div [ class "grid grid-cols-1 @min-[24rem]:grid-cols-2 gap-x-4 gap-y-2 min-w-0 items-start" ]
                 (div [ class "flex gap-3 items-center" ]
-                    [ picture turn object
+                    [ picture explain turn object
                     , div [ class "min-w-0" ]
                         [ h2 [ class "text-base font-bold" ] [ text (Object.name turn object ++ homeworld object) ]
                         , div [ class "opacity-70" ] [ text (subtitle object ++ "X: " ++ String.fromInt place.x ++ " Y: " ++ String.fromInt place.y) ]
@@ -45,17 +45,24 @@ view select scale turn object =
         ]
 
 
-picture : Turn -> Object -> Html msg
-picture turn object =
+picture : (Explain.Shown -> msg) -> Turn -> Object -> Html msg
+picture explain turn object =
     case object of
         Object.Fleet fleet ->
-            Picture.fleet turn fleet |> Maybe.map (Picture.withPluses (List.length fleet.composition - 1)) |> Maybe.withDefault (text "")
+            Picture.fleet turn fleet
+                |> Maybe.map (\drawing -> Explain.link explain (shipsOf fleet) [ Picture.withPluses (List.length fleet.composition - 1) drawing ])
+                |> Maybe.withDefault (text "")
 
         Object.Planet { id } ->
             Picture.planet id |> Maybe.map (Picture.view "size-16 shrink-0") |> Maybe.withDefault (text "")
 
         _ ->
             text ""
+
+
+shipsOf : Fleet -> Subject
+shipsOf { owner, number } =
+    Ships { owner = owner, number = number }
 
 
 subtitle : Object -> String
@@ -92,73 +99,103 @@ type alias Details msg =
     { facts : List (Html msg), graphs : List (Html msg) }
 
 
-facts_ : List ( String, String ) -> Details msg
+facts_ : List ( Html msg, Html msg ) -> Details msg
 facts_ rows =
-    { facts = [ Pane.rows rows ], graphs = [] }
+    { facts = [ Pane.rowsOf rows ], graphs = [] }
 
 
-details : Int -> Turn -> Object -> Details msg
-details scale turn object =
+plain : ( String, String ) -> ( Html msg, Html msg )
+plain =
+    Tuple.mapBoth text text
+
+
+ownerRow : (Explain.Shown -> msg) -> Turn -> Int -> ( Html msg, Html msg )
+ownerRow explain turn owner =
+    Explain.row explain (Player owner) ( "Owner", Turn.playerName turn owner )
+
+
+details : (Explain.Shown -> msg) -> Int -> Turn -> Object -> Details msg
+details explain scale turn object =
     case object of
         Object.Planet planet ->
-            planetDetails scale turn planet
+            planetDetails explain scale turn planet
 
         Object.Fleet fleet ->
-            fleetDetails turn fleet
+            fleetDetails explain turn fleet
 
         Object.Wormhole { destination } ->
-            facts_ [ ( "Destination", destination |> Maybe.map point |> Maybe.withDefault "Unknown" ) ]
+            facts_ [ plain ( "Destination", destination |> Maybe.map point |> Maybe.withDefault "Unknown" ) ]
 
         Object.Trader { warp } ->
-            facts_ [ ( "Traveling at Warp", String.fromInt warp ) ]
+            facts_ [ plain ( "Traveling at Warp", String.fromInt warp ) ]
 
         Object.Packet { owner, warp, destination, minerals } ->
             facts_
-                ([ ( "Owner", Turn.playerName turn owner )
-                 , ( "Traveling at Warp", String.fromInt warp )
-                 , ( "Destination", Turn.planetWith destination turn |> Maybe.map .name |> Maybe.withDefault "Unknown" )
+                ([ ownerRow explain turn owner
+                 , plain ( "Traveling at Warp", String.fromInt warp )
+                 , plain ( "Destination", Turn.planetWith destination turn |> Maybe.map .name |> Maybe.withDefault "Unknown" )
                  ]
-                    ++ mineralRows "kT" minerals
+                    ++ List.map plain (mineralRows "kT" minerals)
                 )
 
         Object.Salvage { owner, minerals } ->
-            facts_ (( "Owner", Turn.playerName turn owner ) :: mineralRows "kT" minerals)
+            facts_ (ownerRow explain turn owner :: List.map plain (mineralRows "kT" minerals))
 
-        Object.Minefield { owner, radius } ->
+        Object.Minefield { owner, radius, kind, technology } ->
             facts_
-                [ ( "Owner", Turn.playerName turn owner )
-                , ( "Field Radius", String.fromInt radius ++ " l.y." )
+                [ ownerRow explain turn owner
+                , Explain.row explain (Technology technology) ( "Field Type", kind )
+                , plain ( "Field Radius", String.fromInt radius ++ " l.y." )
                 ]
 
 
-planetDetails : Int -> Turn -> Planet -> Details msg
-planetDetails scale turn planet =
+planetDetails : (Explain.Shown -> msg) -> Int -> Turn -> Planet -> Details msg
+planetDetails explain scale turn planet =
     case planet.reported of
         Nothing ->
             { facts = [ div [ class "opacity-70" ] [ text "???" ] ], graphs = [] }
 
         Just _ ->
             { facts =
-                [ div []
-                    [ Pane.rows
-                        (List.filterMap identity
-                            [ Maybe.map (\owner -> ( "Owner", Turn.playerName turn owner )) planet.owner
-                            , Maybe.map (\value -> ( "Value", Format.value value planet.terraformed )) planet.value
-                            , flag planet.starbase ( "Starbase", planet.starbaseDesign )
-                            ]
-                        )
-                    , population turn planet
-                    ]
+                [ Pane.rowsOf
+                    (List.filterMap identity
+                        [ Maybe.map (ownerRow explain turn) planet.owner
+                        , Maybe.map (\value -> Explain.row explain (People planet.id) ( "Value", Format.value value planet.terraformed )) planet.value
+                        , flag planet.starbase (starbaseRow explain planet)
+                        , Maybe.map (\_ -> Explain.row explain (People planet.id) ( "Population", population turn planet )) planet.value
+                        ]
+                    )
                 ]
             , graphs =
-                [ planet.environment |> Maybe.map (environmentBars turn.race planet.terraformed) |> Maybe.withDefault (text "")
+                [ planet.environment |> Maybe.map (environmentBars explain turn.race planet) |> Maybe.withDefault (text "")
                 , if planet.value == Nothing then
                     text ""
 
                   else
-                    mineralBars scale planet
+                    mineralBars explain scale planet
                 ]
             }
+
+
+starbaseRow : (Explain.Shown -> msg) -> Planet -> ( Html msg, Html msg )
+starbaseRow explain planet =
+    let
+        row =
+            ( "Starbase", planet.starbaseDesign )
+    in
+    Maybe.map2 (\owner id -> Explain.row explain (Starbase { owner = owner, id = id }) row) planet.owner planet.starbaseId |> Maybe.withDefault (plain row)
+
+
+population : Turn -> Planet -> String
+population turn planet =
+    if planet.owner == Nothing then
+        "Uninhabited"
+
+    else if planet.owner == Just turn.player then
+        number planet.population
+
+    else
+        "±" ++ number planet.population
 
 
 age : Turn -> Object -> Html msg
@@ -190,10 +227,10 @@ report years =
 {-| The colored part is where the race can live, the mark is the planet, and the line is how far the player can
 terraform it.
 -}
-environmentBars : Race -> Maybe Terraformed -> Environment -> Html msg
-environmentBars race terraformed environment =
+environmentBars : (Explain.Shown -> msg) -> Race -> Planet -> Environment -> Html msg
+environmentBars explain race { id, terraformed } environment =
     let
-        factor name color format range get =
+        factor subject name color format range get =
             let
                 value =
                     get environment
@@ -201,8 +238,9 @@ environmentBars race terraformed environment =
                 best =
                     terraformed |> Maybe.map (.environment >> get) |> Maybe.withDefault value
             in
-            graphRow name
-                (tolerance name format range)
+            graphRow explain
+                (Conditions id subject)
+                name
                 [ range |> Maybe.map (\{ low, high } -> part "inset-y-0" color (toFloat low) (toFloat (high - low))) |> Maybe.withDefault (text "")
                 , part "top-1/2 -translate-y-1/2 h-0.5" "bg-white" (toFloat (min value best)) (toFloat (abs (best - value)))
                 , mark (toFloat value)
@@ -210,29 +248,19 @@ environmentBars race terraformed environment =
                 [ format value ]
     in
     graph
-        [ factor "Gravity" "bg-blue-700" Format.gravity race.gravity .gravity
-        , factor "Temperature" "bg-red-800" Format.temperature race.temperature .temperature
-        , factor "Radiation" "bg-green-700" Format.radiation race.radiation .radiation
+        [ factor Explain.Gravity "Gravity" "bg-blue-700" Format.gravity race.gravity .gravity
+        , factor Explain.Temperature "Temperature" "bg-red-800" Format.temperature race.temperature .temperature
+        , factor Explain.Radiation "Radiation" "bg-green-700" Format.radiation race.radiation .radiation
         ]
-
-
-tolerance : String -> (Int -> String) -> Maybe Range -> String
-tolerance name format range =
-    case range of
-        Just { low, high } ->
-            "Your colonists prefer planets where the " ++ name ++ " is between " ++ format low ++ " and " ++ format high ++ "."
-
-        Nothing ->
-            "Your colonists are immune to the effects of " ++ name ++ "."
 
 
 {-| The bar is what is on the surface, then in a darker color what will be mined until next year. The mark is the
 concentration. All as in the original.
 -}
-mineralBars : Int -> Planet -> Html msg
-mineralBars scale planet =
+mineralBars : (Explain.Shown -> msg) -> Int -> Planet -> Html msg
+mineralBars explain scale planet =
     let
-        mineral name color get =
+        mineral kind color get =
             let
                 concentration =
                     Maybe.map get planet.concentration
@@ -249,18 +277,9 @@ mineralBars scale planet =
                 present =
                     Maybe.withDefault 0 surface
             in
-            graphRow name
-                ("On Surface: "
-                    ++ (surface |> Maybe.map (\amount -> number amount ++ "kT") |> Maybe.withDefault "???")
-                    ++ "\nMineral Concentration: "
-                    ++ (concentration |> Maybe.map String.fromInt |> Maybe.withDefault "???")
-                    ++ (if planet.mined == Nothing then
-                            ""
-
-                        else
-                            "\nMining Rate: " ++ number mined ++ "kT"
-                       )
-                )
+            graphRow explain
+                (Mineral planet.id kind)
+                (Orders.cargoName kind)
                 [ part "inset-y-0" (color ++ " opacity-50") 0 (width (present + mined))
                 , part "inset-y-0" color 0 (width present)
                 , concentration |> Maybe.map (toFloat >> min 100 >> mark) |> Maybe.withDefault (text "")
@@ -275,9 +294,9 @@ mineralBars scale planet =
                 ]
     in
     graph
-        [ mineral "Ironium" "bg-blue-600" .ironium
-        , mineral "Boranium" "bg-green-600" .boranium
-        , mineral "Germanium" "bg-yellow-400" .germanium
+        [ mineral Ironium "bg-blue-600" .ironium
+        , mineral Boranium "bg-green-600" .boranium
+        , mineral Germanium "bg-yellow-400" .germanium
         ]
 
 
@@ -286,12 +305,14 @@ graph =
     div [ class "flex flex-col gap-1" ]
 
 
-graphRow : String -> String -> List (Html msg) -> List String -> Html msg
-graphRow name description parts values =
-    div [ class "flex items-center gap-2", title description ]
+graphRow : (Explain.Shown -> msg) -> Subject -> String -> List (Html msg) -> List String -> Html msg
+graphRow explain subject name parts values =
+    Explain.area explain
+        subject
+        [ class "flex items-center gap-2 cursor-pointer" ]
         [ span [ class "opacity-70 w-20 shrink-0" ] [ text name ]
-        , div [ class "relative grow h-2.5 bg-black" ] parts
-        , div [ class "flex gap-2 w-36 shrink-0" ] (List.map2 (\width value -> span [ class ("text-right " ++ width) ] [ text value ]) [ "w-18", "w-9", "w-5" ] values)
+        , span [ class "relative grow h-2.5 bg-black" ] parts
+        , span [ class "flex gap-2 w-36 shrink-0" ] (List.map2 (\width value -> span [ class ("text-right " ++ width) ] [ text value ]) [ "w-18", "w-9", "w-5" ] values)
         ]
 
 
@@ -312,33 +333,6 @@ percent value =
     String.fromFloat value ++ "%"
 
 
-{-| A click opens what the original tells in a popup.
--}
-population : Turn -> Planet -> Html msg
-population turn planet =
-    let
-        amount =
-            if planet.owner == Nothing then
-                "Uninhabited"
-
-            else if planet.owner == Just turn.player then
-                number planet.population
-
-            else
-                "±" ++ number planet.population
-    in
-    case Population.describe turn planet of
-        [] ->
-            text ""
-
-        sentences ->
-            Html.details []
-                [ Html.summary [ class "flex justify-between cursor-pointer" ]
-                    [ span [ class "opacity-70" ] [ text "Population" ], span [ class "underline decoration-dotted underline-offset-4" ] [ text amount ] ]
-                , div [ class "bg-base-100 rounded-box p-2 my-1 text-sm flex flex-col gap-1" ] (List.map (\sentence -> Html.p [] [ text sentence ]) sentences)
-                ]
-
-
 flag : Bool -> a -> Maybe a
 flag condition value =
     if condition then
@@ -348,20 +342,20 @@ flag condition value =
         Nothing
 
 
-fleetDetails : Turn -> Fleet -> Details msg
-fleetDetails turn fleet =
+fleetDetails : (Explain.Shown -> msg) -> Turn -> Fleet -> Details msg
+fleetDetails explain turn fleet =
     case fleet.orders of
         Just orders ->
-            ownFleet fleet orders
+            ownFleet explain fleet orders
 
         Nothing ->
             { facts =
-                [ Pane.rows
-                    (( "Owner", Turn.playerName turn fleet.owner )
-                        :: ( "Ship Count", number fleet.ships )
-                        :: (fleet.seen |> Maybe.map (\{ mass, warp } -> [ ( "Fleet Mass", number mass ++ " kT" ), ( "Warp Speed", warpSpeed warp ) ]) |> Maybe.withDefault [])
+                [ Pane.rowsOf
+                    (ownerRow explain turn fleet.owner
+                        :: Explain.row explain (shipsOf fleet) ( "Ship Count", number fleet.ships )
+                        :: (fleet.seen |> Maybe.map (\{ mass, warp } -> [ plain ( "Fleet Mass", number mass ++ " kT" ), plain ( "Warp Speed", warpSpeed warp ) ]) |> Maybe.withDefault [])
                     )
-                , Pane.section "Fleet Composition" (ul [] (List.map (\{ name, ships } -> li [] [ text (name ++ " " ++ number ships) ]) fleet.composition))
+                , Pane.section "Fleet Composition" (ul [] (List.map (\{ design, name, ships } -> li [] [ Explain.link explain (Ship { owner = fleet.owner, id = design }) [ text (name ++ " " ++ number ships) ] ]) fleet.composition))
                 ]
             , graphs = [ Pane.section "Fuel & Cargo" (fleet.cargo |> Maybe.map (.minerals >> mineralRows "kT" >> Pane.rows) |> Maybe.withDefault (text "Unknown")) ]
             }
@@ -369,8 +363,8 @@ fleetDetails turn fleet =
 
 {-| The command pane has the rest.
 -}
-ownFleet : Fleet -> Orders -> Details msg
-ownFleet fleet orders =
+ownFleet : (Explain.Shown -> msg) -> Fleet -> Orders -> Details msg
+ownFleet explain fleet orders =
     let
         next =
             List.head fleet.route
@@ -383,13 +377,14 @@ ownFleet fleet orders =
                 p [] [ text ("This fleet can " ++ verb ++ " " ++ number amount ++ " mines per year.") ]
     in
     { facts =
-        [ Pane.rows
-            [ ( "Ship Count", number fleet.ships )
-            , ( "Fleet Mass", number orders.mass ++ "kT" )
-            , ( "Next Waypoint", next |> Maybe.map Format.waypoint |> Maybe.withDefault "(none)" )
-            , ( "Waypoint Task", next |> Maybe.map .task |> Maybe.withDefault orders.here |> Maybe.map Orders.describe |> Maybe.withDefault "(no task here)" )
-            , ( "Warp Speed"
-              , next
+        [ Pane.rowsOf
+            [ Explain.row explain (shipsOf fleet) ( "Ship Count", number fleet.ships )
+            , plain ( "Fleet Mass", number orders.mass ++ "kT" )
+            , plain ( "Next Waypoint", next |> Maybe.map Format.waypoint |> Maybe.withDefault "(none)" )
+            , plain ( "Waypoint Task", next |> Maybe.map .task |> Maybe.withDefault orders.here |> Maybe.map Orders.describe |> Maybe.withDefault "(no task here)" )
+            , plain
+                ( "Warp Speed"
+                , next
                     |> Maybe.map
                         (\waypoint ->
                             if waypoint.stargate then
@@ -399,7 +394,7 @@ ownFleet fleet orders =
                                 warpSpeed waypoint.warp
                         )
                     |> Maybe.withDefault "(stopped)"
-              )
+                )
             ]
         ]
     , graphs =

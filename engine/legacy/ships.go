@@ -136,6 +136,10 @@ func (r reader) composition(f *store.FleetEntity) []game.Squadron {
 			continue
 		}
 		squadron := game.Squadron{Design: number, Ships: ships}
+		if f.DamagedShipTypes&(1<<number) != 0 {
+			damage := blocks.DV(f.DamagedShipInfo[number])
+			squadron.Damaged, squadron.Damage = damage.PctSh(), damage.PctDp()
+		}
 		if d, ok := r.store.Design(f.Owner, number); ok {
 			squadron.Name = d.Name
 			if class, known := classes[d.HullId]; known {

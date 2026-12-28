@@ -446,7 +446,7 @@ func (w *world) deleteDesign(id game.DesignID) error {
 
 // loseStarbase also empties the queue of what needed it (DestroyAllIshdefSB in ship.c).
 func loseStarbase(p *game.Planet) {
-	p.Starbase, p.StarbaseDesign, p.Economy.Starbase = false, "", nil
+	p.Starbase, p.StarbaseDesign, p.StarbaseID, p.Economy.Starbase = false, "", nil, nil
 	packet := func(product game.Product, auto bool) bool {
 		switch product.Kind {
 		case game.ProductIronium, game.ProductBoranium, game.ProductGermanium, game.ProductMixedPacket:

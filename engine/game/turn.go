@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 30
+const Schema = 31
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -416,6 +416,8 @@ type Planet struct {
 	Starbase  bool `json:"starbase"`
 	// StarbaseDesign is the name of the design, empty when the player does not know it.
 	StarbaseDesign string `json:"starbaseDesign"`
+	// StarbaseID is the ID of the design among the starbases of its owner. Nil when the player does not know it.
+	StarbaseID *int `json:"starbaseId"`
 	// Population is exact for the planets of the player, and approximate for others.
 	Population int `json:"population"`
 	// MaxPopulation is how many colonists of the player the planet can support, 0 when it was never scanned.
@@ -445,6 +447,8 @@ type Planet struct {
 type Terraformed struct {
 	Value       int         `json:"value"`
 	Environment Environment `json:"environment"`
+	// Alone is the value of the planet when only one of the factors becomes as in Environment.
+	Alone Environment `json:"alone"`
 }
 
 // Installations are what the player built on a planet.
@@ -467,6 +471,9 @@ type Economy struct {
 	MaxMines     int `json:"maxMines"`
 	MaxFactories int `json:"maxFactories"`
 	MaxDefenses  int `json:"maxDefenses"`
+	// MostMines and MostFactories are for a full planet.
+	MostMines     int `json:"mostMines"`
+	MostFactories int `json:"mostFactories"`
 	// Coverage is the share of the bombs that the defenses stop, from 0 to 1.
 	Coverage float64 `json:"coverage"`
 	// DefenseType is the name of the defenses, empty without any.
@@ -618,6 +625,9 @@ type Squadron struct {
 	// Class is nil when the player does not know the design.
 	Class *ShipClass `json:"class"`
 	Ships int        `json:"ships"`
+	// Damaged is the percentage of the ships that are damaged, and Damage what each of them lost, in 1/500 of its armor.
+	Damaged int `json:"damaged"`
+	Damage  int `json:"damage"`
 }
 
 // Cargo is what a fleet carries: minerals in kT, and its fuel in mg.
@@ -737,9 +747,12 @@ type SeenFleet struct {
 // Minefield is a circle on the map.
 type Minefield struct {
 	Point
-	Owner  int `json:"owner"`
-	Number int `json:"number"` // for each owner, like for the next ones
-	Radius int `json:"radius"`
+	Owner  int    `json:"owner"`
+	Number int    `json:"number"` // for each owner, like for the next ones
+	Radius int    `json:"radius"`
+	Type   string `json:"type"` // as the game names it
+	// Technology is a part that lays such mines.
+	Technology string `json:"technology"`
 }
 
 // Packet is minerals thrown by a mass driver. The game shows as much of those of others.
