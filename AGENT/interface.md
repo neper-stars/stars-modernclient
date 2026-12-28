@@ -55,7 +55,7 @@ two columns.
 | T4 | Move a tile by its title bar, also to the other column | Remembered. With a finger and with the keyboard too |
 | T5 | Buttons look like buttons everywhere in the pane, with the same size and place in all tiles | |
 | T6 | Fleets in Orbit and Other Fleets Here as in the original: a list to choose from, then Goto, Merge and Cargo, with the gauges of the chosen fleet | Ours has one line and two buttons for each fleet: long with many fleets |
-| T7 | A picture for planets | The original has 28, chosen by the number of the planet (`DrawPlanShipBitmap`). `artwork` has none: see question 3 |
+| T7 | A picture for planets | The original has 28, chosen by the number of the planet (`DrawPlanShipBitmap`). The user draws them: `artwork/README.md` |
 | T8 | A plus sign on the picture of a fleet for each other design in it | Command pane and summary |
 
 **Done when** the two examples of the user's complaint (a planet with a starbase, a fleet with waypoints) fit without scrolling in
@@ -181,10 +181,9 @@ A simple click on a title must still sort at once: the menu comes with the right
 - `mise r test:game` when orders change.
 - The user looks at steps 1 and 2 before they are called done.
 
-## Questions for the user
+## Decided by the user (2026-12-28)
 
-1. **First layout**: Large Screen on wide windows, Medium Screen on the others?
-2. **Present arrangement** (messages and summary at the right): drop it, or keep it as a fourth layout? Proposed: drop it.
-3. **Pictures of planets**: drawn by the user, like the ships? Else one simple drawing by the client. The original has
-   28 of them, 64×64, that cannot be used. Fewer are enough to start.
-4. **F5**: research as in the original, or let the browser load the page again? Proposed: research, Ctrl+R still loads the page.
+1. **First layout**: Large Screen on wide windows, Medium Screen on the others.
+2. **The present arrangement** (messages and summary at the right) goes away on large screens.
+3. **Pictures of planets**: drawn by the user. Without them the tile only shows the name.
+4. **F5** opens the research, as in the original. Ctrl+R still loads the page again.

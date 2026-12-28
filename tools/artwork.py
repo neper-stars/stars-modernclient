@@ -42,6 +42,7 @@ TECHNOLOGIES = {
 }
 HULLS = {"hulls": "ships", "starbase-hulls": "starbases"}
 PICTURES_OF_HULL = 4
+PLANETS = 28
 
 # rgmapBuildBmps in globalsui.c
 SLOTS = [
@@ -77,6 +78,10 @@ class Sheets:
     def technology(self, number):
         return self.cut(f"iddib_tech_icons_{(number >> 5) + 1}", number & 7, number >> 3 & 3)
 
+    # DrawPlanShipBitmap in planetui.c
+    def planet(self, number):
+        return self.cut("iddib_planet_icons", number % 7, number // 7)
+
     def slot(self, number):
         return self.cut("idb_empty_hull_slot", number & 7, number >> 3)
 
@@ -100,6 +105,8 @@ def pictures(stars):
             users.setdefault(part.get("ibmp", 0), []).append(part["szName"])
         for number, names in users.items():
             yield f"technologies/{folder}/{slug(names[0])}", ", ".join(names), sheets.technology(number)
+    for i in range(PLANETS):
+        yield f"planets/planet-{i + 1:02}", f"Planet, picture {i + 1} of {PLANETS}", sheets.planet(i)
     for i, name in enumerate(SLOTS):
         yield f"slots/{name}", f"Empty slot: {name.replace('-', ', ')}", sheets.slot(i)
 

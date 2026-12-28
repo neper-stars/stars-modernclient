@@ -349,6 +349,34 @@ technologies/terraforming/radiation-terraform-3,Radiation Terraform ±3
 technologies/terraforming/radiation-terraform-7,Radiation Terraform ±7
 technologies/terraforming/radiation-terraform-11,Radiation Terraform ±11
 technologies/terraforming/radiation-terraform-15,Radiation Terraform ±15
+planets/planet-01,"Planet, picture 1 of 28"
+planets/planet-02,"Planet, picture 2 of 28"
+planets/planet-03,"Planet, picture 3 of 28"
+planets/planet-04,"Planet, picture 4 of 28"
+planets/planet-05,"Planet, picture 5 of 28"
+planets/planet-06,"Planet, picture 6 of 28"
+planets/planet-07,"Planet, picture 7 of 28"
+planets/planet-08,"Planet, picture 8 of 28"
+planets/planet-09,"Planet, picture 9 of 28"
+planets/planet-10,"Planet, picture 10 of 28"
+planets/planet-11,"Planet, picture 11 of 28"
+planets/planet-12,"Planet, picture 12 of 28"
+planets/planet-13,"Planet, picture 13 of 28"
+planets/planet-14,"Planet, picture 14 of 28"
+planets/planet-15,"Planet, picture 15 of 28"
+planets/planet-16,"Planet, picture 16 of 28"
+planets/planet-17,"Planet, picture 17 of 28"
+planets/planet-18,"Planet, picture 18 of 28"
+planets/planet-19,"Planet, picture 19 of 28"
+planets/planet-20,"Planet, picture 20 of 28"
+planets/planet-21,"Planet, picture 21 of 28"
+planets/planet-22,"Planet, picture 22 of 28"
+planets/planet-23,"Planet, picture 23 of 28"
+planets/planet-24,"Planet, picture 24 of 28"
+planets/planet-25,"Planet, picture 25 of 28"
+planets/planet-26,"Planet, picture 26 of 28"
+planets/planet-27,"Planet, picture 27 of 28"
+planets/planet-28,"Planet, picture 28 of 28"
 slots/any,Empty slot: any
 slots/engine,Empty slot: engine
 slots/scanner,Empty slot: scanner

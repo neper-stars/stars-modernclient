@@ -12,6 +12,7 @@ what is still missing. It never changes `new/`: only `tools/slots.py` writes the
 | Folder | What |
 |---|---|
 | `ships/`, `starbases/` | 4 pictures for each hull: the player chooses one for each design. `-1` is the one of the technology browser |
+| `planets/` | What the command pane shows of a planet, chosen by the number of the planet: not by its climate nor its owner. Fewer than 28 are enough to start |
 | `technologies/` | The parts, and what planets use |
 | `slots/` | The empty slots of the ship designer. Done: `python3 tools/slots.py` draws them (needs fontTools). Nothing in their bottom quarter, where the designer writes the count |
 
@@ -25,3 +26,7 @@ are. It writes the names of files that the game does not use, and the interface 
 For the new ones: square, with a transparent background (the client is dark, and the originals are on black for the
 ships and on gray for the parts). 256 x 256 or more for `.png` and `.webp`: the client makes them smaller, also for the
 32 x 32 ships that the original draws apart.
+
+For the planets: a circle of 240 in the middle of 256 x 256 (480 in 512 x 512), the same for all, or the picture jumps from one
+planet to the next. The light comes from the upper left. The dark side stays visible on a dark gray background. Nothing
+outside the circle. They are shown at 64 x 64, and twice that on dense screens.
