@@ -4,6 +4,7 @@ module Production exposing (Msg(..), State, add, apply, down, init, orders, remo
 -}
 
 import Dialog
+import Diamond
 import Format exposing (number)
 import Html exposing (Html, button, dd, div, dl, dt, h3, input, label, li, p, span, text, ul)
 import Html.Attributes exposing (attribute, checked, class, classList, disabled, type_)
@@ -275,6 +276,7 @@ type alias Config msg =
     , next : Maybe msg
     , templates : List Template
     , customize : msg
+    , diamond : Diamond.Config msg
     }
 
 
@@ -361,19 +363,20 @@ view config planet economy state =
         ]
 
 
-{-| The menu of the blue diamond in the original.
--}
 viewTemplates : Config msg -> Html msg
-viewTemplates { change, templates, customize } =
+viewTemplates { change, templates, customize, diamond } =
     let
-        action name msg =
-            button [ type_ "button", class "btn btn-sm", onClick msg ] [ text name ]
+        entry name msg =
+            { name = name, isNow = Nothing, msg = msg }
     in
-    div [ class "flex flex-wrap gap-1 items-center", attribute "role" "group", attribute "aria-label" "Production templates" ]
-        (span [ class "opacity-70 mr-1" ] [ text "Apply or define a production template" ]
-            :: List.map (\template -> action template.name (change (Apply template))) templates
-            ++ [ action "<Customize>" customize ]
-        )
+    div [ class "flex gap-1 items-center" ]
+        [ Diamond.view diamond
+            "Production templates"
+            [ List.map (\template -> entry template.name (change (Apply template))) templates
+            , [ entry "<Customize>" customize ]
+            ]
+        , span [ class "opacity-70" ] [ text "Apply or define a production template" ]
+        ]
 
 
 isShip : Product -> Bool

@@ -153,7 +153,8 @@ class Player {
     await this.add("Factories (Auto Build)", 2);
     await this.add("Mines (Auto Build)", 1);
     await this.add("Max Terraform (Auto Build)");
-    await this.button("<Customize>", this.dialog).click();
+    await this.button("Production templates", this.dialog).click();
+    await this.page.getByRole("menuitem", { name: "<Customize>" }).click();
     await this.button("Import", this.dialog).click();
     await this.button("OK", this.dialog).click();
     await this.button("OK", this.dialog).click();

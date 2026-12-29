@@ -35,7 +35,15 @@ export async function openTurn(page, universe, turn) {
       await expect(pane.getByRole("heading", { level: 2 })).toHaveText(name);
     },
     value: (name) => pane.locator("dt", { hasText: name }).locator("xpath=following-sibling::dd[1]"),
+    // An entry of the menu of a blue diamond
+    choose: (diamond, name) => chooseIn(page, diamond, name),
     orders: (count) => expect(page.getByRole("button", { name: count ? `Orders (${count})` : "Orders", exact: true })).toBeVisible(),
     undo: () => page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click(),
   };
+}
+
+// A click on a blue diamond leaves its menu open
+export async function chooseIn(page, diamond, name) {
+  await page.getByRole("button", { name: diamond, exact: true }).click();
+  await page.getByRole("menu", { name: diamond }).getByText(name, { exact: true }).click();
 }

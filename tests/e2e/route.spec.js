@@ -50,7 +50,7 @@ test("waypoints are added, moved and deleted on the map", async ({ page }) => {
 });
 
 test("the warp and the task of a waypoint", async ({ page }) => {
-  const { orders, pane, value } = await open(page);
+  const { choose, orders, pane, value } = await open(page);
   await pane.getByRole("button", { name: "Gates" }).click();
   await expect(value("Travel Time")).toHaveText("9 years");
   const warp = pane.getByRole("slider", { name: "Warp Factor" });
@@ -64,7 +64,7 @@ test("the warp and the task of a waypoint", async ({ page }) => {
 
   const task = pane.getByRole("combobox", { name: "Waypoint Task" });
   await expect(task).toHaveValue("Transport");
-  await pane.getByRole("button", { name: "QuikDrop" }).click();
+  await choose("Zip Orders", "QuikDrop");
   await expect(pane.getByRole("combobox", { name: "Colonists" })).toHaveValue("Unload All");
   await expect(pane.getByRole("combobox", { name: "Fuel" })).toHaveValue("Load Optimal");
   await pane.getByRole("combobox", { name: "Ironium" }).selectOption("Set Amount to");
@@ -96,15 +96,14 @@ test("the warp and the task of a waypoint", async ({ page }) => {
 });
 
 test("zip orders: transport orders kept for all the fleets", async ({ page }) => {
-  const { orders, pane } = await open(page);
+  const { choose, orders, pane } = await open(page);
   await pane.getByRole("button", { name: "Gates" }).click();
-  const zips = pane.getByRole("group", { name: "Custom Orders" });
   const dialog = page.getByRole("dialog");
   await pane.getByRole("combobox", { name: "Colonists" }).selectOption("Load Exactly");
   await pane.getByRole("textbox", { name: "Amount of Colonists" }).fill("25");
   await page.keyboard.press("Tab");
   await orders(1);
-  await zips.getByRole("button", { name: "<Customize>" }).click();
+  await choose("Zip Orders", "<Customize>");
   await expect(dialog.getByText("Empty Custom Slot")).toBeVisible();
   await dialog.getByRole("radio", { name: "<Unused 2>" }).check();
   await dialog.getByRole("button", { name: "Import" }).click();
@@ -116,7 +115,7 @@ test("zip orders: transport orders kept for all the fleets", async ({ page }) =>
 
   // At another waypoint, and still there next time
   await pane.getByRole("button", { name: "Status" }).click();
-  await zips.getByRole("button", { name: "Settlers" }).click();
+  await choose("Zip Orders", "Settlers");
   await expect(pane.getByRole("combobox", { name: "Colonists" })).toHaveValue("Load Exactly");
   await expect(pane.getByRole("textbox", { name: "Amount of Colonists" })).toHaveValue("25");
   await page.getByRole("button", { name: "Fleets", exact: true }).click();
@@ -124,5 +123,62 @@ test("zip orders: transport orders kept for all the fleets", async ({ page }) =>
   await page.reload();
   await open(page);
   await pane.getByRole("button", { name: "Status" }).click();
-  await expect(zips.getByRole("button", { name: "Settlers" })).toBeVisible();
+  await pane.getByRole("button", { name: "Zip Orders" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["QuikLoad", "QuikDrop", "WaitLoad", "Clear", "Settlers", "<Customize>"]);
+});
+
+for (const button of ["left", "right"]) {
+  test(`the menu of a blue diamond: press, slide, release (${button} button)`, async ({ page }) => {
+    const { orders, pane } = await open(page);
+    await pane.getByRole("button", { name: "Gates" }).click();
+    const diamond = pane.getByRole("button", { name: "Zip Orders" });
+    const menu = page.getByRole("menu", { name: "Zip Orders" });
+    const colonists = pane.getByRole("combobox", { name: "Colonists" });
+    const press = async () => {
+      await diamond.hover();
+      await page.mouse.down({ button });
+      await expect(menu).toBeFocused();
+    };
+    await press();
+    await menu.getByRole("menuitem", { name: "QuikDrop" }).hover();
+    await page.mouse.up({ button });
+    await expect(menu).toHaveCount(0);
+    await expect(colonists).toHaveValue("Unload All");
+    await orders(1);
+
+    // Released elsewhere, nothing is chosen
+    await press();
+    await page.mouse.move(700, 300);
+    await page.mouse.up({ button });
+    await expect(menu).toHaveCount(0);
+    await expect(colonists).toHaveValue("Unload All");
+  });
+}
+
+test("a blue diamond with the keyboard, and the target of a waypoint", async ({ page }) => {
+  const { choose, orders, pane } = await open(page);
+  await pane.getByRole("button", { name: "Gates" }).click();
+  await pane.getByRole("button", { name: "Zip Orders" }).focus();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(pane.getByRole("button", { name: "Zip Orders" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("menuitem", { name: "Clear" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(pane.getByRole("combobox", { name: "Colonists" })).toHaveValue("(no action)");
+  await orders(1);
+
+  await pane.getByRole("button", { name: "Waypoint target" }).click();
+  await expect(page.getByRole("menuitemradio", { name: "Gates" })).toBeChecked();
+  const fleet = await page.getByRole("menuitemradio").nth(1).textContent();
+  await page.keyboard.press("Escape");
+  await choose("Waypoint target", fleet.replace("✓", ""));
+  await pane.getByRole("button", { name: "Waypoint target" }).click();
+  await expect(page.getByRole("menuitemradio").nth(1)).toBeChecked();
 });

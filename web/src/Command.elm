@@ -3,6 +3,7 @@ module Command exposing (view)
 {-| The command pane of the original: the planet or the fleet of the player that receives the orders.
 -}
 
+import Diamond
 import Explain exposing (Subject(..))
 import Format exposing (number)
 import Html exposing (Html, button, div, input, label, li, option, section, select, span, text, ul)
@@ -40,6 +41,7 @@ type alias Config msg =
     , waypoint : Int
     , mode : MapMode
     , setMode : MapMode -> msg
+    , diamond : Diamond.Config msg
     , production : Maybe { change : Planet -> msg, clear : Planet -> msg, packets : Planet -> PacketTarget -> msg }
     , route : Maybe { edit : Route.Edit -> msg, zipOrders : List ZipOrder, customize : List TransportOrder -> msg }
     , fleets :
@@ -429,7 +431,7 @@ fleetTile config turn fleet orders cargo wanted =
 
         Tiles.WaypointTask ->
             tile "Waypoint Task"
-                [ WaypointTask.view (config.route |> Maybe.map (\{ edit, zipOrders, customize } -> { set = Route.SetTask >> edit, change = Route.ChangeTask >> edit, zipOrders = zipOrders, customize = customize }))
+                [ WaypointTask.view (config.route |> Maybe.map (\{ edit, zipOrders, customize } -> { set = Route.SetTask >> edit, change = Route.ChangeTask >> edit, zipOrders = zipOrders, customize = customize, diamond = config.diamond }))
                     turn
                     fleet
                     (case selectedWaypoint config fleet of
@@ -628,9 +630,12 @@ waypoints config turn fleet orders cargo =
         , case config.route of
             Just { edit } ->
                 div [ class "flex flex-col gap-1" ]
-                    [ selectedWaypoint config fleet |> Maybe.map (\waypoint -> div [ class "flex flex-col gap-1" ] [ targetChoice edit config.waypoint turn fleet waypoint, warpGauge edit waypoint ]) |> Maybe.withDefault (text "")
-                    , label [ class "flex gap-2 items-center" ]
-                        [ input [ type_ "checkbox", class "checkbox checkbox-sm", checked orders.repeat, onCheck (Route.SetRepeat >> edit) ] [], text "Repeat Orders" ]
+                    [ selectedWaypoint config fleet |> Maybe.map (\waypoint -> warpGauge edit waypoint) |> Maybe.withDefault (text "")
+                    , div [ class "flex justify-between items-center" ]
+                        [ label [ class "flex gap-2 items-center" ]
+                            [ input [ type_ "checkbox", class "checkbox checkbox-sm", checked orders.repeat, onCheck (Route.SetRepeat >> edit) ] [], text "Repeat Orders" ]
+                        , selectedWaypoint config fleet |> Maybe.map (targetMenu config.diamond edit config.waypoint turn fleet) |> Maybe.withDefault (text "")
+                        ]
                     , actions
                         [ MapMode.button config.setMode config.mode MapMode.AddWaypoints "Add Way Points Mode"
                         , action "Delete" (only (selectedWaypoint config fleet /= Nothing) (edit (Route.Delete { previous = True })))
@@ -646,41 +651,37 @@ waypoints config turn fleet orders cargo =
         ]
 
 
-{-| What is at the waypoint, when there are several things: a fleet moves, and a planet does not.
+{-| What is at the waypoint: a fleet moves, and a planet does not. First the planet or the space, then the fleets, then the
+rest.
 -}
-targetChoice : (Route.Edit -> msg) -> Int -> Turn -> Fleet -> Waypoint -> Html msg
-targetChoice edit number_ turn fleet waypoint =
+targetMenu : Diamond.Config msg -> (Route.Edit -> msg) -> Int -> Turn -> Fleet -> Waypoint -> Html msg
+targetMenu diamond edit number_ turn fleet waypoint =
     let
         objects =
-            Object.at waypoint.position turn
-                |> List.filter (\object -> object /= Object.Fleet fleet)
-                |> List.map (\object -> ( Object.name turn object, Route.targetOf object ))
+            Object.at waypoint.position turn |> List.filter ((/=) (Object.Fleet fleet))
 
-        choices =
-            if List.any (Tuple.second >> .kind >> (==) ToPlanet) objects then
-                objects
+        ( planets, others ) =
+            List.partition Object.isPlanet objects
 
-            else
-                ( Format.space waypoint.position, { kind = ToSpace, owner = 0, number = 0, position = waypoint.position } ) :: objects
+        ( fleets, rest ) =
+            List.partition Object.isFleet others
 
-        chosen =
-            targetValue
-                |> Decode.andThen
-                    (\text_ ->
-                        case String.toInt text_ |> Maybe.andThen (\index -> List.drop index choices |> List.head) of
-                            Just ( _, target ) ->
-                                Decode.succeed (edit (Route.Move number_ target))
+        entry ( name, target ) =
+            { name = name, isNow = Just (target == waypoint.to), msg = edit (Route.Move number_ target) }
 
-                            Nothing ->
-                                Decode.fail "not in the list"
-                    )
+        ofObjects =
+            List.map (\object -> entry ( Object.name turn object, Route.targetOf object ))
     in
-    if List.length choices < 2 then
-        text ""
+    Diamond.view diamond
+        "Waypoint target"
+        [ if List.isEmpty planets then
+            [ entry ( Format.space waypoint.position, { kind = ToSpace, owner = 0, number = 0, position = waypoint.position } ) ]
 
-    else
-        select [ class "select select-xs w-full pointer-coarse:select-md", attribute "aria-label" "Waypoint target", on "change" chosen ]
-            (List.indexedMap (\index ( name, target ) -> option [ value (String.fromInt index), selected (target == waypoint.to) ] [ text name ]) choices)
+          else
+            ofObjects planets
+        , ofObjects fleets
+        , ofObjects rest
+        ]
 
 
 {-| After warp 10 comes the stargate, as in the original.

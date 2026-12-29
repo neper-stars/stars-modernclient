@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { openTurn } from "./turn.js";
 
-const names = (pane) => pane.getByRole("group").evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute("aria-label")).filter((name) => !["Custom Orders"].includes(name)));
+const names = (pane) => pane.getByRole("group").evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute("aria-label")));
 const first = ["Santa Maria #14", "Orbiting Hurl", "Fleet Waypoints", "Waypoint Task", "Fuel & Cargo", "Fleet Composition", "Other Fleets Here"];
 
 const open = async (page) => {

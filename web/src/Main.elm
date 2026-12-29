@@ -10,6 +10,7 @@ import Cargo
 import Command
 import Designer
 import Dialog
+import Diamond
 import Draft exposing (Draft)
 import Dump
 import Explain
@@ -82,7 +83,7 @@ init flags =
             Decode.decodeValue (Decode.field "submits" Decode.bool) flags |> Result.withDefault False
 
         model =
-            { choosesTurn = choosesTurn, submits = submits, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, drawing = Bridge.first, waiting = False, plotting = Nothing, queued = [], submitting = Nothing, dialog = NoDialog, explained = Nothing, mode = MapMode.Select, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, columnMenu = Nothing, scores = Scores.init, research = Research.init, technologies = Technologies.init, designer = Designer.init, drag = Nothing, border = Nothing, window = { width = 1280, height = 720 } }
+            { choosesTurn = choosesTurn, submits = submits, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, drawing = Bridge.first, waiting = False, plotting = Nothing, queued = [], submitting = Nothing, dialog = NoDialog, diamond = Diamond.init, explained = Nothing, mode = MapMode.Select, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, columnMenu = Nothing, scores = Scores.init, research = Research.init, technologies = Technologies.init, designer = Designer.init, drag = Nothing, border = Nothing, window = { width = 1280, height = 720 } }
 
         measured =
             Browser.Dom.getViewport |> Task.perform (\{ viewport } -> Resized viewport.width viewport.height)
@@ -113,6 +114,7 @@ type alias Model =
     , queued : List Msg
     , submitting : Maybe RequestId
     , dialog : Dialog
+    , diamond : Diamond.State
     , mode : MapMode
     , loading : Bool
     , problem : Maybe String
@@ -255,6 +257,8 @@ type Msg
     | ChangeCargo Cargo.Msg
     | PullFuel Turn.Fleet Turn.Fleet Int
     | GiveFuel
+    | ChangeDiamond Diamond.Msg
+    | ChooseInDiamond Msg
     | OpenShips Turn.Fleet (Maybe Turn.Fleet)
     | ChangeShips ShipTransfer.Msg
     | SplitAll Turn.Fleet
@@ -285,6 +289,7 @@ subscriptions model =
         [ Bridge.responses GotAnswer GotInvalidAnswer
         , Browser.Events.onResize (\width height -> Resized (toFloat width) (toFloat height))
         , Sub.map ChangeDesigner (Designer.subscriptions model.designer)
+        , Sub.map ChangeDiamond (Diamond.subscriptions model.diamond)
         , if model.game == Nothing then
             Sub.none
 
@@ -851,6 +856,12 @@ update msg model =
 
                 _ ->
                     ( { model | game = model.game |> Maybe.map (\game -> { game | fueling = Nothing }) }, Cmd.none )
+
+        ChangeDiamond change ->
+            Diamond.update change model.diamond |> Tuple.mapBoth (\diamond -> { model | diamond = diamond }) (Cmd.map ChangeDiamond)
+
+        ChooseInDiamond chosen ->
+            update chosen { model | diamond = Diamond.init }
 
         OpenShips fleet other ->
             openFleetDialog msg
@@ -2069,10 +2080,16 @@ viewDialog model game =
                         , next = goTo next
                         , templates = Templates.all game.turn.colonies game.templates
                         , customize = OpenTemplates
+                        , diamond = diamondOf model
                         }
                         planet
                         present
                         state
+
+
+diamondOf : Model -> Diamond.Config Msg
+diamondOf { diamond } =
+    { state = diamond, toMsg = ChangeDiamond, choose = ChooseInDiamond }
 
 
 viewOpen : Model -> String -> Html Msg
@@ -2178,6 +2195,7 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                             , chooseOther = ChooseOther
                             , mode = model.mode
                             , setMode = SetMode
+                            , diamond = diamondOf model
                             , select = SelectAndReveal
                             , explain = Explain
                             , selectWaypoint = SelectWaypoint

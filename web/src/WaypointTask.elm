@@ -4,6 +4,7 @@ module WaypointTask exposing (Note, notes, view)
 the original).
 -}
 
+import Diamond
 import Format
 import Html exposing (Html, button, div, input, label, option, p, select, span, text)
 import Html.Attributes exposing (attribute, class, classList, selected, type_, value)
@@ -31,6 +32,7 @@ type alias Config msg =
     , change : (Task -> Task) -> msg
     , zipOrders : List ZipOrder
     , customize : List TransportOrder -> msg
+    , diamond : Diamond.Config msg
     }
 
 
@@ -41,7 +43,15 @@ view maybeConfig turn fleet place =
     div [ class "flex flex-col gap-1" ]
         (case maybeConfig of
             Just config ->
-                chooser config.set turn place
+                div [ class "flex gap-1 items-center" ]
+                    [ chooser config.set turn place
+                    , case place.task of
+                        Just (Transport list) ->
+                            zipOrdersMenu config list
+
+                        _ ->
+                            text ""
+                    ]
                     :: (place.task |> Maybe.map (parameters config turn fleet) |> Maybe.withDefault [])
                     ++ List.map viewNote (notes turn fleet place)
 
@@ -188,14 +198,27 @@ row title content =
     div [ class "grid grid-cols-2 items-center" ] [ span [ class "opacity-70" ] [ text title ], content ]
 
 
+{-| Orders for all the cargoes at once.
+-}
+zipOrdersMenu : Config msg -> List TransportOrder -> Html msg
+zipOrdersMenu config list =
+    let
+        zip title orders =
+            { name = title, isNow = Nothing, msg = config.set (Just (Transport orders)) }
+    in
+    Diamond.view config.diamond
+        "Zip Orders"
+        [ [ zip "QuikLoad" Orders.quikLoad, zip "QuikDrop" Orders.quikDrop, zip "WaitLoad" Orders.waitLoad, zip "Clear" [] ]
+        , List.map (\custom -> zip custom.name custom.orders) config.zipOrders
+        , [ { name = "<Customize>", isNow = Nothing, msg = config.customize list } ]
+        ]
+
+
 {-| Without a hold, a fleet only carries fuel.
 -}
 transport : Config msg -> Fleet -> List TransportOrder -> List (Html msg)
 transport config fleet list =
     let
-        set =
-            Transport >> Just >> config.set
-
         cargoes =
             if (fleet.orders |> Maybe.map .cargoCapacity |> Maybe.withDefault 0) == 0 then
                 [ Fuel ]
@@ -222,17 +245,8 @@ transport config fleet list =
                         _ ->
                             present
                 )
-
-        zip title orders =
-            button [ type_ "button", class "btn btn-xs px-1", classList [ ( "btn-primary", orders == list && not (List.isEmpty orders) ) ], onClick (set orders) ] [ text title ]
     in
-    div [ class "grid grid-cols-2 gap-1", attribute "role" "group", attribute "aria-label" "Zip Orders" ]
-        [ zip "QuikLoad" Orders.quikLoad, zip "QuikDrop" Orders.quikDrop, zip "WaitLoad" Orders.waitLoad, zip "Clear" [] ]
-        :: div [ class "flex flex-wrap gap-1", attribute "role" "group", attribute "aria-label" "Custom Orders" ]
-            (List.map (\custom -> zip custom.name custom.orders) config.zipOrders
-                ++ [ button [ type_ "button", class "btn btn-xs", onClick (config.customize list) ] [ text "<Customize>" ] ]
-            )
-        :: List.map (\cargo -> cargoRow cargo (orderFor cargo list) (change cargo)) cargoes
+    List.map (\cargo -> cargoRow cargo (orderFor cargo list) (change cargo)) cargoes
 
 
 orderFor : CargoKind -> List TransportOrder -> Maybe TransportOrder

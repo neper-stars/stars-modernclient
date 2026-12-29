@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { chooseIn } from "./turn.js";
 
 const file = (name) => new URL(`../../testdata/${name}`, import.meta.url).pathname;
 
@@ -96,7 +97,7 @@ test("production templates: automatic orders for the queues of a game", async ({
   const dialog = page.getByRole("dialog");
   const queue = dialog.getByRole("list", { name: "Production Queue" });
   const products = dialog.getByRole("list", { name: "Products" });
-  const templates = dialog.getByRole("group", { name: "Production templates" });
+  const choose = (name) => chooseIn(page, "Production templates", name);
   const add = async (name) => {
     await products.getByRole("button", { name, exact: true }).click();
     await dialog.getByRole("button", { name: "Add ->" }).click();
@@ -106,7 +107,7 @@ test("production templates: automatic orders for the queues of a game", async ({
   await add("Factories (Auto Build)");
   await add("Mines (Auto Build)");
   await dialog.getByLabel("Contribute only leftover resources to research").check();
-  await templates.getByRole("button", { name: "<Customize>" }).click();
+  await choose("<Customize>");
   await expect(dialog).toHaveAttribute("aria-label", "Customize Production Templates");
   await expect(dialog.getByText("<No Auto Build Orders>")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Delete" })).toBeDisabled();
@@ -131,7 +132,7 @@ test("production templates: automatic orders for the queues of a game", async ({
   await change.click();
 
   // Now it has nothing: only the automatic orders of the queue go
-  await templates.getByRole("button", { name: "<Default>" }).click();
+  await choose("<Default>");
   await expect(queue.getByRole("listitem").filter({ hasText: "(Auto)" })).toHaveCount(0);
   await expect(dialog.getByLabel("Contribute only leftover resources to research")).not.toBeChecked();
   await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -140,7 +141,7 @@ test("production templates: automatic orders for the queues of a game", async ({
   await page.reload();
   await open(page);
   await change.click();
-  await templates.getByRole("button", { name: "New colony" }).click();
+  await choose("New colony");
   await expect(queue.getByRole("button", { name: "1 Factories (Auto)" })).toBeVisible();
   await expect(queue.getByRole("button", { name: "1 Mines (Auto)" })).toBeVisible();
   await expect(dialog.getByLabel("Contribute only leftover resources to research")).toBeChecked();
