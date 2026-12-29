@@ -44,7 +44,8 @@ type Shown
 
 
 {-| `number` is Nothing for a new design. `part` waits for a click on a slot, and `slot` for a click on a part. `last` is
-the slot of the last part that was dragged: the page tells what it has, and nothing waits.
+the slot of the last part that was dragged: the page tells what it has, and nothing waits. `dropped` is True just after a
+drag: when it ends where it began, the browser makes a click of it too, that the player did not want.
 -}
 type alias Editing =
     { number : Maybe Int
@@ -54,6 +55,7 @@ type alias Editing =
     , category : Maybe String
     , drag : Maybe Drag
     , last : Maybe Int
+    , dropped : Bool
     }
 
 
@@ -97,6 +99,7 @@ type Msg
     | Press { part : String, from : Maybe Int, count : Int } ( Float, Float )
     | Move { pressed : Bool } Over ( Float, Float )
     | Release Over
+    | Dropped
     | StopNativeDrag
 
 
@@ -386,11 +389,27 @@ update turn msg state =
 
 edit : Maybe Int -> Blueprint -> Editing
 edit id plan =
-    { number = id, plan = plan, part = Nothing, slot = Nothing, category = Nothing, drag = Nothing, last = Nothing }
+    { number = id, plan = plan, part = Nothing, slot = Nothing, category = Nothing, drag = Nothing, last = Nothing, dropped = False }
 
 
 change : Turn -> Hull -> Msg -> Editing -> State -> State
-change turn hull msg ({ plan } as editing) state =
+change turn hull msg editing state =
+    case ( msg, editing.dropped ) of
+        ( Dropped, _ ) ->
+            { state | editing = Just { editing | dropped = False } }
+
+        ( ClickPart _, True ) ->
+            state
+
+        ( ClickSlot _ _, True ) ->
+            state
+
+        _ ->
+            changeDesign turn hull msg editing state
+
+
+changeDesign : Turn -> Hull -> Msg -> Editing -> State -> State
+changeDesign turn hull msg ({ plan } as editing) state =
     let
         edited new =
             { state | editing = Just new }
@@ -531,7 +550,7 @@ change turn hull msg ({ plan } as editing) state =
         Release over ->
             let
                 dropped =
-                    { editing | drag = Nothing }
+                    { editing | drag = Nothing, dropped = Maybe.map .moves editing.drag == Just True }
             in
             case ( editing.drag, over ) of
                 ( Just drag, OverSlot index ) ->
@@ -610,7 +629,11 @@ accepts hull slot technology =
 -}
 subscriptions : State -> Sub Msg
 subscriptions state =
-    if (state.editing |> Maybe.andThen .drag) == Nothing then
+    if Maybe.map .dropped state.editing == Just True then
+        -- The click of the browser comes before
+        Browser.Events.onAnimationFrame (always Dropped)
+
+    else if (state.editing |> Maybe.andThen .drag) == Nothing then
         Sub.none
 
     else
@@ -1201,12 +1224,13 @@ viewSelection config turn editing hull =
                 Nothing ->
                     case editing.part |> Maybe.andThen (technologyNamed turn) of
                         Just technology ->
-                            viewPart config 1 technology
+                            [ viewPart config 1 technology ]
 
                         Nothing ->
                             editing.last |> Maybe.andThen slotOf |> Maybe.map List.singleton |> Maybe.withDefault []
     in
-    div [ class "bg-base-200 p-2 min-h-36 flex flex-col gap-1" ] content
+    -- As high for each part, or for none: what is under it stays where it is
+    div [ class "bg-base-200 p-2 min-h-44", attribute "data-testid" "selection" ] content
 
 
 viewSlotContent : Config msg -> Turn -> Int -> Slot -> Fitting -> Html msg
@@ -1223,7 +1247,7 @@ viewSlotContent config turn index slot fitting =
 
     else
         div [ class "flex gap-4 justify-between" ]
-            [ div [ class "grow" ] (technologyNamed turn fitting.part |> Maybe.map (viewPart config fitting.count) |> Maybe.withDefault [])
+            [ technologyNamed turn fitting.part |> Maybe.map (viewPart config fitting.count) |> Maybe.withDefault (text "")
             , div [ class "flex gap-1 items-start" ]
                 (if slot.required then
                     [ step "-" ("Remove " ++ fitting.part) 0 False ]
@@ -1236,7 +1260,7 @@ viewSlotContent config turn index slot fitting =
             ]
 
 
-viewPart : Config msg -> Int -> Technology -> List (Html msg)
+viewPart : Config msg -> Int -> Technology -> Html msg
 viewPart config count technology =
     let
         amount =
@@ -1246,26 +1270,27 @@ viewPart config count technology =
             else
                 String.fromInt count ++ " " ++ technology.name ++ "s"
     in
-    [ div [ class "flex flex-wrap gap-x-2 items-baseline" ]
-        [ span [] [ text ("Cost of " ++ amount) ]
-        , button [ type_ "button", class "link text-sm", onClick (config.show technology.name) ] [ text "Technology Browser" ]
-        ]
-    , div [ class "max-w-60" ]
-        [ viewCost
-            { minerals =
-                { ironium = count * technology.cost.minerals.ironium
-                , boranium = count * technology.cost.minerals.boranium
-                , germanium = count * technology.cost.minerals.germanium
+    div [ class "grow flex flex-col gap-1" ]
+        [ div [ class "flex flex-wrap gap-x-2 items-baseline" ]
+            [ span [] [ text ("Cost of " ++ amount) ]
+            , button [ type_ "button", class "link text-sm", onClick (config.show technology.name) ] [ text "Technology Browser" ]
+            ]
+        , div [ class "max-w-60" ]
+            [ viewCost
+                { minerals =
+                    { ironium = count * technology.cost.minerals.ironium
+                    , boranium = count * technology.cost.minerals.boranium
+                    , germanium = count * technology.cost.minerals.germanium
+                    }
+                , resources = count * technology.cost.resources
                 }
-            , resources = count * technology.cost.resources
-            }
-        , if technology.mass == 0 then
-            text ""
+            , if technology.mass == 0 then
+                text ""
 
-          else
-            Pane.rows [ ( "Mass:", number (count * technology.mass) ++ "kT" ) ]
+              else
+                Pane.rows [ ( "Mass:", number (count * technology.mass) ++ "kT" ) ]
+            ]
         ]
-    ]
 
 
 {-| The sentence of the original. "Shields" becomes "Shield" for a single one, and "Torpedoes" becomes "Torpedo".

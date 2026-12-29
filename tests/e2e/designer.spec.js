@@ -142,6 +142,59 @@ test("the mouse drags the parts", async ({ page }) => {
   await expect(button("Armor, up to 2")).toBeVisible();
 });
 
+test("a drag that ends where it began changes nothing", async ({ page }) => {
+  const { button, design } = await open(page);
+  await page.getByLabel("Available Hull Types").check();
+  await design.selectOption("Destroyer");
+  await button("Copy Selected Design").click();
+  const selection = page.getByTestId("selection");
+  const height = async () => (await selection.boundingBox()).height;
+  const place = async () => (await selection.getByText("Ironium").boundingBox()).y - (await selection.boundingBox()).y;
+  const nothing = await height();
+  // Away and back, where the browser makes a click of it
+  const away = async (part) => {
+    await part.scrollIntoViewIfNeeded();
+    const box = await part.boundingBox();
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 200, y, { steps: 3 });
+    await page.mouse.move(x, y, { steps: 3 });
+    await page.mouse.up();
+    // The click, if any, came before
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  };
+  const tritanium = button("Tritanium");
+  for (let i = 0; i < 2; i++) {
+    await away(tritanium);
+    await expect(selection).toHaveText("");
+    await expect(tritanium).toHaveAttribute("aria-pressed", "false");
+  }
+
+  // A click selects it, and a drag leaves it so
+  await tritanium.click();
+  for (let i = 0; i < 2; i++) {
+    await away(tritanium);
+    await expect(selection).toContainText("Cost of one Tritanium");
+    await expect(tritanium).toHaveAttribute("aria-pressed", "true");
+  }
+  const [high, top] = [await height(), await place()];
+  expect(high).toBe(nothing);
+
+  // The same for a slot, and what the page tells is at the same place
+  await button("Armor, up to 2").click();
+  const slot = button("Tritanium, 1 of 2");
+  await expect(button("Remove Tritanium")).toBeVisible();
+  expect(await height()).toBe(high);
+  expect(await place()).toBe(top);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/designer-${test.info().project.name}.png` });
+  const pressed = await slot.getAttribute("aria-pressed");
+  for (let i = 0; i < 2; i++) {
+    await away(slot);
+    await expect(slot).toHaveAttribute("aria-pressed", pressed);
+  }
+});
+
 test("the picture of a ship is as large as a slot", async ({ page }) => {
   await openTurn(page, "map/game.xy", "map/game.m1");
   await page.getByRole("button", { name: "Ship Design", exact: true }).click();
