@@ -27,7 +27,20 @@ test("a click explains a value, near it", async ({ page }) => {
 
   const summary = page.getByRole("complementary");
   await explains(summary.getByRole("button", { name: /^Temperature/ }), "Temperature", "Temperature currently is", "Your colonists prefer planets where the Temperature is between");
-  await explains(summary.getByRole("button", { name: "MineMongers" }), "MineMongers", "Player #1");
+  await explains(summary.getByRole("button", { name: "Starbase" }), "Starbase", "Cost of one Starbase");
+  await explains(summary.getByRole("button", { name: "Germanium" }), "Germanium", /On Surface:/);
+
+  // The scale of the minerals, where it is shown
+  await expect(summary.getByRole("button", { name: "Mineral scale" })).toContainText("5000");
+  await summary.getByRole("button", { name: "Mineral scale" }).click();
+  await page.getByRole("menuitemradio", { name: "20000kT" }).click();
+  await expect(summary.getByRole("button", { name: "Mineral scale" })).toContainText("20000");
+
+  // The owner of another planet
+  await page.keyboard.press("Control+f");
+  await page.getByRole("dialog").getByRole("textbox").fill("Woody");
+  await page.keyboard.press("Enter");
+  await explains(summary.getByRole("button", { name: "Halflings" }), /Halfling/, "Player #");
 });
 
 test("the ships of a fleet, its designs, and a click on its cargo", async ({ page }) => {

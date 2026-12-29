@@ -1,4 +1,4 @@
-module Diamond exposing (Config, Item, Msg, State, init, subscriptions, update, view)
+module Diamond exposing (Config, Item, Msg, State, init, menuOf, subscriptions, update, view)
 
 {-| The blue diamonds of the original (DrawDiamond in mineui.c): press, go to an entry of the menu, release. A click without
 moving leaves the menu open. Both buttons of the mouse do it here, and a finger.
@@ -165,7 +165,14 @@ diamondId name =
 {-| The entries are in groups, with a line between them.
 -}
 view : Config msg -> String -> List (List (Item msg)) -> Html msg
-view config name groups =
+view config name =
+    menuOf config { name = name, place = "inline-flex shrink-0", look = "p-0.5 pointer-coarse:p-2 hover:brightness-150" } [ diamond ]
+
+
+{-| The same menu, for something else than a diamond.
+-}
+menuOf : Config msg -> { name : String, place : String, look : String } -> List (Html msg) -> List (List (Item msg)) -> Html msg
+menuOf config { name, place, look } shown groups =
     let
         isOpen =
             case config.state of
@@ -175,7 +182,7 @@ view config name groups =
                 Closed ->
                     False
     in
-    div [ class "inline-flex shrink-0" ]
+    div [ class place ]
         [ button
             [ type_ "button"
             , id (diamondId name)
@@ -189,17 +196,18 @@ view config name groups =
                  else
                     "false"
                 )
-            , class "cursor-pointer p-0.5 pointer-coarse:p-2 hover:brightness-150"
+            , class "cursor-pointer"
+            , class look
             , on "pointerdown" (Decode.succeed (config.toMsg (Press name)))
             , on "click" (byKeyboard (config.toMsg (Press name)))
             , noNativeMenu config
             ]
-            [ diamond ]
+            shown
         , case config.state of
             Open open ->
                 case ( isOpen, open.place ) of
-                    ( True, Just place ) ->
-                        viewMenu config name place groups
+                    ( True, Just element ) ->
+                        viewMenu config name element groups
 
                     _ ->
                         text ""

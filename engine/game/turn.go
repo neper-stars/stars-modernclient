@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 34
+const Schema = 35
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -466,8 +466,10 @@ type Planet struct {
 	Value *int `json:"value"`
 	// Terraformed is the planet after all the terraforming that the player can do
 	// with their present technology.
-	Terraformed   *Terraformed `json:"terraformed"`
-	Environment   *Environment `json:"environment"`
+	Terraformed *Terraformed `json:"terraformed"`
+	Environment *Environment `json:"environment"`
+	// Original is the environment before anyone terraformed the planet.
+	Original      *Environment `json:"original"`
 	Concentration *Minerals    `json:"concentration"`
 	// Surface is nil when the player does not know it.
 	Surface *Minerals `json:"surface"`

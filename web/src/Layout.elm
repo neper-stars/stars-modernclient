@@ -51,7 +51,7 @@ init =
     { chosen = Nothing
     , toolbar = True
     , large = { width = 446, messages = 170, summary = 300 }
-    , medium = { width = 446, messages = 150, summary = 190 }
+    , medium = { width = 446, messages = 150, summary = 240 }
     }
 
 

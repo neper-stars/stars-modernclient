@@ -3,37 +3,52 @@ module Summary exposing (view)
 {-| What the player knows about the selected object.
 -}
 
+import Diamond
 import Explain exposing (Subject(..))
 import Format exposing (number)
 import Html exposing (Html, button, div, h2, input, label, li, p, span, text, ul)
-import Html.Attributes exposing (checked, class, disabled, style, type_)
+import Html.Attributes exposing (attribute, checked, class, disabled, style, type_)
 import Html.Events exposing (onCheck, onClick)
+import Icon
 import Map.Object as Object exposing (Object)
 import Orders
 import Pane
 import Picture
+import Settings
 import Turn exposing (CargoKind(..), Environment, Fleet, Minefield, Minerals, Orders, Planet, PlanetId(..), Point, Race, Range, Terraformed, Turn)
 
 
-{-| `detonate` is Nothing when the player cannot give orders.
+{-| `detonate` is Nothing when the player cannot give orders. `setScale` changes the amount of minerals that fills a bar.
 -}
 type alias Config msg =
     { select : Object -> msg
     , explain : Explain.Shown -> msg
     , detonate : Maybe ({ minefield : Int, detonating : Bool } -> msg)
+    , setScale : Int -> msg
+    , diamond : Diamond.Config msg
     }
 
 
 {-| `scale` is the amount of minerals that fills a bar, in kT.
 -}
 view : Config msg -> Int -> Turn -> Object -> Html msg
-view ({ select, explain } as config) scale turn object =
+view config scale turn object =
+    case object of
+        Object.Planet planet ->
+            viewPlanet config scale turn planet
+
+        _ ->
+            viewOther config turn object
+
+
+viewOther : Config msg -> Turn -> Object -> Html msg
+viewOther ({ select, explain } as config) turn object =
     let
         place =
             Object.position object
 
         { facts, graphs } =
-            details config scale turn object
+            details config turn object
     in
     div [ class "@container text-sm" ]
         [ div [ class "grid grid-cols-1 @min-[38rem]:grid-cols-2 gap-x-6 gap-y-2 items-start" ]
@@ -41,9 +56,8 @@ view ({ select, explain } as config) scale turn object =
                 (div [ class "flex gap-3 items-center" ]
                     [ picture explain turn object
                     , div [ class "min-w-0" ]
-                        [ h2 [ class "text-base font-bold" ] [ text (Object.name turn object ++ homeworld object) ]
-                        , div [ class "opacity-70" ] [ text (subtitle object ++ "X: " ++ String.fromInt place.x ++ " Y: " ++ String.fromInt place.y) ]
-                        , age turn object
+                        [ h2 [ class "text-base font-bold" ] [ text (Object.name turn object) ]
+                        , div [ class "opacity-70" ] [ text ("X: " ++ String.fromInt place.x ++ " Y: " ++ String.fromInt place.y) ]
                         ]
                     ]
                     :: facts
@@ -62,9 +76,6 @@ picture explain turn object =
                 |> Maybe.map (\drawing -> Explain.link explain (shipsOf fleet) [ Picture.withPluses (List.length fleet.composition - 1) drawing ])
                 |> Maybe.withDefault (text "")
 
-        Object.Planet { id } ->
-            Picture.planet id |> Maybe.map (Picture.view "size-16 shrink-0") |> Maybe.withDefault (text "")
-
         _ ->
             text ""
 
@@ -72,34 +83,6 @@ picture explain turn object =
 shipsOf : Fleet -> Subject
 shipsOf { owner, number } =
     Ships { owner = owner, number = number }
-
-
-subtitle : Object -> String
-subtitle object =
-    case object of
-        Object.Planet planet ->
-            let
-                (PlanetId id) =
-                    planet.id
-            in
-            "ID: " ++ String.fromInt (id + 1) ++ " "
-
-        _ ->
-            ""
-
-
-homeworld : Object -> String
-homeworld object =
-    case object of
-        Object.Planet planet ->
-            if planet.homeworld then
-                " (HW)"
-
-            else
-                ""
-
-        _ ->
-            ""
 
 
 {-| Beside each other when there is the place.
@@ -123,11 +106,11 @@ ownerRow explain turn owner =
     Explain.row explain (Player owner) ( "Owner", Turn.playerName turn owner )
 
 
-details : Config msg -> Int -> Turn -> Object -> Details msg
-details { explain, detonate } scale turn object =
+details : Config msg -> Turn -> Object -> Details msg
+details { explain, detonate } turn object =
     case object of
-        Object.Planet planet ->
-            planetDetails explain scale turn planet
+        Object.Planet _ ->
+            { facts = [], graphs = [] }
 
         Object.Fleet fleet ->
             fleetDetails explain turn fleet
@@ -204,63 +187,126 @@ minefieldDetails explain detonate turn field =
     }
 
 
-planetDetails : (Explain.Shown -> msg) -> Int -> Turn -> Planet -> Details msg
-planetDetails explain scale turn planet =
-    case planet.reported of
-        Nothing ->
-            { facts = [ div [ class "opacity-70" ] [ text "???" ] ], graphs = [] }
-
-        Just _ ->
-            { facts =
-                [ Pane.rowsOf
-                    (List.filterMap identity
-                        [ Maybe.map (ownerRow explain turn) planet.owner
-                        , Maybe.map (\value -> Explain.row explain (People planet.id) ( "Value", Format.value value planet.terraformed )) planet.value
-                        , flag planet.starbase (starbaseRow explain planet)
-                        , Maybe.map (\_ -> Explain.row explain (People planet.id) ( "Population", population turn planet )) planet.value
-                        ]
-                    )
-                ]
-            , graphs =
-                [ planet.environment |> Maybe.map (environmentBars explain turn.race planet) |> Maybe.withDefault (text "")
-                , if planet.value == Nothing then
-                    text ""
-
-                  else
-                    mineralBars explain scale planet
-                ]
-            }
-
-
-starbaseRow : (Explain.Shown -> msg) -> Planet -> ( Html msg, Html msg )
-starbaseRow explain planet =
+{-| As the summary of the original (DrawMineSurvey in mineui.c), and its picture beside the title.
+-}
+viewPlanet : Config msg -> Int -> Turn -> Planet -> Html msg
+viewPlanet ({ select, explain } as config) scale turn planet =
     let
-        row =
-            ( "Starbase", planet.starbaseDesign )
+        name =
+            if planet.homeworld then
+                planet.name ++ " (HW)"
+
+            else
+                planet.name
+
+        isOthers =
+            planet.owner /= Just turn.player
+
+        between =
+            div [ class "flex flex-wrap justify-between gap-x-4" ]
     in
-    Maybe.map2 (\owner id -> Explain.row explain (Starbase { owner = owner, id = id }) row) planet.owner planet.starbaseId |> Maybe.withDefault (plain row)
+    div [ class "text-sm flex flex-col gap-2" ]
+        [ div [ class "flex gap-2 items-center" ]
+            [ div [ class "w-20 shrink-0 flex justify-center" ] [ Picture.planet planet.id |> Maybe.map (Picture.view "size-16") |> Maybe.withDefault (text "") ]
+            , div [ class "grow min-w-0" ]
+                [ div [ class "flex gap-2 items-center" ]
+                    [ h2 [ class "text-base font-bold grow text-center" ] [ text name ], starbaseMark explain planet ]
+                , case planet.reported of
+                    Nothing ->
+                        div [ class "opacity-70 text-center" ] [ text "???" ]
+
+                    Just year ->
+                        div []
+                            [ between
+                                [ planet.value |> Maybe.map (viewValue explain planet) |> Maybe.withDefault (text "")
+                                , viewPopulation explain turn planet
+                                ]
+                            , between
+                                [ report (turn.year - year)
+                                , planet.owner
+                                    |> Maybe.andThen (\owner -> flag isOthers (Explain.area explain (Player owner) [ class "text-red-400 cursor-pointer hover:underline" ] [ text (Turn.playerName turn owner) ]))
+                                    |> Maybe.withDefault (text "")
+                                ]
+                            ]
+                ]
+            ]
+        , planet.environment |> Maybe.map (environmentBars explain turn.race planet) |> Maybe.withDefault (text "")
+        , if planet.concentration == Nothing && planet.surface == Nothing then
+            text ""
+
+          else
+            mineralBars config scale planet
+        , others select turn (Object.Planet planet)
+        ]
 
 
-population : Turn -> Planet -> String
-population turn planet =
-    if planet.owner == Nothing then
-        "Uninhabited"
-
-    else if planet.owner == Just turn.player then
-        number planet.population
+starbaseMark : (Explain.Shown -> msg) -> Planet -> Html msg
+starbaseMark explain planet =
+    if not planet.starbase then
+        text ""
 
     else
-        "±" ++ number planet.population
+        case Maybe.map2 (\owner id -> Starbase { owner = owner, id = id }) planet.owner planet.starbaseId of
+            Just subject ->
+                Explain.area explain subject [ class "cursor-pointer", Html.Attributes.title planet.starbaseDesign, attribute "aria-label" "Starbase" ] [ Icon.starbase ]
+
+            Nothing ->
+                span [ Html.Attributes.title "Starbase" ] [ Icon.starbase ]
 
 
-age : Turn -> Object -> Html msg
-age turn object =
-    case object of
-        Object.Planet { reported } ->
-            reported |> Maybe.map (\year -> report (turn.year - year)) |> Maybe.withDefault (text "")
+{-| Green when the race can live there, and what the player can make of the planet if it is better.
+-}
+viewValue : (Explain.Shown -> msg) -> Planet -> Int -> Html msg
+viewValue explain planet value =
+    let
+        color amount =
+            if amount > 10 || amount == value && amount >= 0 then
+                "text-green-400"
 
-        _ ->
-            text ""
+            else if amount > 0 then
+                "text-yellow-300"
+
+            else
+                "text-red-400"
+
+        inPercent amount =
+            String.fromInt amount ++ "%"
+    in
+    Explain.link explain
+        (People planet.id)
+        [ text "Value: "
+        , span [ class (color value) ] [ text (inPercent value) ]
+        , case planet.terraformed |> Maybe.map .value |> Maybe.andThen (\best -> flag (best > value) best) of
+            Just best ->
+                span [ class (color best) ] [ text (" (" ++ inPercent best ++ ")") ]
+
+            Nothing ->
+                text ""
+        ]
+
+
+viewPopulation : (Explain.Shown -> msg) -> Turn -> Planet -> Html msg
+viewPopulation explain turn planet =
+    if planet.owner == Nothing then
+        span [] [ text "Uninhabited" ]
+
+    else
+        Explain.link explain
+            (People planet.id)
+            [ text "Population: "
+            , span []
+                [ text
+                    (if planet.owner == Just turn.player then
+                        number planet.population
+
+                     else if planet.population > 0 then
+                        "±" ++ number planet.population
+
+                     else
+                        "???"
+                    )
+                ]
+            ]
 
 
 {-| Red after five years, as in the original.
@@ -279,95 +325,123 @@ report years =
         [ text ("Report is " ++ Format.age years) ]
 
 
-{-| The colored part is where the race can live, the mark is the planet, and the line is how far the player can
-terraform it.
+{-| The colored part is where the race can live, the diamond is the planet, the cross is what it was before any terraforming,
+and the line is how far the player can terraform it.
 -}
 environmentBars : (Explain.Shown -> msg) -> Race -> Planet -> Environment -> Html msg
-environmentBars explain race { id, terraformed } environment =
+environmentBars explain race planet environment =
     let
-        factor subject name color format range get =
+        factor subject name { dark, bright } format range get =
             let
-                value =
+                now =
                     get environment
 
                 best =
-                    terraformed |> Maybe.map (.environment >> get) |> Maybe.withDefault value
+                    planet.terraformed |> Maybe.map (.environment >> get) |> Maybe.withDefault now
             in
             graphRow explain
-                (Conditions id subject)
+                (Conditions planet.id subject)
+                ""
                 name
-                [ range |> Maybe.map (\{ low, high } -> part "inset-y-0" color (toFloat low) (toFloat (high - low))) |> Maybe.withDefault (text "")
-                , part "top-1/2 -translate-y-1/2 h-0.5" "bg-white" (toFloat (min value best)) (toFloat (abs (best - value)))
-                , mark (toFloat value)
+                [ range |> Maybe.map (\{ low, high } -> part "inset-y-px" dark (toFloat low) (toFloat (high - low))) |> Maybe.withDefault (text "")
+                , planet.original |> Maybe.map (get >> toFloat >> cross bright) |> Maybe.withDefault (text "")
+                , part "top-1/2 -translate-y-1/2 h-0.5" bright (toFloat (min now best)) (toFloat (abs (best - now)))
+                , mark bright (percent (toFloat now))
                 ]
-                [ format value ]
+                (format now)
     in
     graph
-        [ factor Explain.Gravity "Gravity" "bg-blue-700" Format.gravity race.gravity .gravity
-        , factor Explain.Temperature "Temperature" "bg-red-800" Format.temperature race.temperature .temperature
-        , factor Explain.Radiation "Radiation" "bg-green-700" Format.radiation race.radiation .radiation
+        [ factor Explain.Gravity "Gravity" { dark = "bg-blue-900", bright = "bg-blue-400" } Format.gravity race.gravity .gravity
+        , factor Explain.Temperature "Temperature" { dark = "bg-red-900", bright = "bg-red-400" } Format.temperature race.temperature .temperature
+        , factor Explain.Radiation "Radiation" { dark = "bg-green-900", bright = "bg-green-400" } Format.radiation race.radiation .radiation
         ]
 
 
-{-| The bar is what is on the surface, then in a darker color what will be mined until next year. The mark is the
-concentration. All as in the original.
+{-| The bar is what is on the surface, then in a darker color what will be mined until next year, with a plus when it is
+longer than the scale. The diamond is the concentration.
 -}
-mineralBars : (Explain.Shown -> msg) -> Int -> Planet -> Html msg
-mineralBars explain scale planet =
+mineralBars : Config msg -> Int -> Planet -> Html msg
+mineralBars config scale planet =
     let
-        mineral kind color get =
+        mineral kind { bar, tip } get =
             let
-                concentration =
-                    Maybe.map get planet.concentration
+                present =
+                    planet.surface |> Maybe.map get |> Maybe.withDefault 0
 
-                surface =
-                    Maybe.map get planet.surface
-
-                mined =
-                    planet.mined |> Maybe.map get |> Maybe.withDefault 0
+                next =
+                    present + (planet.mined |> Maybe.map get |> Maybe.withDefault 0)
 
                 width amount =
                     min 100 (toFloat amount * 100 / toFloat scale)
-
-                present =
-                    Maybe.withDefault 0 surface
             in
-            graphRow explain
+            graphRow config.explain
                 (Mineral planet.id kind)
+                (Pane.mineralText kind)
                 (Orders.cargoName kind)
-                [ part "inset-y-0" (color ++ " opacity-50") 0 (width (present + mined))
-                , part "inset-y-0" color 0 (width present)
-                , concentration |> Maybe.map (toFloat >> min 100 >> mark) |> Maybe.withDefault (text "")
-                ]
-                [ surface |> Maybe.map (\amount -> number amount ++ " kT") |> Maybe.withDefault "? kT"
-                , if planet.mined == Nothing then
-                    ""
+                (List.map (\step -> div [ class "absolute inset-y-0 w-px bg-base-content/25", style "left" (percent (toFloat step * 100 / steps)) ] []) (List.range 1 (steps - 1))
+                    ++ [ part "inset-y-0.5" (bar ++ " opacity-50") 0 (width next)
+                       , part "inset-y-0.5" bar 0 (width present)
+                       , planet.concentration
+                            |> Maybe.map (\all -> mark tip ("calc(0.5rem + (100% - 1rem) * " ++ String.fromFloat (toFloat (min 100 (get all)) / 100) ++ ")"))
+                            |> Maybe.withDefault (text "")
+                       ]
+                )
+                (if next > scale then
+                    "+"
 
-                  else
-                    "+" ++ number mined
-                , concentration |> Maybe.map String.fromInt |> Maybe.withDefault "?"
-                ]
+                 else
+                    ""
+                )
     in
-    graph
-        [ mineral Ironium "bg-blue-600" .ironium
-        , mineral Boranium "bg-green-600" .boranium
-        , mineral Germanium "bg-yellow-400" .germanium
+    div []
+        [ graph
+            [ mineral Ironium { bar = "bg-blue-600", tip = "bg-blue-900" } .ironium
+            , mineral Boranium { bar = "bg-green-500", tip = "bg-green-800" } .boranium
+            , mineral Germanium { bar = "bg-yellow-300", tip = "bg-yellow-600" } .germanium
+            ]
+        , viewScale config scale
         ]
+
+
+steps : number
+steps =
+    5
+
+
+{-| As in the original, a click on it chooses another one.
+-}
+viewScale : Config msg -> Int -> Html msg
+viewScale { diamond, setScale } scale =
+    let
+        tick step =
+            span [ class "absolute -translate-x-1/2", style "left" (percent (toFloat step * 100 / steps)) ] [ text (String.fromInt (step * scale // steps)) ]
+    in
+    Diamond.menuOf diamond
+        { name = "Mineral scale", place = "", look = "w-full text-xs opacity-70 hover:opacity-100 " ++ columns }
+        [ span [ class "text-right" ] [ text "kT" ]
+        , span [ class "relative h-5 pointer-events-none" ] (List.map tick (List.range 0 steps))
+        ]
+        [ List.map (\amount -> { name = String.fromInt amount ++ "kT", isNow = Just (amount == scale), msg = setScale amount }) Settings.mineralScales ]
+
+
+columns : String
+columns =
+    "grid grid-cols-[5rem_minmax(0,1fr)_3.5rem] gap-x-2 items-center"
 
 
 graph : List (Html msg) -> Html msg
 graph =
-    div [ class "flex flex-col gap-1" ]
+    div [ class "flex flex-col" ]
 
 
-graphRow : (Explain.Shown -> msg) -> Subject -> String -> List (Html msg) -> List String -> Html msg
-graphRow explain subject name parts values =
+graphRow : (Explain.Shown -> msg) -> Subject -> String -> String -> List (Html msg) -> String -> Html msg
+graphRow explain subject color name parts value =
     Explain.area explain
         subject
-        [ class "flex items-center gap-2 cursor-pointer" ]
-        [ span [ class "opacity-70 w-20 shrink-0" ] [ text name ]
-        , span [ class "relative grow h-2.5 bg-black" ] parts
-        , span [ class "flex gap-2 w-36 shrink-0" ] (List.map2 (\width value -> span [ class ("text-right " ++ width) ] [ text value ]) [ "w-18", "w-9", "w-5" ] values)
+        [ class ("w-full h-5 pointer-coarse:h-8 cursor-pointer " ++ columns) ]
+        [ span [ class "text-right", class color ] [ text name ]
+        , span [ class "relative h-full overflow-hidden bg-black border-t border-base-200" ] parts
+        , span [ class "text-left whitespace-nowrap" ] [ text value ]
         ]
 
 
@@ -378,9 +452,17 @@ part place color left width =
     div [ class "absolute", class place, class color, style "left" (percent left), style "width" (percent width) ] []
 
 
-mark : Float -> Html msg
-mark left =
-    div [ class "absolute top-0 size-2 -translate-x-1/2 rotate-45 bg-white outline outline-black", style "left" (percent left) ] []
+mark : String -> String -> Html msg
+mark color left =
+    div [ class "absolute top-1/2 size-2.5 -translate-1/2 rotate-45 outline outline-white", class color, style "left" left ] []
+
+
+cross : String -> Float -> Html msg
+cross color left =
+    div [ class "absolute inset-y-0", style "left" (percent left) ]
+        [ div [ class "absolute top-1/2 h-px w-2.5 -translate-1/2", class color ] []
+        , div [ class "absolute top-1/2 w-px h-2.5 -translate-1/2", class color ] []
+        ]
 
 
 percent : Float -> String

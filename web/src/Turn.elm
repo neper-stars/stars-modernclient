@@ -705,7 +705,8 @@ type PlanetId
 
 
 {-| `reported` is the year of what the player knows, and `mined` what their mines and fleets will extract until next
-year. `maxPopulation` is for the colonists of the player, and 0 when the planet was never scanned.
+year. `maxPopulation` is for the colonists of the player, and 0 when the planet was never scanned. `original` is the
+environment before any terraforming.
 -}
 type alias Planet =
     { position : Point
@@ -723,6 +724,7 @@ type alias Planet =
     , value : Maybe Int
     , terraformed : Maybe Terraformed
     , environment : Maybe Environment
+    , original : Maybe Environment
     , concentration : Maybe Minerals
     , surface : Maybe Minerals
     , mined : Maybe Minerals
@@ -1256,7 +1258,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    34
+    35
 
 
 decoder : Decoder Turn
@@ -1601,6 +1603,7 @@ planet =
         |> field "value" (Decode.nullable Decode.int)
         |> field "terraformed" (Decode.nullable terraformed)
         |> field "environment" (Decode.nullable environment)
+        |> field "original" (Decode.nullable environment)
         |> field "concentration" (Decode.nullable minerals)
         |> field "surface" (Decode.nullable minerals)
         |> field "mined" (Decode.nullable minerals)

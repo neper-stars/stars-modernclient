@@ -1,4 +1,4 @@
-module Icon exposing (Icon, classes, concentrations, designs, idle, minefields, minerals, names, noPlayers, normal, population, routes, scanners, ships, value)
+module Icon exposing (Icon, classes, concentrations, designs, idle, minefields, minerals, names, noPlayers, normal, population, routes, scanners, ships, starbase, value)
 
 {-| Small drawings of what the map shows, in its colors. Two of them come from game-icons.net, see THIRD\_PARTY.md.
 -}
@@ -185,3 +185,10 @@ filtered color =
         , ship color 5 6 18
         , path [ d "M11 5h12l-4.5 6v8l-3-2v-6z", fill white ] []
         ]
+
+
+{-| Beside the name of a planet, in the yellow of the map.
+-}
+starbase : Icon msg
+starbase =
+    icon "24" [ rect [ x "2", y "10", width "20", height "4", fill yellow ] [], rect [ x "8", y "3", width "8", height "18", fill yellow ] [] ]

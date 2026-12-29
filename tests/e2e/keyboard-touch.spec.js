@@ -43,7 +43,7 @@ test("the keys of the original", async ({ page }) => {
   await page.keyboard.press("f");
   const title = page.getByRole("complementary").getByRole("heading", { level: 2 });
   await expect(title).toBeVisible();
-  const [, x, y] = (await page.getByText(/^ID: /).textContent()).match(/X: (\d+) Y: (\d+)/).map(Number);
+  const [, x, y] = (await page.getByRole("status").filter({ hasText: "ID #" }).textContent()).match(/X:\s*(\d+)\s*Y:\s*(\d+)/).map(Number);
 
   // Far away, then back to the selected planet
   for (let i = 0; i < 12; i++) await page.keyboard.press("Shift+ArrowRight");

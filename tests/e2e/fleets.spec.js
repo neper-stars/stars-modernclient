@@ -62,7 +62,7 @@ test("cargo goes from a planet to a fleet, then to another one", async ({ page }
   // The planet has them no more
   await tile("Orbiting Hurl").getByRole("button", { name: "Goto" }).click();
   const summary = page.getByRole("complementary");
-  await summary.locator("dt", { hasText: "Population" }).locator("xpath=following-sibling::dd[1]").getByRole("button").click();
+  await summary.getByRole("button", { name: /^Population/ }).click();
   await expect(page.getByRole("dialog")).toContainText(/Your population on Hurl will (grow by [\d,]+ to [\d,]+|not grow) next year\./);
 });
 

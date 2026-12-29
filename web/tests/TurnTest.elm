@@ -39,6 +39,7 @@ suite =
                                         , value = Nothing
                                         , terraformed = Nothing
                                         , environment = Nothing
+                                        , original = Nothing
                                         , concentration = Nothing
                                         , surface = Nothing
                                         , reported = Nothing

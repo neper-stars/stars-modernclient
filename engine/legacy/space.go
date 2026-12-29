@@ -84,6 +84,11 @@ func (r reader) planet(p *store.PlanetEntity) game.Planet {
 		}
 		present := environment(p.Environment())
 		planet.Environment = &present
+		original := present
+		if p.IsTerraformed {
+			original = game.Environment{Gravity: p.OrigGravity, Temperature: p.OrigTemperature, Radiation: p.OrigRadiation}
+		}
+		planet.Original = &original
 		planet.Concentration = &game.Minerals{Ironium: p.IroniumConc, Boranium: p.BoraniumConc, Germanium: p.GermaniumConc}
 	}
 	planet.Surface = surface(p)
