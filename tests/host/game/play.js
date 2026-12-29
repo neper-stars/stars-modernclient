@@ -454,7 +454,7 @@ class Player {
     await this.try(`guard with ${first.name}`, async () => {
       await this.command("Fleets", first.name);
       if (others.length) {
-        await this.button("Merge", this.pane).click();
+        await this.button("Merge", this.pane.getByRole("group", { name: "Fleet Composition", exact: true })).click();
         for (const other of others) await this.dialog.getByRole("checkbox", { name: other.name, exact: true }).check();
         await this.button("OK", this.dialog).click();
       }
