@@ -17,7 +17,6 @@ elm-stuff
 web/generated
 
 # list of the ports of astrum, made for each test
-web/lobby/tests/AstrumPorts.elm
 
 # pictures of the original game, extracted by tools/artwork.py: they are not ours
 artwork/original

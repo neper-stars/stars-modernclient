@@ -110,14 +110,25 @@ type Msg
     | KeyDown String
 
 
-main : Program { server : String, zoom : Int } Model Msg
+main : Program Flags Model Msg
 main =
     Platform.worker { init = init, update = update, subscriptions = subscriptions }
 
 
-init : { server : String, zoom : Int } -> ( Model, Cmd Msg )
-init { server, zoom } =
-    ( { server = server, zoom = zoom, account = Nothing, registered = Nothing, approved = False, visible = True, listening = Deaf 0, computing = Dict.empty, computations = 0 }, Cmd.none )
+{-| ports: those of the interface.
+-}
+type alias Flags =
+    { server : String
+    , zoom : Int
+    , ports : Table.Ports
+    }
+
+
+init : Flags -> ( Model, Cmd Msg )
+init { server, zoom, ports } =
+    ( { server = server, zoom = zoom, account = Nothing, registered = Nothing, approved = False, visible = True, listening = Deaf 0, computing = Dict.empty, computations = 0 }
+    , Table.differences ports |> List.map (E.string >> inBrowser "problem") |> Cmd.batch
+    )
 
 
 subscriptions : Model -> Sub Msg

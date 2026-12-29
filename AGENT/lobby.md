@@ -72,8 +72,8 @@ version of the original Stars! is not kept (decision 13).
 
 ## Not forgetting anything
 
-- [x] A table of all ports of `Ports.elm`: done, hidden, or replaced (`Lobby.Table`). `mise r test:lobby`
-      fails when astrum adds a port that the table does not know.
+- [x] A table of all ports of `Ports.elm`: done, hidden, or replaced (`Lobby.Table`). The page
+      compares it with the ports that Elm gives to JavaScript, and `tests/e2e/lobby.spec.js` fails when they differ.
 - [x] Each dialog of `Model.elm` (`type Dialog`) opened once in the end to end tests (`tests/e2e/lobby.spec.js`), with
       a simulated neper.
 - [x] Side by side comparison with astrum (2026-12-28), each with its own real neper and the same data:

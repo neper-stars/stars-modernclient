@@ -1,9 +1,9 @@
-module Lobby.Table exposing (Action(..), Port, answered, events, hidden, repeated)
+module Lobby.Table exposing (Action(..), Port, Ports, answered, differences, events, repeated)
 
 {-| The ports of astrum (frontend/src/Ports.elm), and what each one does in a browser.
 
 It takes the place of frontend/static/js/ports.js, that calls the Go code of astrum: the same questions get the
-same answers. TableTest fails when astrum has a port that is not here.
+same answers. The page tells when astrum has a port that is not here (`differences`), and a browser test looks at it.
 
 -}
 
@@ -13,9 +13,11 @@ import Json.Encode as E
 import Lobby.Account as Account
 import Lobby.Api exposing (Access, Done(..), Reply)
 import Lobby.Json as Json
+import Lobby.Notifications as Notifications
 import Lobby.Races as Races
 import Lobby.Sessions as Sessions
 import Lobby.Turns as Turns
+import Set
 import Task
 
 
@@ -137,7 +139,6 @@ answered =
         -- The page
         , ( "getAppSettings", answer "appSettingsReceived" Nothing_ "" Settings )
         , ( "setZoomLevel", answer "zoomLevelSet" Nothing_ "" Zoom )
-        , ( "logDebug", silent (Browser "log") )
         , ( "clearSelection", silent (Browser "clearSelection") )
         , ( "copyToClipboard", silent (Browser "copy") )
 
@@ -259,3 +260,48 @@ hidden =
       )
     , ( "The browser already zooms with these keys", [ "zoomKeyPressed" ] )
     ]
+
+
+{-| The ports that the interface of astrum really has, as Elm gives them to JavaScript: what it asks, and what it receives.
+-}
+type alias Ports =
+    { asked : List String
+    , received : List String
+    }
+
+
+{-| Ports that are not in the table, or not the right way: a new version of astrum needs work here.
+-}
+differences : Ports -> List String
+differences ports =
+    let
+        ignored =
+            List.concatMap Tuple.second hidden |> Set.fromList
+
+        asks =
+            Dict.keys answered |> Set.fromList
+
+        tells =
+            (List.filterMap .answer (Dict.values answered)
+                ++ [ events.sessionsUpdated, events.connectionChanged, events.escapePressed ]
+                ++ Notifications.ports
+            )
+                |> Set.fromList
+
+        ours =
+            Set.fromList
+                ([ "getToken", "tokenReceived" ]
+                    -- Those of Lobby: Elm mixes the ports of two programs that are compiled together
+                    ++ [ "question", "answer", "browser", "heard", "computed" ]
+                )
+
+        tell problem names =
+            Set.diff names (Set.union ignored ours) |> Set.toList |> List.map (\name -> problem ++ name)
+
+        ( asked, received ) =
+            ( Set.fromList ports.asked, Set.fromList ports.received )
+    in
+    tell "astrum asks, without an answer here: " (Set.diff asked asks)
+        ++ tell "astrum expects, but never gets: " (Set.diff received tells)
+        ++ tell "astrum never asks: " (Set.diff asks asked)
+        ++ tell "astrum does not listen to: " (Set.diff tells received)

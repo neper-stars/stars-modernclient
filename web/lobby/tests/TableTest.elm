@@ -2,14 +2,11 @@ module TableTest exposing (suite)
 
 import Api.Encode as Astrum
 import Api.Rules
-import AstrumPorts
 import Dict
 import Expect
 import Json.Decode as D
 import Json.Encode as E
-import Lobby.Notifications as Notifications
 import Lobby.Table as Table exposing (Action(..))
-import Set exposing (Set)
 import Test exposing (Test, describe, test)
 
 
@@ -18,45 +15,23 @@ server =
     "https://neper.test"
 
 
-{-| The ports that only this page has.
--}
-ours : Set String
-ours =
-    Set.fromList [ "getToken", "tokenReceived" ]
-
-
-questions : List String
-questions =
-    Dict.keys Table.answered
-
-
-answers : Set String
-answers =
-    Dict.values Table.answered |> List.filterMap .answer |> Set.fromList
-
-
-events : List String
-events =
-    [ Table.events.sessionsUpdated, Table.events.connectionChanged, Table.events.escapePressed ] ++ Notifications.ports
-
-
 suite : Test
 suite =
     describe "The ports of astrum"
-        [ test "are all in the table, once" <|
+        [ test "that nobody answers are told" <|
             \_ ->
-                (questions ++ Set.toList answers ++ events ++ List.concatMap Tuple.second Table.hidden)
-                    |> List.filter (\name -> not (Set.member name ours))
-                    |> List.sort
-                    |> Expect.equalLists (List.sort (AstrumPorts.asked ++ AstrumPorts.received))
-        , test "go the right way" <|
+                Table.differences { asked = [ "getServers", "openGameDir", "makeTea" ], received = [ "serversReceived", "teaReady" ] }
+                    |> List.filter (not << String.startsWith "astrum never asks")
+                    |> List.filter (not << String.startsWith "astrum does not listen")
+                    |> Expect.equal [ "astrum asks, without an answer here: makeTea", "astrum expects, but never gets: teaReady" ]
+        , test "that are gone, or go the other way, are told" <|
             \_ ->
-                let
-                    wrong names known =
-                        Set.diff (Set.diff (Set.fromList names) ours) (Set.fromList known) |> Set.toList
-                in
-                ( wrong questions AstrumPorts.asked, wrong (Set.toList answers ++ events) AstrumPorts.received )
-                    |> Expect.equal ( [], [] )
+                Table.differences { asked = [ "serversReceived" ], received = [ "getServers" ] }
+                    |> Expect.all
+                        [ List.member "astrum never asks: getServers" >> Expect.equal True
+                        , List.member "astrum does not listen to: serversReceived" >> Expect.equal True
+                        , List.member "astrum asks, without an answer here: serversReceived" >> Expect.equal True
+                        ]
         , describe "are understood as astrum sends them" (List.map understood sent)
         , test "an answer repeats the server, even when the question is only its address" <|
             \_ ->

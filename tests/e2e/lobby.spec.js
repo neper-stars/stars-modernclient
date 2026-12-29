@@ -72,6 +72,15 @@ test("signs in and lists the sessions, without problems in the page", async ({ p
   expect(problems).toEqual([]);
 });
 
+test("the lobby answers all the ports that the interface of astrum has", async ({ page }) => {
+  const problems = [];
+  page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
+  await neper(page);
+  await page.goto("/lobby/");
+  await expect(page.getByPlaceholder("Your nickname")).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
 test("tells that the key is wrong", async ({ page }) => {
   await neper(page);
   await signIn(page, "wrong");

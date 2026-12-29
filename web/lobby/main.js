@@ -12,7 +12,10 @@ try {
 showZoom(zoom);
 
 const server = new URL("../..", document.baseURI).href.replace(/\/$/, "");
-const lobby = globalThis.Elm.Lobby.init({ flags: { server, zoom } });
+const page = globalThis.Elm.Main.init({ node: document.getElementById("app"), flags: { inBrowser: true } });
+const portsWith = (method) => Object.keys(page.ports).filter((port) => page.ports[port][method]);
+const ports = { asked: portsWith("subscribe"), received: portsWith("send") };
+const lobby = globalThis.Elm.Lobby.init({ flags: { server, zoom, ports } });
 const ask = (port, data) => lobby.ports.question.send({ port, data });
 
 let socket;
@@ -74,7 +77,7 @@ const tasks = {
   stopListening,
   askToNotify: () => globalThis.Notification?.permission === "default" && Notification.requestPermission(),
   notify: (notification) => globalThis.Notification?.permission === "granted" && notify(notification),
-  log: (text) => console.debug(text),
+  problem: (text) => console.error(text),
   clearSelection: () => getSelection().removeAllRanges(),
   copy: (text) => navigator.clipboard.writeText(text).catch((error) => console.error("Failed to copy:", error)),
   zoom(level) {
@@ -100,9 +103,8 @@ lobby.ports.answer.subscribe(({ port, data }) => {
   }
 });
 
-const page = globalThis.Elm.Main.init({ node: document.getElementById("app"), flags: { inBrowser: true } });
-for (const [port, { subscribe }] of Object.entries(page.ports)) {
-  subscribe?.((data) => ask(port, data ?? null));
+for (const port of ports.asked) {
+  page.ports[port].subscribe((data) => ask(port, data ?? null));
 }
 
 // The page that plays the turns, and no other, gets tokens (web/js/host/frame.js)

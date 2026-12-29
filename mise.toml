@@ -73,6 +73,8 @@ run = "vendir sync"
 [tasks."build:lobby"]
 description = "Build the lobby: the interface of astrum, for a browser (AGENT/lobby.md)"
 depends = ["install", "deps"]
+# Not at the same time as the other: both build the packages of Elm in ~/.elm, and break each other when it is empty
+wait_for = ["build:elm"]
 run = """
 rm -rf dist/lobby
 mkdir -p dist/lobby/dist
@@ -139,16 +141,10 @@ run = "elm-test"
 [tasks."test:lobby"]
 description = "Test what the lobby answers to the interface of astrum"
 depends = ["deps"]
+# Not at the same time as the other: both build the packages of Elm in ~/.elm, and break each other when it is empty
+wait_for = ["test:elm"]
 dir = "web/lobby"
-run = """
-perl -ne '
-  BEGIN { print "module AstrumPorts exposing (asked, received)\\n" }
-  push @{$+{type} =~ /Cmd msg$/ ? \\@asked : \\@received}, $+{name} if /^port (?<name>\\w+) : (?<type>.*)$/;
-  sub names { "\\n\\n$_[0] : List String\\n$_[0] =\\n    [ " . join("\\n    , ", map { "\\"$_\\"" } @{$_[1]}) . "\\n    ]\\n" }
-  END { print names("asked", \\@asked), names("received", \\@received) }
-' ../../dependencies/astrum/src/Ports.elm > tests/AstrumPorts.elm
-elm-test
-"""
+run = "elm-test"
 
 [tasks."test:e2e"]
 description = "Test the client in browsers (once: npx playwright install)"
