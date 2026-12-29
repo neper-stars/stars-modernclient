@@ -12,10 +12,12 @@ import Browser.Dom
 import Browser.Events
 import Canvas
 import Dict exposing (Dict)
+import Format
 import Html exposing (Html, button, div, text)
 import Html.Attributes exposing (attribute, class, id, style, tabindex, title, type_)
 import Html.Events exposing (custom, on, onClick, preventDefaultOn)
 import Html.Lazy
+import Icon
 import Json.Decode as Decode exposing (Decoder)
 import Map.Draw
 import Map.Object as Object exposing (Object)
@@ -50,7 +52,24 @@ type alias State =
     , presses : Int
     , menu : Maybe Menu
     , tape : Maybe Tape
+    , compass : Maybe Compass
     }
+
+
+{-| The circle that the player draws, while the tool is in use: a click puts the center, the next one the radius, and another
+one begins again. Until the radius is `fixed`, the circle goes to the pointer.
+-}
+type alias Compass =
+    { center : Maybe Point
+    , end : Maybe End
+    , fixed : Bool
+    }
+
+
+{-| The other end of what the player measures.
+-}
+type alias End =
+    { place : Point, name : String }
 
 
 {-| The distance that the player measures, from an object. `end` is Nothing until the pointer goes away from it.
@@ -58,7 +77,7 @@ type alias State =
 type alias Tape =
     { pointer : Int
     , start : Point
-    , end : Maybe { place : Point, name : String }
+    , end : Maybe End
     }
 
 
@@ -149,6 +168,7 @@ type Msg
     | MoveInMenu Int
     | Choose Object
     | CloseMenu
+    | UseCompass Bool
     | Ignored
 
 
@@ -214,8 +234,20 @@ measureAgain =
 measured : Model -> Maybe { start : Point, place : Point, name : String }
 measured model =
     case model of
-        Ready { tape } ->
-            tape |> Maybe.andThen (\{ start, end } -> end |> Maybe.map (\other -> { start = start, place = other.place, name = other.name }))
+        Ready { tape, compass } ->
+            let
+                ( from, to ) =
+                    case ( tape, compass ) of
+                        ( Just { start, end }, _ ) ->
+                            ( Just start, end )
+
+                        ( Nothing, Just { center, end } ) ->
+                            ( center, end )
+
+                        ( Nothing, Nothing ) ->
+                            ( Nothing, Nothing )
+            in
+            Maybe.map2 (\start other -> { start = start, place = other.place, name = other.name }) from to
 
         Measuring _ ->
             Nothing
@@ -254,9 +286,38 @@ mapId =
     "map"
 
 
-subscriptions : Sub Msg
-subscriptions =
-    Browser.Events.onResize (\_ _ -> Resized)
+{-| `isInFront` is false when something covers the map: Escape is for that first.
+-}
+subscriptions : Bool -> Model -> Sub Msg
+subscriptions isInFront model =
+    Sub.batch
+        [ Browser.Events.onResize (\_ _ -> Resized)
+        , if isInFront && usesCompass model then
+            Browser.Events.onKeyDown
+                (Decode.field "key" Decode.string
+                    |> Decode.andThen
+                        (\key ->
+                            if key == "Escape" then
+                                Decode.succeed (UseCompass False)
+
+                            else
+                                Decode.fail "another key"
+                        )
+                )
+
+          else
+            Sub.none
+        ]
+
+
+usesCompass : Model -> Bool
+usesCompass model =
+    case model of
+        Ready { compass } ->
+            compass /= Nothing
+
+        Measuring _ ->
+            False
 
 
 selected : Model -> Maybe Object
@@ -336,9 +397,9 @@ update turn stops msg model =
 event : Turn -> Msg -> Model -> Maybe Event
 event turn msg model =
     case ( msg, model ) of
-        ( PointerUp id, Ready { pointers, press, now } ) ->
-            case ( Dict.get id pointers, press ) of
-                ( Just at, Just one ) ->
+        ( PointerUp id, Ready { pointers, press, now, compass } ) ->
+            case ( Dict.get id pointers, press, compass ) of
+                ( Just at, Just one, Nothing ) ->
                     let
                         clickAt point =
                             let
@@ -401,6 +462,7 @@ move turn stops msg model =
                         , presses = 0
                         , menu = Nothing
                         , tape = Nothing
+                        , compass = Nothing
                         }
                     , Cmd.none
                     )
@@ -446,7 +508,15 @@ updateReady turn stops msg state =
                                     press =
                                         { start = at, touch = touch, moved = state.menu /= Nothing, keys = keys, handle = Nothing }
                                 in
-                                Just { press | handle = handleAt at (reach press) state.now stops }
+                                Just
+                                    { press
+                                        | handle =
+                                            if state.compass == Nothing then
+                                                handleAt at (reach press) state.now stops
+
+                                            else
+                                                Nothing
+                                    }
                   }
                 , if touch then
                     Process.sleep holding |> Task.perform (\() -> HeldFor (state.presses + 1))
@@ -488,10 +558,40 @@ updateReady turn stops msg state =
                                 moveTo (Viewport.moveBy (Tuple.first at - Tuple.first last) (Tuple.second at - Tuple.second last) state.now) moved
 
                 _ ->
-                    ( { state | tape = Maybe.map (stretch turn state.now moving) state.tape }, Cmd.none )
+                    ( { state
+                        | tape = Maybe.map (stretch turn state.now moving) state.tape
+                        , compass = Maybe.map (open (endAt turn state.now moving)) state.compass
+                      }
+                    , Cmd.none
+                    )
 
         PointerUp id ->
-            ( release id state, Cmd.none )
+            let
+                released =
+                    release id state
+            in
+            case ( state.press, Dict.member id state.pointers ) of
+                ( Just press, True ) ->
+                    if press.moved then
+                        ( released, Cmd.none )
+
+                    else
+                        ( { released | compass = Maybe.map (put (endAt turn state.now { at = press.start, touch = press.touch, keys = press.keys })) state.compass }, Cmd.none )
+
+                _ ->
+                    ( released, Cmd.none )
+
+        UseCompass isUsed ->
+            ( { state
+                | compass =
+                    if isUsed then
+                        Just { center = Nothing, end = Nothing, fixed = False }
+
+                    else
+                        Nothing
+              }
+            , Cmd.none
+            )
 
         PointerLost id ->
             ( release id state, Cmd.none )
@@ -639,23 +739,57 @@ updateReady turn stops msg state =
             ( state, Cmd.none )
 
 
-{-| As in the original, the end goes to the objects that are near, but not with Shift.
+{-| As in the original, what the player measures goes to the objects that are near, but not with Shift.
 -}
+endAt : Turn -> Viewport -> { a | at : ( Float, Float ), touch : Bool, keys : Keys } -> End
+endAt turn now one =
+    let
+        space =
+            { place = Viewport.fromScreen now one.at, name = "Deep Space" }
+    in
+    if one.keys.shift then
+        space
+
+    else
+        Object.near (reach one) now one.at turn
+            |> List.head
+            |> Maybe.map (\object -> { place = Object.position object, name = Object.name turn object })
+            |> Maybe.withDefault space
+
+
+{-| The pointer moves.
+-}
+open : End -> Compass -> Compass
+open end drawing =
+    if drawing.center == Nothing || drawing.fixed then
+        drawing
+
+    else if drawing.center == Just end.place then
+        { drawing | end = Nothing }
+
+    else
+        { drawing | end = Just end }
+
+
+{-| The player clicks.
+-}
+put : End -> Compass -> Compass
+put end drawing =
+    if drawing.center == Nothing || drawing.fixed then
+        { center = Just end.place, end = Nothing, fixed = False }
+
+    else if drawing.center == Just end.place then
+        drawing
+
+    else
+        { drawing | end = Just end, fixed = True }
+
+
 stretch : Turn -> Viewport -> Pointer -> Tape -> Tape
 stretch turn now moving tape =
     let
-        space =
-            { place = Viewport.fromScreen now moving.at, name = "Deep Space" }
-
         end =
-            if moving.keys.shift then
-                space
-
-            else
-                Object.near (reach moving) now moving.at turn
-                    |> List.head
-                    |> Maybe.map (\object -> { place = Object.position object, name = Object.name turn object })
-                    |> Maybe.withDefault space
+            endAt turn now moving
 
         isClose =
             abs (end.place.x - tape.start.x) < 3 && abs (end.place.y - tape.start.y) < 3
@@ -881,6 +1015,7 @@ view settings turn waypoint model =
                          else
                             "cursor-crosshair"
                         )
+                     , style "cursor" (compassCursor state)
 
                      -- For the tests, that click on planets
                      , attribute "data-scale" (String.fromFloat state.now.scale)
@@ -889,8 +1024,8 @@ view settings turn waypoint model =
                      ]
                         ++ pointerEvents (state.menu /= Nothing)
                     )
-                    [ viewImage settings turn waypoint state, viewFlash state, viewHandle state, viewTape state ]
-                , viewButtons
+                    [ viewImage settings turn waypoint state, viewFlash state, viewHandle state, viewTape state, viewCompass state ]
+                , viewButtons (state.compass /= Nothing)
                 , state.menu |> Maybe.map (viewMenu turn state) |> Maybe.withDefault (text "")
                 ]
 
@@ -923,6 +1058,115 @@ viewTape { now, tape } =
 
         Nothing ->
             text ""
+
+
+{-| Its needle is at the place of the center, then its pencil at the one of the circle. Empty for another cursor.
+-}
+compassCursor : State -> String
+compassCursor { press, compass } =
+    let
+        escaped =
+            String.replace "<" "%3C" >> String.replace ">" "%3E" >> String.replace "#" "%23"
+
+        image hotspot =
+            "url(\"data:image/svg+xml,"
+                ++ escaped
+                    ("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'>"
+                        ++ "<path stroke='#000' stroke-width='4' d='"
+                        ++ Icon.compassPath
+                        ++ "'/><path stroke='#fff' stroke-width='2' d='"
+                        ++ Icon.compassPath
+                        ++ "'/></svg>"
+                    )
+                ++ "\") "
+                ++ hotspot
+                ++ ", crosshair"
+    in
+    case ( compass, Maybe.map .moved press ) of
+        ( _, Just True ) ->
+            ""
+
+        ( Just { center, fixed }, _ ) ->
+            if center == Nothing || fixed then
+                image "7 29"
+
+            else
+                image "25 29"
+
+        ( Nothing, _ ) ->
+            ""
+
+
+{-| The center, then the circle and its radius, with its length next to the center.
+-}
+viewCompass : State -> Html msg
+viewCompass { now, compass } =
+    case compass |> Maybe.andThen (\{ center, end } -> Maybe.map (\middle -> ( middle, end )) center) of
+        Just ( center, end ) ->
+            let
+                ( x, y ) =
+                    Viewport.toScreen now center
+
+                middle =
+                    Svg.circle [ Svg.Attributes.cx (String.fromFloat x), Svg.Attributes.cy (String.fromFloat y), Svg.Attributes.r "3", Svg.Attributes.fill "#fff" ] []
+            in
+            Svg.svg [ Svg.Attributes.class "absolute inset-0 size-full pointer-events-none", attribute "data-testid" "compass" ]
+                (middle :: (end |> Maybe.map (viewRadius now center) |> Maybe.withDefault []))
+
+        Nothing ->
+            text ""
+
+
+viewRadius : Viewport -> Point -> End -> List (Html msg)
+viewRadius now center end =
+    let
+        ( x1, y1 ) =
+            Viewport.toScreen now center
+
+        ( x2, y2 ) =
+            Viewport.toScreen now end.place
+
+        angle =
+            atan2 (y2 - y1) (x2 - x1) * 180 / pi
+
+        -- The text follows the radius, but is never upside down
+        ( turned, side, anchor ) =
+            if abs angle > 90 then
+                ( angle + 180, -1, "end" )
+
+            else
+                ( angle, 1, "start" )
+    in
+    [ Svg.circle
+        [ Svg.Attributes.cx (String.fromFloat x1)
+        , Svg.Attributes.cy (String.fromFloat y1)
+        , Svg.Attributes.r (String.fromFloat (distance ( x1, y1 ) ( x2, y2 )))
+        , Svg.Attributes.fill "#fff"
+        , Svg.Attributes.fillOpacity "0.06"
+        , Svg.Attributes.stroke "#fff"
+        ]
+        []
+    , Svg.line
+        [ Svg.Attributes.x1 (String.fromFloat x1)
+        , Svg.Attributes.y1 (String.fromFloat y1)
+        , Svg.Attributes.x2 (String.fromFloat x2)
+        , Svg.Attributes.y2 (String.fromFloat y2)
+        , Svg.Attributes.stroke "#fff"
+        ]
+        []
+    , Svg.text_
+        [ Svg.Attributes.x (String.fromFloat (x1 + side * 12))
+        , Svg.Attributes.y (String.fromFloat (y1 - 6))
+        , Svg.Attributes.transform ("rotate(" ++ String.join " " (List.map String.fromFloat [ turned, x1, y1 ]) ++ ")")
+        , Svg.Attributes.textAnchor anchor
+        , Svg.Attributes.fontSize "13"
+        , Svg.Attributes.fill "#fff"
+        , Svg.Attributes.stroke "#000"
+        , Svg.Attributes.strokeWidth "3"
+        , style "paint-order" "stroke"
+        ]
+        [ Svg.text (Format.exactDistance center end.place ++ " l.y.") ]
+    ]
 
 
 {-| The flights to a waypoint and from it, while the player moves it.
@@ -1152,16 +1396,34 @@ viewFlash state =
             text ""
 
 
-viewButtons : Html Msg
-viewButtons =
+viewButtons : Bool -> Html Msg
+viewButtons hasCompass =
     let
+        look =
+            "btn btn-sm btn-square pointer-coarse:btn-md "
+
         viewButton name label msg =
-            button [ class "btn btn-secondary btn-sm btn-square pointer-coarse:btn-md", title name, attribute "aria-label" name, onClick msg ] [ text label ]
+            button [ class (look ++ "btn-secondary"), title name, attribute "aria-label" name, onClick msg ] [ text label ]
+
+        ( color, pressed ) =
+            if hasCompass then
+                ( "btn-primary", "true" )
+
+            else
+                ( "btn-secondary", "false" )
     in
     div [ class "absolute top-3 right-3 flex flex-col gap-1" ]
         [ viewButton "Zoom in" "+" zoomIn
         , viewButton "Zoom out" "−" zoomOut
         , viewButton "Show the whole map" "⛶" ShowAll
+        , button
+            [ class (look ++ color)
+            , title "Measure Distance"
+            , attribute "aria-label" "Measure Distance"
+            , attribute "aria-pressed" pressed
+            , onClick (UseCompass (not hasCompass))
+            ]
+            [ Icon.compass ]
         ]
 
 

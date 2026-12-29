@@ -35,7 +35,7 @@ shortcuts =
     , ( [ "F8" ], "Race" )
     , ( [ "F9" ], "Generate" )
     , ( [ "F10" ], "Score" )
-    , ( [ "Esc" ], "Close the page or the dialog" )
+    , ( [ "Esc" ], "Close the page or the dialog, put the compass away" )
     , ( [ "Ctrl F" ], "Find a planet or a fleet" )
     , ( [ "1", "2", "3" ], "Views of the map: normal, surface minerals, mineral concentrations" )
     , ( [ "4", "5", "6" ], "Views of the map: planet values, population, no player info" )

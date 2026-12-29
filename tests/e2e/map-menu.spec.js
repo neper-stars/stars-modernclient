@@ -118,6 +118,46 @@ for (const [name, button, key] of [
     expect(await map.getAttribute("data-x")).toBe(before);
   });
 
+test("the compass draws a circle, with its radius", async ({ page }) => {
+  const { map, place, click, summary } = await open(page);
+  const tool = page.getByRole("button", { name: "Measure Distance" });
+  const compass = page.getByTestId("compass");
+  const status = page.getByRole("status");
+  const hover = async (x, y) => map.hover({ position: await place(x, y) });
+  await tool.click();
+  await expect(tool).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => map.evaluate((node) => getComputedStyle(node).cursor)).toMatch(/^url\(.*svg.*\) 7 29, crosshair$/);
+  await expect(compass).toHaveCount(0);
+
+  // From Gates, the circle goes to the pointer, and to the planet that is near
+  await click(1289, 1239);
+  await expect(compass.locator("circle")).toHaveCount(1);
+  await expect.poll(() => map.evaluate((node) => getComputedStyle(node).cursor)).toMatch(/ 25 29, crosshair$/);
+  await hover(1201, 1300);
+  await expect(compass).toHaveText("111.21 l.y.");
+  await expect(status).toHaveText("X: 1201Y: 1307Sparta111.21 light years");
+  const scale = Number(await map.getAttribute("data-scale"));
+  expect(Number(await compass.locator("circle").last().getAttribute("r"))).toBeCloseTo(111.21 * scale, 0);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/compass-${test.info().project.name}.png` });
+
+  // The second click fixes it: it stays when the pointer and the map move
+  await click(1201, 1307);
+  await hover(1260, 1255);
+  await expect(compass).toHaveText("111.21 l.y.");
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(async () => Number(await compass.locator("circle").last().getAttribute("r"))).toBeCloseTo(111.21 * scale * 1.5, 0);
+
+  // Nothing was selected. A third click begins again, and Escape ends it
+  await expect(summary).toBeHidden();
+  await click(1289, 1239);
+  await expect(compass).toHaveText("");
+  await page.keyboard.press("Escape");
+  await expect(compass).toHaveCount(0);
+  await expect(tool).toHaveAttribute("aria-pressed", "false");
+  await click(1289, 1239);
+  await expect(summary).toHaveText(/Gates/);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -136,5 +176,15 @@ test.describe("on a phone", () => {
     await expect(menu).toBeVisible();
     await menu.getByRole("menuitemradio", { name: "Santa Maria #12" }).tap();
     await expect(pane).toHaveText("Santa Maria #12");
+  });
+
+  test("two taps draw a circle", async ({ page }) => {
+    const { map, place } = await open(page);
+    await page.getByRole("button", { name: "Measure Distance" }).tap();
+    const compass = page.getByTestId("compass");
+    await map.tap({ position: await place(1289, 1239) });
+    await expect(compass.locator("circle")).toHaveCount(1);
+    await map.tap({ position: await place(1201, 1307) });
+    await expect(compass).toHaveText("111.21 l.y.");
   });
 });

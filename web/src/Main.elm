@@ -304,7 +304,7 @@ subscriptions model =
 
           else
             Sub.batch
-                [ Sub.map MapMsg Map.subscriptions
+                [ model.game |> Maybe.map (.map >> Map.subscriptions (model.page == MapPage && model.dialog == NoDialog) >> Sub.map MapMsg) |> Maybe.withDefault Sub.none
                 , if model.explained /= Nothing then
                     Dialog.escape CloseExplanation
 

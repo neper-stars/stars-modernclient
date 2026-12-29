@@ -1,4 +1,4 @@
-module Format exposing (age, coverage, distance, field, gravity, leftovers, lightYears, moves, number, production, radiation, schedule, space, temperature, value, waypoint)
+module Format exposing (age, coverage, distance, exactDistance, field, gravity, leftovers, lightYears, moves, number, production, radiation, schedule, space, temperature, value, waypoint)
 
 {-| Numbers as the original game writes them.
 -}

@@ -1,4 +1,4 @@
-module Icon exposing (Icon, classes, concentrations, designs, find, idle, minefields, minerals, names, noPlayers, normal, population, routes, scanners, ships, starbase, value)
+module Icon exposing (Icon, classes, compass, compassPath, concentrations, designs, find, idle, minefields, minerals, names, noPlayers, normal, population, routes, scanners, ships, starbase, value)
 
 {-| Small drawings of what the map shows, in its colors. Two of them come from game-icons.net, see THIRD\_PARTY.md.
 -}
@@ -65,6 +65,20 @@ white =
 normal : Icon msg
 normal =
     icon "24" [ disc green 7 10 14, rect [ x "16", y "2", width "6", height "6", fill yellow ] [] ]
+
+
+{-| The tool that draws circles: its needle at the left, its pencil at the right.
+-}
+compass : Icon msg
+compass =
+    icon "24" [ path [ d compassPath, fill "none", stroke white, strokeWidth "2", strokeLinecap "round", strokeLinejoin "round" ] [] ]
+
+
+{-| In a square of 24: the needle ends at (5, 22), the pencil at (19, 22).
+-}
+compassPath : String
+compassPath =
+    "M12 1v2M12 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4M11 7L5 22M13 7L19 22M8 15q4 3 8 0"
 
 
 {-| The magnifying glass of the original.
