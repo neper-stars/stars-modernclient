@@ -101,3 +101,22 @@ test("Goto centers the map and shows a cross, then the button opens the producti
   await button("Prev").click();
   await expect(button("Goto")).toBeVisible();
 });
+
+test("the name in a message does the same as Goto", async ({ page }) => {
+  const pane = await open(page, ["map/game.xy", "map/game.m1", "map/game.h1"]);
+  await pane.getByRole("button", { name: "Show all messages" }).click();
+  const name = pane.getByRole("button", { name: "Sparta", exact: true });
+  const empty = pane.getByText("Sparta has completed its orders. The production queue is empty.");
+  for (let shown = 1; !(await empty.isVisible()); shown++) {
+    await pane.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(pane.getByText(`Messages: ${shown + 1} of `)).toBeVisible();
+  }
+  if (process.env.SHOTS) await pane.screenshot({ path: `${process.env.SHOTS}/link.png` });
+
+  await name.click();
+  await expect(page.getByTestId("flash").locator("div").first()).toBeVisible();
+  await expect(page.getByRole("complementary").getByRole("heading", { name: "Sparta" })).toBeVisible();
+  await expect(pane.getByRole("button", { name: "View", exact: true })).toBeVisible();
+  await name.click();
+  await expect(page.getByRole("dialog", { name: "Production Queue for Sparta" })).toBeVisible();
+});

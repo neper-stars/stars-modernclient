@@ -22,7 +22,7 @@ test("the report of planets sorts, and selects on the map", async ({ page }) => 
   const column = (await page.locator("tbody tr td:nth-child(3)").allTextContents()).map((text) => Number(text.replaceAll(",", "")));
   expect(column).toEqual([...column].sort((a, b) => b - a));
 
-  await page.getByRole("button", { name: "Sparta" }).click();
+  await page.getByRole("table").getByRole("button", { name: "Sparta" }).click();
   await expect(page.getByRole("table")).toBeHidden();
   await expect(page.getByRole("complementary").getByRole("heading", { name: "Sparta" })).toBeVisible();
   await expect(page.getByText("Def Coverage")).toBeVisible();

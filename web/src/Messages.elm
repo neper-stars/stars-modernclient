@@ -1,4 +1,4 @@
-module Messages exposing (Move(..), State, Target(..), current, envelope, filter, followed, init, move, replyTo, showAll, target, view)
+module Messages exposing (Move(..), State, Target(..), current, envelope, filter, followed, init, move, parts, replyTo, showAll, target, view)
 
 {-| What the game and the other players tell the player, one message at a time, as the messages pane of the original.
 -}
@@ -221,6 +221,66 @@ atBattle place turn =
     Object.at place turn |> List.sortBy rank |> List.head |> Maybe.map OnMap |> Maybe.withDefault (Place place)
 
 
+{-| The text of a message of the game around the name of what it is about, that the player can click. Nothing when the text
+does not name it.
+-}
+parts : Turn -> Message -> Maybe { before : String, name : String, after : String }
+parts turn message =
+    let
+        namesAt place =
+            Object.at place turn |> List.map (Object.name turn)
+
+        planet id =
+            Turn.planetWith id turn |> Maybe.map (\found -> [ found.name ]) |> Maybe.withDefault []
+
+        names =
+            case message.goto of
+                Just (GotoPlanet id) ->
+                    planet id
+
+                Just (GotoProduction id) ->
+                    planet id
+
+                Just (GotoFleet owner number) ->
+                    turn.fleets
+                        |> List.filter (\fleet -> fleet.owner == owner && fleet.number == number)
+                        |> List.map (Object.Fleet >> Object.name turn)
+
+                Just (GotoPlace place) ->
+                    namesAt place
+
+                Just (GotoBattle _ place) ->
+                    namesAt place
+
+                Just (GotoTechnology technology) ->
+                    [ technology ]
+
+                _ ->
+                    []
+
+        -- Not a part of another word: Mars is not in Marsh
+        isWhole { before, after } =
+            not (String.any Char.isAlphaNum (String.right 1 before ++ String.left 1 after))
+
+        cut name =
+            String.indexes name message.text
+                |> List.map
+                    (\start ->
+                        { before = String.left start message.text
+                        , name = name
+                        , after = String.dropLeft (start + String.length name) message.text
+                        }
+                    )
+                |> List.filter isWhole
+                |> List.head
+    in
+    if message.from == Nothing then
+        names |> List.sortBy (String.length >> negate) |> List.filterMap cut |> List.head
+
+    else
+        Nothing
+
+
 {-| Who sent the message on the screen, and its place, for the answer. Nothing for a message of the game.
 -}
 replyTo : List Message -> State -> { to : Maybe Int, reply : Maybe Int }
@@ -306,13 +366,20 @@ view messages turn state =
 
                       else
                         text ""
-                    , text
-                        (if hidden then
-                            "This message type has been filtered out and will not be shown by default anymore. You will still be sent these messages and to show them, click on the magnifying glass."
+                    , if hidden then
+                        text "This message type has been filtered out and will not be shown by default anymore. You will still be sent these messages and to show them, click on the magnifying glass."
 
-                         else
-                            mail turn message ++ message.text
-                        )
+                      else
+                        case ( found, parts turn message ) of
+                            ( Just place, Just { before, name, after } ) ->
+                                span []
+                                    [ text before
+                                    , button [ type_ "button", class "link link-info inline text-left", onClick (messages.goto place) ] [ text name ]
+                                    , text after
+                                    ]
+
+                            _ ->
+                                text (mail turn message ++ message.text)
                     ]
 
                 Nothing ->

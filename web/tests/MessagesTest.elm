@@ -96,6 +96,41 @@ suite =
                                 |> List.map (\( state, id ) -> Messages.target { turn | battles = [ battle ] } state (about id) |> Maybe.map (describeTarget turn))
                         )
                     |> Expect.equal (Ok [ Just "1, 1", Just "recording 7", Just "1, 1", Just "1, 1" ])
+        , test "the name of what a message is about can be clicked" <|
+            \() ->
+                let
+                    about goto content =
+                        { text = content, from = Nothing, to = Nothing, goto = goto, topic = 1, filtered = False }
+
+                    sparta =
+                        Just (GotoProduction (PlanetId 12))
+                in
+                Decode.decodeString Turn.decoder Example.turn
+                    |> Result.map
+                        (\turn ->
+                            [ about sparta "The production queue on Sparta is empty."
+                            , about sparta "Spartan ships are at Sparta."
+                            , about (Just (GotoFleet 0 2)) "Little Hen #3 has increased a minefield."
+                            , about (Just (GotoBattle 0 { x = 1201, y = 1307 })) "There was a battle at Sparta."
+                            , about sparta "Nothing is named."
+                            , about Nothing "Sparta"
+                            , about (Just GotoScores) "Sparta"
+                            , (\content -> { content | from = Just 1 }) (about sparta "Sparta is mine.")
+                            ]
+                                |> List.map (Messages.parts turn >> Maybe.map (\{ before, name, after } -> [ before, name, after ]))
+                        )
+                    |> Expect.equal
+                        (Ok
+                            [ Just [ "The production queue on ", "Sparta", " is empty." ]
+                            , Just [ "Spartan ships are at ", "Sparta", "." ]
+                            , Just [ "", "Little Hen #3", " has increased a minefield." ]
+                            , Just [ "There was a battle at ", "Sparta", "." ]
+                            , Nothing
+                            , Nothing
+                            , Nothing
+                            , Nothing
+                            ]
+                        )
         , test "the production is first a planet" <|
             \() ->
                 let
