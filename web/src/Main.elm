@@ -270,6 +270,7 @@ type Msg
     | PlayBattle BattleVcr.Msg
     | AcceptDialog
     | AcceptProductionAndOpen Planet
+    | CloseProblem
     | NoOp
 
 
@@ -939,6 +940,9 @@ update msg model =
 
                 ViewMenu.ShowShortcuts ->
                     ( { model | dialog = ShortcutsDialog }, focusDialog )
+
+        CloseProblem ->
+            ( { model | problem = Nothing }, Cmd.none )
 
         OpenFind ->
             ( { model | dialog = FindDialog Find.init }, Browser.Dom.focus "find" |> Task.attempt (always NoOp) )
@@ -1844,7 +1848,18 @@ view model =
                 text ""
             ]
         , model.problem
-            |> Maybe.map (\message -> p [ class "alert alert-error rounded-none", attribute "role" "alert" ] [ text message ])
+            |> Maybe.map
+                (\message ->
+                    div [ class "alert alert-error rounded-none flex justify-between" ]
+                        [ p [ attribute "role" "alert" ] [ text message ]
+                        , -- Without a game, the message is all that there is
+                          if model.game == Nothing then
+                            text ""
+
+                          else
+                            button [ class "btn btn-sm btn-ghost", attribute "aria-label" "Close the message", onClick CloseProblem ] [ text "✕" ]
+                        ]
+                )
             |> Maybe.withDefault (text "")
         , case model.game of
             Just game ->

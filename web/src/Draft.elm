@@ -149,7 +149,7 @@ decoder =
     Decode.field "schema" Decode.int
         |> Decode.andThen
             (\version ->
-                if version == Turn.schema then
+                if version >= oldest && version <= Turn.schema then
                     Decode.map2 restore
                         (Decode.field "orders" (Decode.list Order.decoder))
                         (Decode.field "submitted" Decode.bool)
@@ -157,6 +157,14 @@ decoder =
                 else
                     Decode.fail "other version"
             )
+
+
+{-| The first schema whose orders mean the same today: a new version of the client keeps the orders of the year. It must
+change with an order that is written in another way, and not with what the turn says nor with new orders.
+-}
+oldest : Int
+oldest =
+    29
 
 
 restore : List Order -> Bool -> Draft

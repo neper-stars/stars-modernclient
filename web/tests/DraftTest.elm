@@ -144,4 +144,7 @@ suite =
         , test "a draft of another version is refused" <|
             \() ->
                 Decode.decodeString Draft.decoder """{"schema":1,"orders":[],"submitted":false}""" |> Expect.err
+        , test "the orders of the client 0.2.0 can still be read" <|
+            \() ->
+                Decode.decodeString Draft.decoder """{"schema":29,"orders":[],"submitted":false}""" |> Expect.ok
         ]
