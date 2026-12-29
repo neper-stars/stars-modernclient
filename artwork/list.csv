@@ -377,9 +377,6 @@ planets/planet-25,"Planet, picture 25 of 28"
 planets/planet-26,"Planet, picture 26 of 28"
 planets/planet-27,"Planet, picture 27 of 28"
 planets/planet-28,"Planet, picture 28 of 28"
-objects/minefield-standard,Standard Mine Field
-objects/minefield-heavy,Heavy Mine Field
-objects/minefield-speed-bump,Speed Bump Mine Field
 objects/salvage,Salvage
 objects/mineral-packet,Mineral Packet
 objects/wormhole,Wormhole

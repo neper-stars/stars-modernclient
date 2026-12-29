@@ -58,8 +58,9 @@ suite =
                     ()
         , test "and what else is in space" <|
             \() ->
-                [ "Minefield Standard", "Minefield Heavy", "Minefield Speed Bump", "Salvage", "Mineral Packet", "Wormhole", "Mystery Trader" ]
+                [ "Salvage", "Mineral Packet", "Wormhole", "Mystery Trader" ]
                     |> List.map Picture.objectName
+                    |> (++) (List.map (\name -> Picture.technologyName { name = name, category = "Mine Layers" }) [ "Mine Dispenser 40", "Heavy Dispenser 50", "Speed Trap 20" ])
                     |> missing
                     |> Expect.equal []
         , test "names become names of files" <|

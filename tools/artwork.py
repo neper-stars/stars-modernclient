@@ -53,11 +53,8 @@ SLOTS = [
 ]  # fmt: skip
 
 
-# iddib_thing_icons, in the order of mineui.c
+# iddib_thing_icons, in the order of mineui.c, after the three minefields: they use the pictures of the mine layers
 OBJECTS = {
-    "minefield-standard": "Standard Mine Field",
-    "minefield-heavy": "Heavy Mine Field",
-    "minefield-speed-bump": "Speed Bump Mine Field",
     "salvage": "Salvage",
     "mineral-packet": "Mineral Packet",
     "wormhole": "Wormhole",
@@ -123,7 +120,7 @@ def pictures(stars):
     for i in range(PLANETS):
         yield f"planets/planet-{i + 1:02}", f"Planet, picture {i + 1} of {PLANETS}", sheets.planet(i)
     for i, (file, name) in enumerate(OBJECTS.items()):
-        yield f"objects/{file}", name, sheets.object(i)
+        yield f"objects/{file}", name, sheets.object(3 + i)
     for i, name in enumerate(SLOTS):
         yield f"slots/{name}", f"Empty slot: {name.replace('-', ', ')}", sheets.slot(i)
 

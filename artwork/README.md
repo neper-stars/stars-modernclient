@@ -14,7 +14,7 @@ what is still missing. It never changes `new/`: only `tools/slots.py` writes the
 | `ships/`, `starbases/` | 4 pictures for each hull: the player chooses one for each design. `-1` is the one of the technology browser |
 | `planets/` | What the command pane shows of a planet, chosen by the number of the planet: not by its climate nor its owner. All 28 are done |
 | `technologies/` | The parts, and what planets use |
-| `objects/` | What the summary shows of the other objects in space: the three kinds of minefields, salvage, packets, wormholes and the Mystery Trader |
+| `objects/` | What the summary shows of the other objects in space: salvage, packets, wormholes and the Mystery Trader. Minefields use the pictures of `technologies/mine-layers/` |
 | `slots/` | The empty slots of the ship designer. Done: `python3 tools/slots.py` draws them (needs fontTools). Nothing in their bottom quarter, where the designer writes the count |
 
 `terraforming/` has the layers of the pictures of terraforming, all 256 x 256: three planets without a number, and the ring of

@@ -157,7 +157,7 @@ test("a minefield is made of dots, that show what is under it", async ({ page, b
   const minefields = [
     field(1200, 1200, 1, "Standard"),
     field(1260, 1200, 2, "Standard"),
-    field(1200, 1260, 3, "Heavy"),
+    field(1200, 1260, 3, "Heavy", { technology: "Heavy Dispenser 50" }),
     field(1260, 1260, 4, "Speed Bump", { owner: other }),
     field(1330, 1200, 5, "Standard", { detonating: true }),
   ];
@@ -182,7 +182,13 @@ test("a minefield is made of dots, that show what is under it", async ({ page, b
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/mines-${test.info().project.name}.png` });
   await map.click({ position: { x: left + 1200 * scale, y: top - 1260 * scale } });
   await expect.poll(fills).toContain("#00ffff");
+  // With the picture of what lays such mines, that explains itself
+  const layer = client.getByRole("button", { name: "Heavy Dispenser 50" });
+  await expect(layer.locator("img")).toHaveJSProperty("complete", true);
+  expect(await layer.locator("img").evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/mines-selected-${test.info().project.name}.png` });
+  await layer.click();
+  await expect(client.getByRole("dialog", { name: "Heavy Dispenser 50" })).toBeVisible();
 });
 
 test("a wormhole is a whirl, with a line to its other end, and a trader is an arrow", async ({ page, baseURL }) => {

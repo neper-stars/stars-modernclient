@@ -8,7 +8,7 @@ import Artwork
 import Dict
 import Html exposing (Html, div, img, text)
 import Html.Attributes exposing (alt, attribute, class, src)
-import Turn exposing (Design, Fleet, PlanetId(..), Technology, Turn)
+import Turn exposing (Design, Fleet, Minefield, PlanetId(..), Technology, Turn)
 
 
 {-| One that we have.
@@ -108,14 +108,21 @@ withPluses others picture =
 
 {-| Of what is in space besides the planets and the fleets.
 -}
-objects : { minefield : String -> Maybe Picture, salvage : Maybe Picture, packet : Maybe Picture, wormhole : Maybe Picture, trader : Maybe Picture }
+objects : { minefield : Minefield -> Maybe Picture, salvage : Maybe Picture, packet : Maybe Picture, wormhole : Maybe Picture, trader : Maybe Picture }
 objects =
-    { minefield = \kind -> find (objectName ("Minefield " ++ kind))
+    { minefield = minefieldName >> find
     , salvage = find (objectName "Salvage")
     , packet = find (objectName "Mineral Packet")
     , wormhole = find (objectName "Wormhole")
     , trader = find (objectName "Mystery Trader")
     }
+
+
+{-| The part that lays such mines.
+-}
+minefieldName : Minefield -> String
+minefieldName field =
+    technologyName { name = field.technology, category = "Mine Layers" }
 
 
 objectName : String -> String

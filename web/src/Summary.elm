@@ -52,7 +52,7 @@ viewOther ({ select, explain } as config) turn object =
     in
     div [ class "@container text-sm" ]
         [ div [ class "grid grid-cols-1 @min-[38rem]:grid-cols-2 gap-x-6 gap-y-2 items-start" ]
-            [ div [ class "grid grid-cols-1 gap-x-4 gap-y-2 min-w-0 items-start", classList [ ( "@min-[24rem]:grid-cols-2", not (List.isEmpty facts) ) ] ]
+            [ div [ class "grid grid-cols-1 gap-x-4 gap-y-2 min-w-0 items-start", classList [ ( "@min-[24rem]:grid-cols-2", not (List.isEmpty facts) ), ( "@min-[38rem]:contents", List.isEmpty graphs ) ] ]
                 (div [ class "flex gap-3 items-center" ]
                     [ picture explain turn object
                     , div [ class "min-w-0" ]
@@ -84,8 +84,8 @@ picture explain turn object =
         Object.Planet _ ->
             text ""
 
-        Object.Minefield { kind } ->
-            drawn (Picture.objects.minefield kind)
+        Object.Minefield field ->
+            Explain.area explain (Technology field.technology) [ class "cursor-help shrink-0", attribute "aria-label" field.technology ] [ drawn (Picture.objects.minefield field) ]
 
         Object.Salvage _ ->
             drawn Picture.objects.salvage
