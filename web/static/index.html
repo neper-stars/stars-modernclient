@@ -11,13 +11,6 @@
     <script src="wasm_exec.js"></script>
     <script src="elm-canvas.js"></script>
     <script src="elm.js"></script>
-    <script type="module">
-        import { start } from "./js/bridge.js";
-        import { startEngine } from "./js/engine.js";
-        import { fileHost } from "./js/host/file.js";
-
-        const engine = startEngine("engine.wasm");
-        start({ node: document.getElementById("app"), engine, host: fileHost(engine) });
-    </script>
+    <script type="module" src="js/open.js"></script>
 </body>
 </html>

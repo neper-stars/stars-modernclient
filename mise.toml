@@ -92,7 +92,7 @@ cp dist/play.html build/neper/index.html
 cp dist/styles.css dist/elm.js dist/elm-canvas.js dist/wasm_exec.js build/neper/
 cp -r dist/js/. build/neper/js/
 cp -r dist/lobby dist/pictures build/neper/
-rm build/neper/js/host/file.js
+rm build/neper/js/open.js build/neper/js/host/file.js
 GOOS=js GOARCH=wasm go build -tags neper -trimpath -ldflags='-s -w' -o build/neper/engine.wasm ./engine/cmd/wasm
 """
 

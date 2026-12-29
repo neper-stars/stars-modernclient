@@ -5,6 +5,10 @@ import { extname, resolve, sep } from "node:path";
 
 const [directory, port] = process.argv.slice(2);
 const root = resolve(directory);
+// The rules of neper (webclient/webclient.go): what they refuse does not work for players, so the tests need them too
+const policy =
+  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; " +
+  "img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'";
 const types = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -26,6 +30,7 @@ createServer(async (request, response) => {
     response.writeHead(200, {
       "Content-Type": types[extname(file)] || "application/octet-stream",
       "Cache-Control": "no-store",
+      "Content-Security-Policy": policy,
     });
     response.end(content);
   } catch {
