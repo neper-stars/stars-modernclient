@@ -50,8 +50,8 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
 - 2026-12-28: step 1 done: the command pane is made of tiles in two columns, that the player moves and collapses (`Tiles.elm`, `Drag.elm`).
 - 2026-12-28: step 2 done: the three window layouts, with borders that move (`Layout.elm`, `ViewMenu.elm`, and the places of the panes in
   `styles/main.css`). The user has not looked at steps 1 and 2 yet.
-- 2026-12-29: step 3 done: jettison, minerals of salvages and packets, and transfers of any size. It needs houston after v0.14.0:
-  `go.mod` has a `replace`, to remove when houston is released (CI fails until then).
+- 2026-12-29: step 3 done: jettison, minerals of salvages and packets, and transfers of any size. It needs
+  houston v0.15.0, released the same day: `go.mod` has no `replace` any more.
 - 2026-12-29: step 4 done: Find (`Find.elm`), the status bar under the map (`StatusBar.elm`), and the other keys of the original
   (`Keyboard.elm`). Elm gives the page the list of its keys, and the browser does nothing with them (port `ownKeys`): F5 opens the research.
 - 2026-12-29: step 5 done: a click explains a value (`Explain.elm`), in the command pane and in the summary; in the reports with step 6.
@@ -59,7 +59,7 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
 - 2026-12-29: step 6 done: the menu of the columns of the reports, sorts by one mineral and on two levels, columns to hide, and clicks
   on the cells (`Table.elm`, `Report.elm`). The settings remember the sorts and the columns.
 - 2026-12-29: the order that was missing: a Space Demolition race detonates its standard minefields, and the summary has the mines and
-  the decay of a field, as `stars-host` does it (test game `testdata/demolition`). It needs houston after v0.14.0 too.
+  the decay of a field, as `stars-host` does it (test game `testdata/demolition`). It needs houston v0.15.0 too.
 - 2026-12-29: step 7 done, and with it the plan of `interface.md`: the menu "View" (player colors, zooms, game parameters, print,
   dumps, keys) and parts dragged in the designer. The dumps (`Dump.elm`) are identical to those of `stars-host` for the 21 test
   turns that it opens. Printing and downloads are not tested in the window of astrum. What a player has is named with the singular
@@ -129,7 +129,7 @@ Decided by the user:
 - **Fix the bugs of houston in houston**, not around them (2026-12-27): on a branch there, with a test and a changelog
   entry, merged into its `master`. The user releases it. Until then, `go.mod` has
   `replace github.com/neper-stars/houston => ../houston`. **Remove it before a release of the client**: GitHub cannot
-  build with it (v0.1.0 failed so). Since v0.14.0 of houston (2026-12-28) it is not there. **What is missing in houston and blocks the client is added
+  build with it (v0.1.0 failed so). Since v0.15.0 of houston (2026-12-29) it is not there. **What is missing in houston and blocks the client is added
   there in the same way** (user, 2026-12-27); H3 to H5 still wait for their phase.
 - **Small coherent commits, merged with fast-forward** (linear history), without asking during phases 1 and 2. Never push.
 - **Never guess the rules or the interface of the original game.** Look in houston's
