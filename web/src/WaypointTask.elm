@@ -339,20 +339,20 @@ unit { cargo, action } =
 -- NOTES
 
 
-{-| What the original says about a task. It is a problem when the task will fail.
+{-| What the original says about a task. It is a problem when the task will fail. `minerals` are amounts to show under it.
 -}
 type alias Note =
-    { text : String, problem : Bool }
+    { text : String, problem : Bool, minerals : List ( CargoKind, Int ) }
 
 
 notes : Turn -> Fleet -> Place -> List Note
 notes turn fleet { position, target, task } =
     let
         problem message =
-            [ { text = message, problem = True } ]
+            [ { text = message, problem = True, minerals = [] } ]
 
         note message =
-            [ { text = message, problem = False } ]
+            [ { text = message, problem = False, minerals = [] } ]
 
         any has =
             fleet.composition |> List.any (\{ design } -> List.any (\one -> one.id == design && has one) turn.designs)
@@ -419,10 +419,11 @@ mining turn fleet position problem note =
             else
                 case planet.concentration of
                     Just { ironium, boranium, germanium } ->
-                        note
-                            ("Mining Rate per Year: "
-                                ++ String.join "  " (List.map (\concentration -> Format.number (robots * concentration // 100) ++ "kT") [ ironium, boranium, germanium ])
-                            )
+                        [ { text = "Mining Rate per Year:"
+                          , problem = False
+                          , minerals = [ ( Ironium, ironium ), ( Boranium, boranium ), ( Germanium, germanium ) ] |> List.map (Tuple.mapSecond (\concentration -> robots * concentration // 100))
+                          }
+                        ]
 
                     Nothing ->
                         note "Planetary data not available to estimate mineral mining rates."
@@ -433,14 +434,28 @@ mining turn fleet position problem note =
 
 viewNote : Note -> Html msg
 viewNote note =
-    p
+    div
         [ class "text-sm"
         , class
             (if note.problem then
                 "text-red-400"
 
              else
-                "opacity-70"
+                ""
             )
         ]
-        [ text note.text ]
+        [ p [ classList [ ( "opacity-70", not note.problem ) ] ] [ text note.text ]
+        , if List.isEmpty note.minerals then
+            text ""
+
+          else
+            p [ class "flex flex-wrap gap-x-3" ] (List.map viewMineral note.minerals)
+        ]
+
+
+{-| Only the number has the color of the mineral.
+-}
+viewMineral : ( CargoKind, Int ) -> Html msg
+viewMineral ( kind, amount ) =
+    span [ Html.Attributes.title (Orders.cargoName kind) ]
+        [ span [ class (Pane.mineralText kind) ] [ text (Format.number amount) ], text "kT" ]

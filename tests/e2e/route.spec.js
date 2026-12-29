@@ -182,3 +182,21 @@ test("a blue diamond with the keyboard, and the target of a waypoint", async ({ 
   await pane.getByRole("button", { name: "Waypoint target" }).click();
   await expect(page.getByRole("menuitemradio").nth(1)).toBeChecked();
 });
+
+test("remote mining: the rate of each mineral in its color", async ({ page }) => {
+  const { click, command, pane, tile } = await openTurn(page, "objects/game.xy", "objects/game.m1");
+  await command("Fleets", "Maxi-Miner #5");
+  await click(1211, 1387, ["Shift"]);
+  await expect(pane.getByRole("button", { pressed: true })).toHaveText("Almighty");
+  await pane.getByRole("combobox", { name: "Waypoint Task" }).selectOption("Remote Mining");
+  const task = tile("Waypoint Task");
+  await expect(task.getByText("Mining Rate per Year:", { exact: true })).toBeVisible();
+  const color = (text) => text.evaluate((node) => getComputedStyle(node).color);
+  const colors = new Set();
+  for (const name of ["Ironium", "Boranium", "Germanium"]) {
+    const amount = task.getByTitle(name);
+    await expect(amount).toHaveText("270kT");
+    colors.add(await color(amount.getByText("270", { exact: true })));
+  }
+  expect(colors.size).toBe(3);
+});
