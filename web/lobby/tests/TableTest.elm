@@ -104,6 +104,7 @@ sent =
     , ( "getLatestTurn", Astrum.getLatestTurn server "ring" )
     , ( "getOrdersStatus", Astrum.getOrdersStatus server "ring" )
     , ( "getTurnFailure", Astrum.getTurnFailure server "ring" )
+    , ( "setDeadline", Astrum.setDeadline server "ring" { minutes = 1440, replaceMissing = True } )
     , ( "unblockTurn", Astrum.unblockTurn server "ring" 2417 [ 0, 3 ] )
     , ( "getFileAccesses", Astrum.getFileAccesses server "ring" )
     ]

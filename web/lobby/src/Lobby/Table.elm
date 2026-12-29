@@ -98,6 +98,7 @@ answered =
         -- Rules and players
         , ( "getRules", answer "rulesReceived" Session "failed to get rules: " (inSession Sessions.rules) )
         , ( "setRules", answer "rulesSet" Server "failed to set rules: " (Ask (D.map2 (\id rules -> Sessions.setRules { sessionId = id, rules = rules }) sessionId (D.field "rules" Sessions.rulesToNeper))) )
+        , ( "setDeadline", answer "deadlineSet" Server "failed to set deadline: " (Ask (D.map3 (\id minutes replace -> Sessions.setDeadline { sessionId = id, minutes = minutes, replaceMissing = replace }) sessionId (D.field "minutes" D.int) (D.field "replaceMissing" D.bool))) )
         , ( "startGame", answer "gameStarted" Server "failed to start game: " (inSession Sessions.start) )
         , ( "reorderPlayers", answer "playersReordered" Server "failed to reorder players: " (Ask (D.map2 (\id players -> Sessions.reorder { sessionId = id, players = players }) sessionId (D.field "playerOrders" (D.list (D.map2 Tuple.pair (text "userProfileId") playerOrder))))) )
         , ( "addBotPlayer", answer "botPlayerAdded" Server "failed to add bot player: " (Ask (D.map3 (\id race level -> Sessions.addBot { sessionId = id, raceId = race, level = level }) sessionId (text "raceId") (D.field "botLevel" D.int))) )

@@ -74,6 +74,7 @@ simplePorts =
         , ( "order_status", "notificationOrderStatus" )
         , ( "turn_failure", "notificationTurnFailure" )
         , ( "file_access", "notificationFileAccess" )
+        , ( "player_control", "notificationPlayerControl" )
         ]
 
 

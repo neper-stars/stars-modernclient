@@ -28,11 +28,10 @@ suite =
             \_ ->
                 List.map interface
                     [ """{"type": "session", "id": "ring", "action": "member_left"}"""
-                    , """{"type": "player_control", "id": "ring", "action": "updated"}"""
                     , """{"type": "weather", "id": "ring", "action": "created"}"""
                     , "no JSON"
                     ]
-                    |> Expect.equal [ Nothing, Nothing, Nothing, Nothing ]
+                    |> Expect.equal [ Nothing, Nothing, Nothing ]
         , test "are shown on the desktop when they matter to this player" <|
             \_ ->
                 List.map isShown

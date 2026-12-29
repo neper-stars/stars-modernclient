@@ -21,6 +21,7 @@ module Lobby.Sessions exposing
     , rulesToNeper
     , sentInvitations
     , session
+    , setDeadline
     , setRules
     , start
     , switchToAI
@@ -30,26 +31,36 @@ module Lobby.Sessions exposing
 {-| Sessions, invitations, rules and players: what app\_sessions.go, app\_game.go and app\_users.go of astrum do.
 -}
 
+import Iso8601
 import Json.Decode as D exposing (Decoder)
 import Json.Encode as E
 import Lobby.Api as Api exposing (Access, Done(..), Reply)
+import Lobby.Date as Date
 import Lobby.Json as Json exposing (with)
-import Task
+import Task exposing (Task)
+import Time
+
+
+{-| Dates are shown in the time of the player.
+-}
+here : (Time.Zone -> Task x a) -> Task x a
+here ask =
+    Time.here |> Task.andThen ask
 
 
 list : Access -> Reply
 list access =
-    Api.get access "/sessions" (listOf session) |> Task.map Answer
+    here (session >> listOf >> Api.get access "/sessions") |> Task.map Answer
 
 
 listWithArchived : Access -> Reply
 listWithArchived access =
-    Api.get access "/sessions?include_archived=true" (listOf session) |> Task.map Answer
+    here (session >> listOf >> Api.get access "/sessions?include_archived=true") |> Task.map Answer
 
 
 get : String -> Access -> Reply
 get id access =
-    Api.get access (Api.at [ "sessions", id ]) session |> Task.map Answer
+    here (session >> Api.get access (Api.at [ "sessions", id ])) |> Task.map Answer
 
 
 create : { name : String, isPublic : Bool } -> Access -> Reply
@@ -58,12 +69,12 @@ create { name, isPublic } access =
         body =
             E.object [ ( "name", E.string name ), ( "private", E.bool (not isPublic) ) ]
     in
-    Api.post access "/sessions" (Just body) session |> Task.map Answer
+    here (session >> Api.post access "/sessions" (Just body)) |> Task.map Answer
 
 
 join : String -> Access -> Reply
 join id access =
-    Api.post access (Api.at [ "sessions", id, "join" ]) Nothing session |> Task.map Answer
+    here (session >> Api.post access (Api.at [ "sessions", id, "join" ]) Nothing) |> Task.map Answer
 
 
 quit : String -> Access -> Reply
@@ -84,6 +95,21 @@ delete id =
 promote : { sessionId : String, memberId : String } -> Access -> Reply
 promote { sessionId, memberId } =
     act [ "sessions", sessionId, "promote", memberId ] Nothing
+
+
+{-| Limit the time that players have for each turn, or no longer do with 0 minutes.
+-}
+setDeadline : { sessionId : String, minutes : Int, replaceMissing : Bool } -> Access -> Reply
+setDeadline { sessionId, minutes, replaceMissing } access =
+    if minutes == 0 then
+        remove [ "sessions", sessionId, "deadline" ] access
+
+    else
+        Api.put access
+            (Api.at [ "sessions", sessionId, "deadline" ])
+            (Just (E.object [ ( "minutes", E.int minutes ), ( "replace_missing", E.bool replaceMissing ) ]))
+            (D.succeed ())
+            |> Task.map (\() -> Answer E.null)
 
 
 {-| Start the game: the server creates the universe and the first turn.
@@ -110,10 +136,10 @@ listOf decoder =
     D.nullable (D.list decoder) |> D.map (Maybe.withDefault [] >> E.list identity)
 
 
-session : Decoder E.Value
-session =
+session : Time.Zone -> Decoder E.Value
+session zone =
     D.succeed
-        (\id name private members managers state rulesIsSet players pending ->
+        (\id name private members managers state rulesIsSet players pending limit ->
             E.object
                 [ ( "id", E.string id )
                 , ( "name", E.string name )
@@ -124,6 +150,7 @@ session =
                 , ( "rulesIsSet", E.bool rulesIsSet )
                 , ( "players", players |> List.sortBy Tuple.first |> E.list Tuple.second )
                 , ( "pending_invitation", E.bool pending )
+                , ( "deadline", limit |> Maybe.withDefault E.null )
                 ]
         )
         |> with (D.field "id" D.string)
@@ -135,6 +162,26 @@ session =
         |> with (Json.flag "rules_is_set")
         |> with (Json.list "players" player)
         |> with (Json.flag "pending_invitation")
+        |> with (Json.maybe "deadline" (deadline zone))
+
+
+{-| The time that players have for each turn.
+-}
+deadline : Time.Zone -> Decoder E.Value
+deadline zone =
+    D.map4
+        (\minutes replaceMissing dueAt missed ->
+            E.object
+                [ ( "minutes", E.int minutes )
+                , ( "replaceMissing", E.bool replaceMissing )
+                , ( "dueAt", E.string (dueAt |> Maybe.map (Date.local zone) |> Maybe.withDefault "") )
+                , ( "missed", E.bool missed )
+                ]
+        )
+        (D.field "minutes" D.int)
+        (Json.flag "replace_missing")
+        (Json.maybe "due_at" Iso8601.decoder)
+        (Json.flag "missed")
 
 
 {-| A player, with their place in the game.
@@ -192,7 +239,7 @@ invite { sessionId, userProfileId } access =
 
 accept : String -> Access -> Reply
 accept id access =
-    Api.put access (Api.at [ "invitations", id ]) Nothing session |> Task.map Answer
+    here (session >> Api.put access (Api.at [ "invitations", id ]) Nothing) |> Task.map Answer
 
 
 decline : String -> Access -> Reply

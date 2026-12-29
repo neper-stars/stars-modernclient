@@ -14,6 +14,7 @@ import Lobby.Api as Api exposing (Problem(..))
 import Lobby.Sessions as Sessions
 import Lobby.Turns as Turns
 import Test exposing (Test, describe, test)
+import Time
 
 
 {-| From the JSON of neper to the type of astrum.
@@ -33,7 +34,7 @@ suite =
                 """{"id": "ring", "name": "Ring", "private": true, "state": "started", "members": null, "managers": ["merryID"],
                     "players": [{"id": "b", "player_order": 1, "is_bot": true, "bot_race_name": "Robotoids"},
                                 {"id": "a", "user_profile_id": "merryID", "ready": true}]}"""
-                    |> convert Sessions.session Astrum.session
+                    |> convert (Sessions.session Time.utc) Astrum.session
                     |> Result.map
                         (\{ isPublic, members, managers, rulesIsSet, pendingInvitation, players } ->
                             { flags = [ isPublic, rulesIsSet, pendingInvitation ]
@@ -51,8 +52,20 @@ suite =
                                 ]
                             }
                         )
+        , test "a deadline, with its date in the time of the player" <|
+            \_ ->
+                [ """{"id": "ring", "name": "Ring", "deadline": {"minutes": 1440, "replace_missing": true, "missed": true, "due_at": "2026-12-30T17:05:00Z"}}"""
+                , """{"id": "ring", "name": "Ring", "deadline": {"minutes": 90}}"""
+                , """{"id": "ring", "name": "Ring"}"""
+                ]
+                    |> List.map (convert (Sessions.session (Time.customZone 60 [])) Astrum.session >> Result.map .deadline)
+                    |> Expect.equal
+                        [ Ok (Just { minutes = 1440, replaceMissing = True, dueAt = "2026-12-30 18:05", missed = True })
+                        , Ok (Just { minutes = 90, replaceMissing = False, dueAt = "", missed = False })
+                        , Ok Nothing
+                        ]
         , test "a session without a name is refused, not shown empty" <|
-            \_ -> D.decodeString Sessions.session """{"id": "ring"}""" |> Expect.err
+            \_ -> D.decodeString (Sessions.session Time.utc) """{"id": "ring"}""" |> Expect.err
         , test "rules are the same after neper kept them" <|
             \_ ->
                 List.map kept [ rules, { rules | randomSeed = Just 7 }, allChoices ]

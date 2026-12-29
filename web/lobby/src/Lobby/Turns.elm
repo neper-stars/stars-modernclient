@@ -9,6 +9,7 @@ import Iso8601
 import Json.Decode as D exposing (Decoder)
 import Json.Encode as E
 import Lobby.Api as Api exposing (Access, Done(..), Problem(..), Reply)
+import Lobby.Date as Date
 import Lobby.Json as Json exposing (with)
 import Task exposing (Task)
 import Time
@@ -63,18 +64,20 @@ ordersStatus : String -> Access -> Reply
 ordersStatus sessionId access =
     let
         player =
-            D.map4
-                (\order nickname isBot submitted ->
+            D.map5
+                (\order nickname isBot ai submitted ->
                     E.object
                         [ ( "playerOrder", E.int order )
                         , ( "nickname", E.string nickname )
                         , ( "isBot", E.bool isBot )
+                        , ( "isAI", E.bool (ai /= "") )
                         , ( "submitted", E.bool submitted )
                         ]
                 )
                 (Json.number "player_order")
                 (Json.text "nickname")
                 (Json.flag "is_bot")
+                (Json.text "ai_control_type")
                 (Json.flag "submitted")
 
         answer year players =
@@ -189,70 +192,13 @@ fileAccess zone =
                 [ ( "nickname", E.string nickname )
                 , ( "year", E.int year )
                 , ( "allYears", E.bool allYears )
-                , ( "date", E.string (localTime zone date) )
+                , ( "date", E.string (Date.local zone date) )
                 ]
         )
         (Json.text "nickname")
         (Json.number "year")
         (Json.flag "all_years")
         (D.field "created_at" Iso8601.decoder)
-
-
-localTime : Time.Zone -> Time.Posix -> String
-localTime zone date =
-    let
-        two number =
-            String.padLeft 2 '0' (String.fromInt number)
-    in
-    String.fromInt (Time.toYear zone date)
-        ++ "-"
-        ++ two (monthNumber (Time.toMonth zone date))
-        ++ "-"
-        ++ two (Time.toDay zone date)
-        ++ " "
-        ++ two (Time.toHour zone date)
-        ++ ":"
-        ++ two (Time.toMinute zone date)
-
-
-monthNumber : Time.Month -> Int
-monthNumber month =
-    case month of
-        Time.Jan ->
-            1
-
-        Time.Feb ->
-            2
-
-        Time.Mar ->
-            3
-
-        Time.Apr ->
-            4
-
-        Time.May ->
-            5
-
-        Time.Jun ->
-            6
-
-        Time.Jul ->
-            7
-
-        Time.Aug ->
-            8
-
-        Time.Sep ->
-            9
-
-        Time.Oct ->
-            10
-
-        Time.Nov ->
-            11
-
-        Time.Dec ->
-            12
 
 
 {-| The files of all players for the current year. The server tells the players.

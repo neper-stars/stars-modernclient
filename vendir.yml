@@ -7,7 +7,7 @@ directories:
         # To try a local copy of astrum: directory: { path: ../astrum }, and mise r --force deps after each change
         git:
           url: https://github.com/neper-stars/astrum
-          ref: v0.15.0
+          ref: v0.16.0
         newRootPath: frontend
         includePaths:
           - frontend/src/**/*

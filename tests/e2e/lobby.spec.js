@@ -381,12 +381,58 @@ test("every dialog opens", async ({ page }, testInfo) => {
   await page.screenshot({ path: testInfo.outputPath("session-started.png") });
   await opens("view-rules", "Universe", button("View Rules"));
   await opens("backup", "Download Backup?", button(/Backup/).first());
+  await opens("deadline", "Time for each turn", button("Set Deadline"));
   await opens("unblock", "Year 2401 is blocked", button("Unblock..."));
   await opens("turn", "2401", button(/^Year 2401/));
   await page.getByText(/Players \(2\)/).click();
   await opens("switch-to-ai", "Switch to AI Control", button("Switch to AI").first());
   expect(named("GET /sessions/ring/rules").length).toBeGreaterThan(0);
   expect(problems).toEqual([]);
+});
+
+test("a turn waits after its deadline, until the manager gives more time", async ({ page }) => {
+  const players = [{ id: "a", user_profile_id: "merryID", ready: true }, { id: "b", user_profile_id: "pippinID", player_order: 1, ready: true }];
+  const late = { minutes: 90, due_at: "2026-12-28T10:00:00Z", missed: true };
+  let deadline = late;
+  const { named } = await neper(page, {
+    "GET /sessions": () => [session({ players, deadline })],
+    "GET /sessions/ring": () => session({ players, deadline }),
+    "GET /sessions/ring/turn/latest": { year: 2401, turn: { universe: base64("universe"), turn: base64("turn") } },
+    "GET /sessions/ring/orders/2401": [
+      { player_order: 0, nickname: "merry", submitted: true },
+      { player_order: 1, nickname: "pippin" },
+    ],
+    "PUT /sessions/ring/deadline": ({ body }) => (deadline = { ...body, due_at: "2026-12-31T10:00:00Z" }),
+    "DELETE /sessions/ring/deadline": () => {
+      deadline = undefined;
+      return {};
+    },
+  });
+  await signIn(page);
+  const card = page.locator(".session-card", { hasText: "Ring" });
+  await expect(card).toContainText("Passed");
+  await card.click();
+  const detail = page.locator(".session-detail");
+  await expect(detail).toContainText("The deadline has passed. Orders are missing from pippin.");
+  await expect(detail).toContainText(/2026-12-28 \d\d:\d\d, 90 minutes per turn, then the turn waits for the managers/);
+
+  const dialog = page.locator(".dialog-overlay");
+  await page.getByRole("button", { name: "Set Deadline" }).first().click();
+  await expect(dialog.getByLabel("Time for each turn")).toHaveValue("90");
+  await dialog.getByLabel("Time for each turn").selectOption("3 days");
+  await dialog.getByLabel("Replace missing players with AIs").check();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(detail).toContainText(/2026-12-31 \d\d:\d\d, 3 days per turn, then AIs replace missing players/);
+  await expect(detail).not.toContainText("The deadline has passed");
+  expect(named("PUT /sessions/ring/deadline").map(({ body }) => body)).toEqual([{ minutes: 4320, replace_missing: true }]);
+
+  await page.getByRole("button", { name: "Set Deadline" }).click();
+  await dialog.getByLabel("Time for each turn").selectOption("No deadline");
+  await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(detail.locator(".session-detail__row", { hasText: "Deadline" })).toContainText("None");
+  expect(named("DELETE /sessions/ring/deadline")).toHaveLength(1);
 });
 
 test("makes a race, and shows it again from its file", async ({ page }) => {
