@@ -101,7 +101,7 @@ view { change, ok, cancel } state =
     Dialog.view { title = "Merge Fleets", cancel = cancel }
         [ p [ class "font-bold" ] [ text state.into.name ]
         , p [] [ text "Select the fleets you wish to merge:" ]
-        , ul [ class "bg-base-100 max-h-72 overflow-y-auto py-1" ] (List.map line state.others)
+        , ul [ class "list-box max-h-72 py-1" ] (List.map line state.others)
         , div [ class "flex gap-2" ] [ command "Select All" ChooseAll, command "Unselect All" ChooseNone ]
         , Dialog.buttons
             { ok =

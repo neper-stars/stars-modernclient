@@ -310,7 +310,7 @@ view config planet economy state =
     Dialog.view { title = "Production Queue for " ++ planet.name, cancel = config.cancel }
         [ div [ class "grid gap-2 sm:grid-cols-[1fr_auto_1fr] min-h-0" ]
             [ div [ class "flex flex-col gap-2 min-w-0" ]
-                [ ul [ class "bg-base-100 h-40 sm:h-72 overflow-y-auto py-1", attribute "aria-label" "Products" ]
+                [ ul [ class "list-box h-40 sm:h-72 py-1", attribute "aria-label" "Products" ]
                     (group "Ships" (List.filter (.product >> isShip) products)
                         ++ group "Starbases" (List.filter (.product >> isStarbase) products)
                         ++ group "Planetary Structures" (List.filter (\{ product } -> not (isShip product || isStarbase product)) products)
@@ -329,7 +329,7 @@ view config planet economy state =
                        ]
                 )
             , div [ class "flex flex-col gap-2 min-w-0" ]
-                [ ul [ class "bg-base-100 h-40 sm:h-72 overflow-y-auto py-1", attribute "aria-label" "Production Queue" ]
+                [ ul [ class "list-box h-40 sm:h-72 py-1", attribute "aria-label" "Production Queue" ]
                     (choice (state.line == 0) [ onClick (config.change (SelectLine 0)) ] [ span [ class "grow text-center" ] [ text "--- Top of the Queue ---" ] ]
                         :: List.indexedMap (viewLine config economy state) lines
                     )

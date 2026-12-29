@@ -224,9 +224,9 @@ transport config fleet list =
                 )
 
         zip title orders =
-            button [ type_ "button", class "join-item grow btn btn-xs px-1", classList [ ( "btn-primary", orders == list && not (List.isEmpty orders) ) ], onClick (set orders) ] [ text title ]
+            button [ type_ "button", class "btn btn-xs px-1", classList [ ( "btn-primary", orders == list && not (List.isEmpty orders) ) ], onClick (set orders) ] [ text title ]
     in
-    div [ class "join w-full", attribute "role" "group", attribute "aria-label" "Zip Orders" ]
+    div [ class "grid grid-cols-2 gap-1", attribute "role" "group", attribute "aria-label" "Zip Orders" ]
         [ zip "QuikLoad" Orders.quikLoad, zip "QuikDrop" Orders.quikDrop, zip "WaitLoad" Orders.waitLoad, zip "Clear" [] ]
         :: div [ class "flex flex-wrap gap-1", attribute "role" "group", attribute "aria-label" "Custom Orders" ]
             (List.map (\custom -> zip custom.name custom.orders) config.zipOrders

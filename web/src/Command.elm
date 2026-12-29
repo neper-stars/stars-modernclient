@@ -130,10 +130,10 @@ move name one withShift =
 listHeight : Config msg -> String
 listHeight { small } =
     if small then
-        "max-h-15"
+        "min-h-15.5 max-h-15.5"
 
     else
-        "max-h-32"
+        "min-h-20.5 max-h-32"
 
 
 only : Bool -> msg -> Maybe msg
@@ -298,7 +298,7 @@ planetName turn id =
 production : Config msg -> Turn -> Planet -> Economy -> List (Html msg)
 production config turn planet { queue, route, researchGetsLeftovers } =
     [ div
-        [ class "bg-base-100 px-1 min-h-10 overflow-y-auto"
+        [ class "list-box px-1"
         , class (listHeight config)
         ]
         [ if List.isEmpty queue then
@@ -485,8 +485,10 @@ cargoButton config fleet content =
 composition : Config msg -> Turn -> Fleet -> Orders -> Html msg
 composition config turn fleet orders =
     div [ class "flex flex-col gap-1" ]
-        [ Pane.rowsOf
-            (List.map (\{ design, name, ships } -> ( Explain.link config.explain (Ship { owner = fleet.owner, id = design }) [ text name ], text (number ships) )) fleet.composition)
+        [ div [ class "list-box px-1", class (listHeight config) ]
+            [ Pane.rowsOf
+                (List.map (\{ design, name, ships } -> ( Explain.link config.explain (Ship { owner = fleet.owner, id = design }) [ text name ], text (number ships) )) fleet.composition)
+            ]
         , Pane.rows
             ((case config.fleets of
                 Just _ ->
@@ -564,6 +566,10 @@ waypoints config turn fleet orders cargo =
         to =
             max 1 config.waypoint
 
+        -- Coordinates stay on one line
+        together =
+            String.replace ", " ",\u{00A0}"
+
         from =
             stops |> List.drop (to - 1) |> List.head |> Maybe.withDefault here
 
@@ -571,7 +577,7 @@ waypoints config turn fleet orders cargo =
             li []
                 [ button
                     [ class "w-full text-left px-2 cursor-pointer"
-                    , classList [ ( "bg-primary text-primary-content", index == config.waypoint ), ( "hover:bg-base-300", index /= config.waypoint ) ]
+                    , classList [ ( "bg-primary text-primary-content", index == config.waypoint ), ( "hover:bg-base-100", index /= config.waypoint ) ]
                     , attribute "aria-pressed"
                         (if index == config.waypoint then
                             "true"
@@ -586,7 +592,7 @@ waypoints config turn fleet orders cargo =
     in
     div [ class "flex flex-col gap-1" ]
         [ ul
-            [ class "bg-base-100 overflow-y-auto"
+            [ class "list-box"
             , class (listHeight config)
             ]
             (List.indexedMap (\index stop -> line index (Format.waypoint stop)) stops)
@@ -595,10 +601,10 @@ waypoints config turn fleet orders cargo =
                 div []
                     [ Pane.rows
                         ((if config.waypoint == 0 then
-                            ( "Next Way Pt", Format.waypoint waypoint )
+                            ( "Next Way Pt", Format.waypoint waypoint |> together )
 
                           else
-                            ( "Coming From", Format.waypoint from )
+                            ( "Coming From", Format.waypoint from |> together )
                          )
                             :: ( "Distance", Format.distance from.position waypoint.position )
                             :: ( "Warp Factor", Orders.warpFactor waypoint )

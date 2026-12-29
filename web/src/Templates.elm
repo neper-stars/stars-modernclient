@@ -147,7 +147,7 @@ viewTemplate nameOf template =
         items =
             template |> Maybe.map .items |> Maybe.withDefault []
     in
-    [ ul [ class "bg-base-100 h-40 overflow-y-auto p-2" ]
+    [ ul [ class "list-box h-40 p-2" ]
         (if List.isEmpty items then
             [ li [] [ text "<No Auto Build Orders>" ] ]
 
