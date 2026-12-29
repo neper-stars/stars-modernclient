@@ -36,7 +36,7 @@ On local branches of neper, with tests and changelog entries.
   - the lobby announces the deadline of each game
   - a yes/no option of the session says what happens to a player who missed it: the manager replaces them by hand, or a
     bot is assigned to them automatically once the deadline has passed
-  - by hand, the turn waits for the manager, who is told who is missing (our reading, to confirm)
+  - by hand, the turn waits for the manager, who is told who is missing
 - [ ] Orders can be replaced until the turn is generated (request N4), and the client says so
 - [ ] The lobby shows and sets the deadline: in astrum's Elm code, that both share, so astrum needs a release too
 
