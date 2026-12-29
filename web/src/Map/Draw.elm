@@ -102,10 +102,10 @@ draw settings size viewport ({ selected } as marked) turn =
                 |> List.filter (\{ owner } -> List.member (relation owner) wanted)
                 |> fleetShapes color project
 
-        wormholes style quarters =
+        wormholes style parts =
             turn.wormholes
                 |> List.filter (\{ position } -> visible 20 position)
-                |> List.concatMap (\{ position } -> List.map (arm (project position)) quarters)
+                |> List.concatMap (.position >> project >> parts)
                 |> Canvas.shapes (lineCap RoundCap :: style)
 
         outlines color =
@@ -137,9 +137,9 @@ draw settings size viewport ({ selected } as marked) turn =
           , flying Color.yellow [ Friend ]
           , flying red [ Neutral, Enemy ]
           , Canvas.shapes [ stroke (Color.rgb255 138 43 226) ] (List.filterMap (passage project) turn.wormholes)
-          , wormholes [ stroke Color.black, lineWidth 4 ] [ 0, 1, 2, 3 ]
-          , wormholes [ stroke (Color.rgb255 255 60 255), lineWidth 1.5 ] [ 0, 2 ]
-          , wormholes [ stroke (Color.rgb255 165 70 240), lineWidth 1.5 ] [ 1, 3 ]
+          , wormholes [ stroke Color.black, fill Color.black, lineWidth 3.2 ] (\center -> eye center :: arms center)
+          , wormholes [ stroke (Color.rgb255 165 70 240), lineWidth 1.4 ] arms
+          , wormholes [ stroke (Color.rgb255 255 60 255), fill Color.black, lineWidth 1.6 ] (eye >> List.singleton)
           , turn.traders
                 |> List.map (\{ position, course } -> triangle (project position) (Maybe.withDefault { x = 0, y = 1 } course))
                 |> Canvas.shapes [ fill (Color.rgb255 0 255 255) ]
@@ -565,15 +565,33 @@ triangle ( x, y ) course =
     Canvas.path (place 6 0) [ Canvas.lineTo (place -4 4), Canvas.lineTo (place -4 -4) ]
 
 
-{-| A wormhole is a whirl of four arms, one for each quarter of a turn.
+{-| A wormhole is a whirl: a dark eye with a ring around it, and short arms that curl around the ring.
 -}
-arm : Canvas.Point -> Int -> Shape
-arm ( x, y ) quarter =
+eye : Canvas.Point -> Shape
+eye center =
+    Canvas.circle center 2.6
+
+
+arms : Canvas.Point -> List Shape
+arms ( x, y ) =
     let
-        place radius angle =
-            ( x + radius * cos (angle + turns (toFloat quarter / 4)), y + radius * sin (angle + turns (toFloat quarter / 4)) )
+        steps =
+            8
+
+        place start step =
+            let
+                part =
+                    toFloat step / steps
+
+                radius =
+                    2.6 + 3.9 * part
+
+                angle =
+                    degrees (start + 80 * part)
+            in
+            ( x + radius * cos angle, y + radius * sin angle )
     in
-    Canvas.path ( x, y ) [ Canvas.quadraticCurveTo (place 5.5 0) (place 6.5 (degrees 75)) ]
+    List.map (\start -> Canvas.path (place start 0) (List.range 1 steps |> List.map (place start >> Canvas.lineTo))) [ 0, 60, 120, 180, 240, 300 ]
 
 
 {-| The line between the two ends of a wormhole, when the player knows them.
