@@ -26,11 +26,11 @@ The user releases, in this order. Never push nor release for them.
 
 On local branches of neper, with tests and changelog entries.
 
-- [ ] Security. First check again what is true in the code:
-  - [ ] the limit on registrations trusts `X-Forwarded-For`, that anybody can write
-  - [ ] no limit on sign-in attempts
-  - [ ] `/metrics` is public
-  - [ ] some handlers do not check that an account still waits for its approval (`IsPending`)
+- [x] Security (2026-12-29). First check again what is true in the code:
+  - [x] the limit on registrations trusts `X-Forwarded-For`, that anybody can write
+  - [x] no limit on sign-in attempts
+  - [x] `/metrics` is public
+  - [x] some handlers do not check that an account still waits for its approval (`IsPending`)
 - [ ] Optional deadline for turns, chosen by the manager: today one absent player blocks the others until a manager acts.
       Decided by the user (2026-12-29):
   - the lobby announces the deadline of each game
