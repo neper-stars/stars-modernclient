@@ -1,4 +1,4 @@
-module Icon exposing (Icon, classes, concentrations, designs, idle, minefields, minerals, names, noPlayers, normal, population, routes, scanners, ships, starbase, value)
+module Icon exposing (Icon, classes, concentrations, designs, find, idle, minefields, minerals, names, noPlayers, normal, population, routes, scanners, ships, starbase, value)
 
 {-| Small drawings of what the map shows, in its colors. Two of them come from game-icons.net, see THIRD\_PARTY.md.
 -}
@@ -65,6 +65,16 @@ white =
 normal : Icon msg
 normal =
     icon "24" [ disc green 7 10 14, rect [ x "16", y "2", width "6", height "6", fill yellow ] [] ]
+
+
+{-| The magnifying glass of the original.
+-}
+find : Icon msg
+find =
+    icon "24"
+        [ circle [ cx "9.5", cy "9.5", r "6.5", fill "none", stroke white, strokeWidth "2.5" ] []
+        , path [ d "M14.5 14.5 L21.5 21.5", fill "none", stroke white, strokeWidth "4", strokeLinecap "round" ] []
+        ]
 
 
 axes : Svg msg

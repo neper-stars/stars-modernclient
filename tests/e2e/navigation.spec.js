@@ -17,10 +17,15 @@ test("finds a planet or a fleet, and says when there is none", async ({ page }) 
   await expect(dialog).toHaveCount(0);
   await expect(summary).toHaveText("Medium Freighter #2");
 
-  // From the menu, and while something else covers the map
+  // From the toolbar
+  await page.getByRole("toolbar").getByRole("button", { name: "Find Planet or Fleet" }).click();
+  await field.fill("sparta");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(summary).toHaveText("Sparta");
+
+  // While something else covers the map
   await page.getByRole("button", { name: "Planets", exact: true }).click();
-  await page.getByRole("button", { name: "View ▾" }).click();
-  await page.getByRole("button", { name: "Find..." }).click();
+  await page.keyboard.press("Control+f");
   await field.fill("little hen #3");
   await dialog.getByRole("button", { name: "OK" }).click();
   await expect(summary).toHaveText("Little Hen #3");

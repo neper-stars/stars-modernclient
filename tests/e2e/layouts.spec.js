@@ -191,7 +191,7 @@ test.describe("the panels", () => {
     await page.getByRole("button", { name: "View ▾" }).click();
     await expect(page.getByRole("radio", { name: "Mine" })).toBeChecked();
     await page.getByRole("button", { name: "Delete Mine" }).hover();
-    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/saved.png`, clip: { x: 1000, y: 0, width: 700, height: 640 } });
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/saved.png`, clip: { x: 1000, y: 0, width: 700, height: 720 } });
     await page.getByRole("button", { name: "Delete Mine" }).click();
     await expect(page.getByRole("radio", { name: "Mine" })).toHaveCount(0);
   });

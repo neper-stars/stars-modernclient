@@ -280,6 +280,7 @@ type Msg
     | CloseExplanation
     | OpenFind
     | FromViewMenu ViewMenu.Action
+    | FromToolbar Toolbar.Action
     | ChangeFind String
     | AcceptFind
     | ChangeBattlePlans BattlePlans.Msg
@@ -987,6 +988,12 @@ update msg model =
         CloseExplanation ->
             ( { model | explained = Nothing }, Cmd.none )
 
+        FromToolbar (Toolbar.Change settings) ->
+            update (SetSettings settings) model
+
+        FromToolbar Toolbar.Find ->
+            update OpenFind model
+
         FromViewMenu action ->
             let
                 settings =
@@ -1010,9 +1017,6 @@ update msg model =
 
                 ViewMenu.ColorPlayers wanted ->
                     save { model | settings = { settings | playerColors = wanted } }
-
-                ViewMenu.Find ->
-                    update OpenFind model
 
                 ViewMenu.Zoom percent ->
                     update (MapMsg (Map.zoomTo percent)) { model | page = MapPage }
@@ -2278,7 +2282,7 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
         [ div (class "layout-toolbar" :: Layout.part Layout.Toolbar places)
             [ if settings.layout.toolbar then
                 -- Lazy, or a movement of the mouse on the map erases what the player types in a field
-                Html.map SetSettings (Html.Lazy.lazy2 Toolbar.view turn.designs settings)
+                Html.map FromToolbar (Html.Lazy.lazy2 Toolbar.view turn.designs settings)
 
               else
                 text ""

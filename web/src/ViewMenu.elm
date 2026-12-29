@@ -17,7 +17,6 @@ type Action
     | DeleteLayout String
     | SaveLayout
     | ColorPlayers Bool
-    | Find
     | Zoom Int
     | ShowParameters
     | Print
@@ -32,7 +31,7 @@ view { layout, arrangement, playerColors } =
     let
         -- The present one can be chosen again: everything goes back to its place
         choice title isNow action =
-            label [ class line, class "grow min-w-0" ]
+            label [ class line, class "min-w-0" ]
                 [ input [ type_ "radio", name "layout", class "radio radio-xs pointer-coarse:radio-md", checked isNow, onClick action ] []
                 , span [ class "truncate max-w-48" ] [ text title ]
                 ]
@@ -69,13 +68,12 @@ view { layout, arrangement, playerColors } =
                 , div [ class "grid grid-cols-3 gap-1 mt-1" ]
                     (List.map (\percent -> button [ type_ "button", class "btn btn-xs pointer-coarse:btn-md", onClick (Zoom percent) ] [ text (String.fromInt percent ++ "%") ]) zooms)
                 ]
-            , fieldset [ class "mt-2 max-md:hidden" ]
+            , fieldset [ class "mt-2 max-md:hidden relative" ]
                 (legend [ class "font-bold opacity-70" ] [ text "Window Layout" ]
                     :: List.map standard Layout.layouts
                     ++ List.map custom arrangement.saved
-                    ++ [ opening "Save..." SaveLayout ]
+                    ++ [ button [ type_ "button", class "btn btn-sm absolute right-0 top-0", attribute "popovertarget" "view-menu", attribute "popovertargetaction" "hide", onClick SaveLayout ] [ text "Save..." ] ]
                 )
-            , opening "Find..." Find
             , opening "Game Parameters..." ShowParameters
             , opening "Print Map" Print
             , fieldset [ class "mt-2" ]

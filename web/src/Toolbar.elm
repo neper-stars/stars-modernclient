@@ -1,6 +1,6 @@
-module Toolbar exposing (view)
+module Toolbar exposing (Action(..), view)
 
-{-| Changes the settings of the map.
+{-| Changes the settings of the map, and looks for something on it.
 -}
 
 import Choice exposing (Choice)
@@ -14,51 +14,63 @@ import Settings exposing (Settings, Switch(..), View(..))
 import Turn exposing (Design, Relation(..), ShipClass(..))
 
 
+type Action
+    = Change Settings
+    | Find
+
+
 {-| The keys are those of the module Keyboard. On small screens it is a single line that scrolls.
 -}
-view : List Design -> Settings -> Html Settings
+view : List Design -> Settings -> Html Action
 view designs settings =
     div
         [ class "flex items-center gap-x-4 gap-y-1 px-4 py-1 bg-base-200 *:shrink-0 max-md:overflow-x-auto md:flex-wrap"
         , attribute "role" "toolbar"
         , attribute "aria-label" "Toolbar"
         ]
-        [ div [ class "join" ]
-            (List.map (viewButton settings)
-                [ { to = Normal, icon = Icon.normal, name = "Normal View" }
-                , { to = Surface, icon = Icon.minerals, name = "Surface Mineral View" }
-                , { to = Concentration, icon = Icon.concentrations, name = "Mineral Concentration View" }
-                , { to = Value, icon = Icon.value, name = "Planet Value View" }
-                , { to = Population, icon = Icon.population, name = "Population View" }
-                , { to = NoPlayers, icon = Icon.noPlayers, name = "No Player Info View" }
-                ]
-            )
-        , div [ class "flex gap-1" ]
-            (List.map (switchButton settings)
-                [ { to = Names, icon = Icon.names, name = "Planet Names Overlay" }
-                , { to = Ships, icon = Icon.ships, name = "Ship Counts Overlay" }
-                , { to = Routes, icon = Icon.routes, name = "Fleet Paths Overlay" }
-                , { to = IdleOnly, icon = Icon.idle, name = "Idle Fleets Filter" }
-                ]
-            )
-        , div [ class "join" ]
-            (switchButton settings { to = Scanners, icon = Icon.scanners, name = "Scanner Coverage Overlay" } :: scannerPercent settings)
-        , div [ class "join" ]
-            (switchButton settings { to = Minefields, icon = Icon.minefields, name = "Mine Fields Overlay" } :: minefieldMenu settings)
-        , div [ class "join" ]
-            (switchButton settings { to = DesignFilter, icon = Icon.designs, name = "Ship Design Filter" } :: designMenu designs settings)
-        , div [ class "join" ]
-            (switchButton settings { to = ClassFilter, icon = Icon.classes, name = "Enemy Ship Class Filter" } :: classMenu settings)
-        , label [ class "flex items-center gap-2 text-sm", title "Mineral scale" ]
-            [ Icon.minerals
-            , select
-                [ class "select select-sm w-28 pointer-coarse:select-md"
-                , attribute "aria-label" "Mineral scale"
-                , onInput (\text -> { settings | mineralScale = String.toInt text |> Maybe.withDefault settings.mineralScale })
-                ]
-                (List.map (scale settings) Settings.mineralScales)
+        (List.map (Html.map Change) (viewSettings designs settings)
+            ++ [ button [ class "btn btn-sm btn-secondary px-2 pointer-coarse:btn-md", title "Find Planet or Fleet", attribute "aria-label" "Find Planet or Fleet", onClick Find ] [ Icon.find ] ]
+        )
+
+
+viewSettings : List Design -> Settings -> List (Html Settings)
+viewSettings designs settings =
+    [ div [ class "join" ]
+        (List.map (viewButton settings)
+            [ { to = Normal, icon = Icon.normal, name = "Normal View" }
+            , { to = Surface, icon = Icon.minerals, name = "Surface Mineral View" }
+            , { to = Concentration, icon = Icon.concentrations, name = "Mineral Concentration View" }
+            , { to = Value, icon = Icon.value, name = "Planet Value View" }
+            , { to = Population, icon = Icon.population, name = "Population View" }
+            , { to = NoPlayers, icon = Icon.noPlayers, name = "No Player Info View" }
             ]
+        )
+    , div [ class "flex gap-1" ]
+        (List.map (switchButton settings)
+            [ { to = Names, icon = Icon.names, name = "Planet Names Overlay" }
+            , { to = Ships, icon = Icon.ships, name = "Ship Counts Overlay" }
+            , { to = Routes, icon = Icon.routes, name = "Fleet Paths Overlay" }
+            , { to = IdleOnly, icon = Icon.idle, name = "Idle Fleets Filter" }
+            ]
+        )
+    , div [ class "join" ]
+        (switchButton settings { to = Scanners, icon = Icon.scanners, name = "Scanner Coverage Overlay" } :: scannerPercent settings)
+    , div [ class "join" ]
+        (switchButton settings { to = Minefields, icon = Icon.minefields, name = "Mine Fields Overlay" } :: minefieldMenu settings)
+    , div [ class "join" ]
+        (switchButton settings { to = DesignFilter, icon = Icon.designs, name = "Ship Design Filter" } :: designMenu designs settings)
+    , div [ class "join" ]
+        (switchButton settings { to = ClassFilter, icon = Icon.classes, name = "Enemy Ship Class Filter" } :: classMenu settings)
+    , label [ class "flex items-center gap-2 text-sm", title "Mineral scale" ]
+        [ Icon.minerals
+        , select
+            [ class "select select-sm w-28 pointer-coarse:select-md"
+            , attribute "aria-label" "Mineral scale"
+            , onInput (\text -> { settings | mineralScale = String.toInt text |> Maybe.withDefault settings.mineralScale })
+            ]
+            (List.map (scale settings) Settings.mineralScales)
         ]
+    ]
 
 
 type alias Button a =
