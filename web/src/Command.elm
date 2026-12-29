@@ -233,7 +233,7 @@ planetTile config turn planet installations economy wanted =
                     { title = "< no starbase >", main = False, content = text "" }
 
         _ ->
-            identityTile config turn (Object.Planet planet) (Picture.planet planet.id |> Maybe.map (Picture.view "size-16 shrink-0")) []
+            identityTile config turn (Object.Planet planet) (Picture.planet planet.id |> Maybe.map Picture.framed) []
 
 
 kindOf : String -> CargoKind

@@ -1,4 +1,4 @@
-module Picture exposing (Picture, design, fleet, hull, hullName, objectName, objects, planet, planetAmong, planetNames, slot, slotName, technology, technologyName, view, withPluses)
+module Picture exposing (Picture, design, fleet, framed, hull, hullName, objectName, objects, planet, planetAmong, planetNames, slot, slotName, technology, technologyName, view, withPluses)
 
 {-| The pictures of the ships, of the technologies and of the empty slots. Everything that shows one works without it: they
 are drawn little by little (artwork/README.md).
@@ -94,6 +94,13 @@ fleet turn { owner, primary } =
         |> Maybe.andThen design
 
 
+{-| In its black square, as the original shows the planets, the fleets and the objects in space.
+-}
+framed : Picture -> Html msg
+framed picture =
+    div [ class "size-17 shrink-0 p-px bg-black border border-base-content/40" ] [ view "size-16" picture ]
+
+
 {-| A plus in a corner for each other design of the fleet, at most three (DrawFleetBitmap in shipui.c of the original).
 -}
 withPluses : Int -> Picture -> Html msg
@@ -103,7 +110,7 @@ withPluses others picture =
             div [ class "absolute px-0.5 leading-none font-bold text-white", class corner, attribute "aria-hidden" "true" ] [ text "+" ]
     in
     div [ class "relative shrink-0" ]
-        (view "size-16" picture :: List.map plus (List.take others [ "top-0 left-0", "top-0 right-0", "bottom-0 right-0" ]))
+        (framed picture :: List.map plus (List.take others [ "top-0 left-0", "top-0 right-0", "bottom-0 right-0" ]))
 
 
 {-| Of what is in space besides the planets and the fleets.

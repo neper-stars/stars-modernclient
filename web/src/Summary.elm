@@ -72,7 +72,7 @@ picture : (Explain.Shown -> msg) -> Turn -> Object -> Html msg
 picture explain turn object =
     let
         drawn =
-            Maybe.map (Picture.view "size-16 shrink-0") >> Maybe.withDefault (text "")
+            Maybe.map Picture.framed >> Maybe.withDefault (text "")
     in
     case object of
         Object.Fleet fleet ->
@@ -238,7 +238,7 @@ viewPlanet ({ select, explain } as config) scale turn planet =
     in
     div [ class "text-sm flex flex-col gap-2" ]
         [ div [ class "flex gap-2 items-center" ]
-            [ div [ class "w-20 shrink-0 flex justify-center" ] [ Picture.planet planet.id |> Maybe.map (Picture.view "size-16") |> Maybe.withDefault (text "") ]
+            [ div [ class "w-20 shrink-0 flex justify-center" ] [ Picture.planet planet.id |> Maybe.map Picture.framed |> Maybe.withDefault (text "") ]
             , div [ class "grow min-w-0" ]
                 [ div [ class "flex gap-2 items-center" ]
                     [ h2 [ class "text-base font-bold grow text-center" ] [ text name ], starbaseMark explain planet ]
