@@ -18,7 +18,7 @@ Agreed with the user on 2026-12-29. The steps are done in this order; tick them 
 The user releases, in this order. Never push nor release for them.
 
 - [x] houston v0.15.0 (2026-12-29)
-- [ ] client: ready since 2026-12-29 (`go.mod` without `replace`, all checks, `mise r test:game` and `mise r archive` pass). The user releases it
+- [x] client v0.3.0 (2026-12-29)
 - [ ] neper v0.15.0: the version of the client in `go.mod` and its checksum in `webclient/client.sha256`, together
 - astrum has nothing to release: v0.15.0 is current
 
@@ -32,7 +32,11 @@ On local branches of neper, with tests and changelog entries.
   - [ ] `/metrics` is public
   - [ ] some handlers do not check that an account still waits for its approval (`IsPending`)
 - [ ] Optional deadline for turns, chosen by the manager: today one absent player blocks the others until a manager acts.
-      To decide with the user: what happens then (turn without their orders, AI after some misses), and who is told before
+      Decided by the user (2026-12-29):
+  - the lobby announces the deadline of each game
+  - a yes/no option of the session says what happens to a player who missed it: the manager replaces them by hand, or a
+    bot is assigned to them automatically once the deadline has passed
+  - by hand, the turn waits for the manager, who is told who is missing (our reading, to confirm)
 - [ ] Orders can be replaced until the turn is generated (request N4), and the client says so
 - [ ] The lobby shows and sets the deadline: in astrum's Elm code, that both share, so astrum needs a release too
 
