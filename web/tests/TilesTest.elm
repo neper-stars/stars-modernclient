@@ -43,6 +43,20 @@ suite =
             \() ->
                 [ press [ "ArrowUp" ] Identity, press [ "ArrowLeft" ] Location, press [ "ArrowDown" ] OtherFleets, press [ "ArrowRight" ] Composition ]
                     |> Expect.equal (List.repeat 4 (columns first))
+        , test "a tile goes to another panel and comes back to its column" <|
+            \() ->
+                let
+                    sent =
+                        first |> Tiles.send Tiles.RightPanel Location |> Tiles.send Tiles.RightPanel Composition
+                in
+                Expect.all
+                    [ \() -> ( sent.left, sent.right, sent.aside ) |> Expect.equal ( [ Identity, Waypoints, WaypointTask ], [ FuelAndCargo, OtherFleets ], [ Location, Composition ] )
+                    , \() -> Tiles.sendAllHome sent |> columns |> Expect.equal ( [ Identity, Waypoints, WaypointTask, Location ], [ FuelAndCargo, OtherFleets, Composition ] )
+
+                    -- With the arrows, only to a panel that is there
+                    , \() -> Tiles.direction "ArrowRight" |> Maybe.map (\right -> Tiles.step right OtherFleets sent |> .aside) |> Expect.equal (Just [ Location, OtherFleets, Composition ])
+                    ]
+                    ()
         , test "a tile dropped on itself stays" <|
             \() -> Tiles.moveTo { side = Tiles.Left, before = Just Location } Location first |> Expect.equal first
         , test "a collapsed tile opens again" <|
@@ -60,6 +74,7 @@ suite =
                       , Encode.object
                             [ ( "left", Encode.list Encode.string [ "cargo", "cargo", "status", "radar" ] )
                             , ( "right", Encode.list Encode.string [ "task", "cargo" ] )
+                            , ( "aside", Encode.list Encode.string [ "others", "task" ] )
                             , ( "collapsed", Encode.list Encode.string [ "task", "radar" ] )
                             ]
                       )
@@ -68,7 +83,7 @@ suite =
                     |> Expect.equal
                         (Ok
                             { planet = Tiles.init.planet
-                            , fleet = { left = [ FuelAndCargo, Identity, Location, Waypoints ], right = [ WaypointTask, Composition, OtherFleets ], collapsed = [ WaypointTask ] }
+                            , fleet = { left = [ FuelAndCargo, Identity, Location, Waypoints ], right = [ WaypointTask, Composition ], aside = [ OtherFleets ], below = [], collapsed = [ WaypointTask ] }
                             }
                         )
         ]

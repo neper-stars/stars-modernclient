@@ -73,6 +73,11 @@ two columns.
 | Medium Screen | Command, messages | Map, then the summary under it. The toolbar is over everything |
 | Small Screen | As Medium, with shorter tiles (`EnsureTileSize` in `planetui.c`) | As Medium |
 
+Added on 2026-12-29, not in the original: **Large Screen 2** (the messages in a panel at the right of the map). A right click on the title
+of a tile, or the handle of the messages and of the summary, sends it to the left, right or bottom panel; a panel without anything
+is not there. "Save..." keeps the layout with a name (`Layout.Saved`: places, sizes, tiles). While a saved layout is used, changes
+go to a copy (`custom`), not to the saved one nor to the standard ones. Choosing a standard layout puts everything back.
+
 | # | Goal | Notes |
 |---|------|-------|
 | L1 | The three layouts, in a "Window Layout" menu | Names of the original. The first choice follows the size of the window |

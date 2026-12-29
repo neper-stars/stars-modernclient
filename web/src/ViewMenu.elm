@@ -4,15 +4,18 @@ module ViewMenu exposing (Action(..), view)
 -}
 
 import Dump
-import Html exposing (Html, button, div, fieldset, input, label, legend, text)
+import Html exposing (Html, button, div, fieldset, input, label, legend, span, text)
 import Html.Attributes exposing (attribute, checked, class, id, name, style, type_)
-import Html.Events exposing (on, onCheck, onClick)
-import Json.Decode as Decode
+import Html.Events exposing (onCheck, onClick)
 import Layout exposing (Layout)
 
 
 type Action
     = Arrange Layout.Arrangement
+    | ChooseLayout Layout
+    | OpenLayout Layout.Saved
+    | DeleteLayout String
+    | SaveLayout
     | ColorPlayers Bool
     | Find
     | Zoom Int
@@ -27,10 +30,20 @@ type Action
 view : { layout : Layout, arrangement : Layout.Arrangement, playerColors : Bool } -> Html Action
 view { layout, arrangement, playerColors } =
     let
-        choice ( one, title ) =
-            label [ class line ]
-                [ input [ type_ "radio", name "layout", class "radio radio-xs pointer-coarse:radio-md", checked (one == layout), on "change" (Decode.succeed (Arrange (Layout.choose one arrangement))) ] []
-                , text title
+        -- The present one can be chosen again: everything goes back to its place
+        choice title isNow action =
+            label [ class line, class "grow min-w-0" ]
+                [ input [ type_ "radio", name "layout", class "radio radio-xs pointer-coarse:radio-md", checked isNow, onClick action ] []
+                , span [ class "truncate max-w-48" ] [ text title ]
+                ]
+
+        standard ( one, title ) =
+            choice title (arrangement.custom == Nothing && one == layout) (ChooseLayout one)
+
+        custom saved =
+            div [ class "flex items-center" ]
+                [ choice saved.name (Maybe.map .name arrangement.custom == Just saved.name) (OpenLayout saved)
+                , button [ type_ "button", class "btn btn-ghost btn-xs pointer-coarse:btn-md", Html.Attributes.title "Delete", attribute "aria-label" ("Delete " ++ saved.name), onClick (DeleteLayout saved.name) ] [ text "✕" ]
                 ]
 
         switch title isOn change =
@@ -57,7 +70,11 @@ view { layout, arrangement, playerColors } =
                     (List.map (\percent -> button [ type_ "button", class "btn btn-xs pointer-coarse:btn-md", onClick (Zoom percent) ] [ text (String.fromInt percent ++ "%") ]) zooms)
                 ]
             , fieldset [ class "mt-2 max-md:hidden" ]
-                (legend [ class "font-bold opacity-70" ] [ text "Window Layout" ] :: List.map choice Layout.layouts)
+                (legend [ class "font-bold opacity-70" ] [ text "Window Layout" ]
+                    :: List.map standard Layout.layouts
+                    ++ List.map custom arrangement.saved
+                    ++ [ opening "Save..." SaveLayout ]
+                )
             , opening "Find..." Find
             , opening "Game Parameters..." ShowParameters
             , opening "Print Map" Print

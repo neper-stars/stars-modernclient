@@ -13,7 +13,7 @@ import Slots
 import Table
 import Templates
 import Test exposing (Test, describe, test)
-import Tiles
+import Tiles exposing (Panel(..))
 import Turn exposing (CargoKind(..), Product(..), Relation(..), ShipClass(..), TransportAction(..), Turn)
 import ZipOrders
 
@@ -74,7 +74,24 @@ suite =
                                 |> ZipOrders.update Slots.AcceptName
                                 |> ZipOrders.accept
                         , tiles = { fleet = first.tiles.fleet |> Tiles.toggle Tiles.Location, planet = first.tiles.planet |> Tiles.toggle Tiles.Status }
-                        , layout = { chosen = Just Layout.Small, toolbar = False, large = { width = 300, messages = 200, summary = 250 }, medium = { width = 500, messages = 180, summary = 130 } }
+                        , layout =
+                            let
+                                layout =
+                                    first.layout
+
+                                saved =
+                                    { name = "Mine", base = Layout.Large2, sizes = { width = 310, messages = 210, summary = 260, aside = 330, below = 220 }, places = { messages = BottomPanel, summary = RightPanel }, tiles = { fleet = first.tiles.fleet |> Tiles.send RightPanel Tiles.Location, planet = first.tiles.planet |> Tiles.send BottomPanel Tiles.Status } }
+                            in
+                            { layout
+                                | chosen = Just Layout.Small
+                                , places = Just { messages = RightPanel, summary = LeftPanel }
+                                , custom = Just { saved | name = "Changed" }
+                                , saved = [ saved ]
+                                , toolbar = False
+                                , large = { width = 300, messages = 200, summary = 250, aside = 320, below = 210 }
+                                , large2 = { width = 301, messages = 201, summary = 251, aside = 321, below = 211 }
+                                , medium = { width = 500, messages = 180, summary = 130, aside = 340, below = 230 }
+                            }
                         , reports =
                             { planets = { sort = { column = "Minerals", part = "Boranium", descending = True }, before = Just { column = "Cap", part = "", descending = False }, hidden = [ "Mine", "Fact" ] }
                             , fleets = Table.sortedBy "Mass"
@@ -96,6 +113,14 @@ suite =
                 [ "null", "[1]", "\"text\"", "{}" ]
                     |> List.map read
                     |> Expect.equal (List.repeat 4 { settings = first, games = [] })
+        , test "the layout of version 0.2.0, and a damaged one of the player" <|
+            \() ->
+                let
+                    layout =
+                        read """{"layout": {"chosen": "medium", "toolbar": false, "saved": [{"name": "Mine"}], "large": {"width": 300, "messages": 200, "summary": 250}, "medium": {"width": 500, "messages": 180, "summary": 130}}}""" |> .settings |> .layout
+                in
+                ( layout.chosen, layout.saved, layout.medium )
+                    |> Expect.equal ( Just Layout.Medium, [], { width = 500, messages = 180, summary = 130, aside = first.layout.medium.aside, below = 130 } )
         , test "a wrong value does not lose the others" <|
             \() ->
                 read """{"names": false, "view": "hologram", "scannerPercent": 0, "mineralScale": 3, "battleSpeed": 6, "classes": {"only": ["scout", "sorcerer"]}, "ships": 1, "games": [{"key": 3}]}"""

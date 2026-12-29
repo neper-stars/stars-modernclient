@@ -1,4 +1,4 @@
-module Diamond exposing (Config, Item, Msg, State, init, menuOf, subscriptions, update, view)
+module Diamond exposing (Config, Item, Msg, State, forRightButton, init, menu, menuOf, subscriptions, update, view)
 
 {-| The blue diamonds of the original (DrawDiamond in mineui.c): press, go to an entry of the menu, release. A click without
 moving leaves the menu open. Both buttons of the mouse do it here, and a finger.
@@ -6,7 +6,7 @@ moving leaves the menu open. Both buttons of the mouse do it here, and a finger.
 
 import Browser.Dom
 import Browser.Events
-import Html exposing (Html, button, div, span, text)
+import Html exposing (Attribute, Html, button, div, span, text)
 import Html.Attributes exposing (attribute, class, id, style, tabindex, title, type_)
 import Html.Events exposing (custom, on, preventDefaultOn)
 import Json.Decode as Decode exposing (Decoder)
@@ -128,10 +128,10 @@ subscriptions : State -> Sub Msg
 subscriptions state =
     case state of
         Open { name } ->
-            Decode.at [ "target", "id" ] Decode.string
+            Decode.field "target" (isInside (\one -> one == diamondId name || String.startsWith menuId one) 3)
                 |> Decode.andThen
-                    (\target ->
-                        if target == diamondId name || String.startsWith menuId target then
+                    (\inside ->
+                        if inside then
                             Decode.fail "in the menu"
 
                         else
@@ -141,6 +141,24 @@ subscriptions state =
 
         Closed ->
             Sub.none
+
+
+{-| Is this element such a one, or in one? It looks at some of its parents only.
+-}
+isInside : (String -> Bool) -> Int -> Decoder Bool
+isInside isWanted parents =
+    Decode.field "id" Decode.string
+        |> Decode.andThen
+            (\one ->
+                if isWanted one then
+                    Decode.succeed True
+
+                else if parents > 0 then
+                    Decode.oneOf [ Decode.field "parentElement" (isInside isWanted (parents - 1)), Decode.succeed False ]
+
+                else
+                    Decode.succeed False
+            )
 
 
 
@@ -203,18 +221,55 @@ menuOf config { name, place, look } shown groups =
             , noNativeMenu config
             ]
             shown
-        , case config.state of
-            Open open ->
-                case ( isOpen, open.place ) of
-                    ( True, Just element ) ->
-                        viewMenu config name element groups
-
-                    _ ->
-                        text ""
-
-            Closed ->
-                text ""
+        , menu config { name = name, label = name } groups
         ]
+
+
+{-| The menu alone, while it is open.
+-}
+menu : Config msg -> { name : String, label : String } -> List (List (Item msg)) -> Html msg
+menu config { name, label } groups =
+    case config.state of
+        Open open ->
+            case ( open.name == name, open.place ) of
+                ( True, Just element ) ->
+                    viewMenu config label element groups
+
+                _ ->
+                    text ""
+
+        Closed ->
+            text ""
+
+
+{-| For something that opens the menu of this name with the right button, or with the key for menus: the main button does
+something else.
+-}
+forRightButton : Config msg -> String -> List (Attribute msg)
+forRightButton config name =
+    let
+        ifButton isWanted decoder =
+            Decode.field "button" Decode.int
+                |> Decode.andThen
+                    (\number ->
+                        if isWanted number then
+                            decoder
+
+                        else
+                            Decode.fail "another button"
+                    )
+
+        press =
+            config.toMsg (Press name)
+    in
+    [ id (diamondId name)
+    , tabindex -1
+    , class "outline-none"
+    , on "pointerdown" (ifButton ((==) 2) (Decode.succeed press))
+
+    -- That of the mouse comes after the button, that opened it already
+    , preventDefaultOn "contextmenu" (Decode.oneOf [ ifButton ((==) 2) (Decode.succeed ( config.toMsg Ignored, True )), Decode.succeed ( press, True ) ])
+    ]
 
 
 diamond : Html msg

@@ -146,6 +146,7 @@ type Dialog
     | CargoDialog Cargo.State
     | ShipsDialog ShipTransfer.State
     | MergeDialog MergeFleets.State
+    | SaveLayoutDialog String
     | RenameDialog { fleet : Int, before : String, name : String }
     | ZipOrdersDialog ZipOrders.Editor
     | BattlePlansDialog BattlePlans.State
@@ -217,6 +218,9 @@ type Msg
     | ChangeTiles Tiles.Msg
     | Resized Float Float
     | Arrange Layout.Arrangement
+    | SendTile Tiles.Tile Tiles.Panel
+    | SendPane Layout.Pane Tiles.Panel
+    | AcceptLayoutName
     | ChangeBorder Layout.Msg
     | GoTo Messages.Target
     | Follow Messages.Target
@@ -477,7 +481,7 @@ update msg model =
                     model.settings
 
                 before =
-                    arrangementOf model settings.tiles
+                    arrangementOf model (Layout.tilesOf settings)
 
                 { arrangement, drag, cmd } =
                     Tiles.update change before model.drag
@@ -487,7 +491,7 @@ update msg model =
                         ( { model | drag = drag }, Cmd.none )
 
                     else
-                        save { model | drag = drag, settings = { settings | tiles = setArrangement model arrangement settings.tiles } }
+                        rearrange (setArrangement model arrangement settings) { model | drag = drag }
             in
             ( changed, Cmd.batch [ saving, Cmd.map ChangeTiles cmd ] )
 
@@ -499,11 +503,22 @@ update msg model =
             let
                 settings =
                     model.settings
-
-                ( saved, saving ) =
-                    save { model | settings = { settings | layout = layout } }
             in
-            update (MapMsg Map.measureAgain) saved |> Tuple.mapSecond (\measuring -> Cmd.batch [ saving, measuring ])
+            rearrange { settings | layout = layout } model
+
+        SendTile tile panel ->
+            rearrange (setArrangement model (arrangementOf model (Layout.tilesOf model.settings) |> Tiles.send panel tile) model.settings) model
+
+        SendPane pane panel ->
+            update (Arrange (Layout.send (Layout.now model.window model.settings.layout) pane panel model.settings.layout)) model
+
+        AcceptLayoutName ->
+            case model.dialog of
+                SaveLayoutDialog name ->
+                    rearrange (Layout.save (Layout.now model.window model.settings.layout) (String.trim name) model.settings) { model | dialog = NoDialog }
+
+                _ ->
+                    ( model, Cmd.none )
 
         ChangeBorder change ->
             let
@@ -511,7 +526,7 @@ update msg model =
                     model.settings
 
                 { arrangement, drag, cmd, isDone } =
-                    Layout.update panesId (Layout.now model.window settings.layout) change settings.layout model.border
+                    Layout.update panesId (Layout.now model.window settings.layout) change settings model.border
 
                 changed =
                     { model | border = drag, settings = { settings | layout = arrangement } }
@@ -945,6 +960,9 @@ update msg model =
                 RenameDialog renaming ->
                     ( { model | dialog = RenameDialog { renaming | name = name } }, Cmd.none )
 
+                SaveLayoutDialog _ ->
+                    ( { model | dialog = SaveLayoutDialog name }, Cmd.none )
+
                 _ ->
                     ( model, Cmd.none )
 
@@ -978,6 +996,18 @@ update msg model =
             case action of
                 ViewMenu.Arrange arrangement ->
                     update (Arrange arrangement) model
+
+                ViewMenu.ChooseLayout layout ->
+                    rearrange (Layout.choose layout settings) model
+
+                ViewMenu.OpenLayout saved ->
+                    update (Arrange (Layout.open saved settings.layout)) model
+
+                ViewMenu.DeleteLayout name ->
+                    update (Arrange (Layout.delete name settings.layout)) model
+
+                ViewMenu.SaveLayout ->
+                    ( { model | dialog = SaveLayoutDialog (settings.layout.custom |> Maybe.map .name |> Maybe.withDefault "") }, focusDialog )
 
                 ViewMenu.ColorPlayers wanted ->
                     save { model | settings = { settings | playerColors = wanted } }
@@ -1207,13 +1237,31 @@ arrangementOf model { planet, fleet } =
         planet
 
 
-setArrangement : Model -> Tiles.Arrangement -> Tiles.Arrangements -> Tiles.Arrangements
-setArrangement model arrangement tiles =
-    if isFleetCommanded model then
-        { tiles | fleet = arrangement }
+setArrangement : Model -> Tiles.Arrangement -> Settings -> Settings
+setArrangement model arrangement settings =
+    let
+        tiles =
+            Layout.tilesOf settings
+    in
+    Layout.setTiles
+        (if isFleetCommanded model then
+            { tiles | fleet = arrangement }
 
-    else
-        { tiles | planet = arrangement }
+         else
+            { tiles | planet = arrangement }
+        )
+        settings
+
+
+{-| The map can have another size then.
+-}
+rearrange : Settings -> Model -> ( Model, Cmd Msg )
+rearrange settings model =
+    let
+        ( saved, saving ) =
+            save { model | settings = settings }
+    in
+    update (MapMsg Map.measureAgain) saved |> Tuple.mapSecond (\measuring -> Cmd.batch [ saving, measuring ])
 
 
 isFleetCommanded : Model -> Bool
@@ -2092,6 +2140,9 @@ viewDialog model game =
         FindDialog state ->
             Find.view { change = ChangeFind, ok = AcceptFind, cancel = CloseDialog } state
 
+        SaveLayoutDialog name ->
+            Rename.view { title = "Save Window Layout", change = ChangeName, ok = AcceptLayoutName, cancel = CloseDialog } name
+
         RenameDialog { name } ->
             Rename.view { title = "Rename Fleet", change = ChangeName, ok = AcceptDialog, cancel = CloseDialog } name
 
@@ -2173,11 +2224,59 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
         layout =
             Layout.now model.window settings.layout
 
+        places =
+            Layout.geometry layout settings
+
+        arrangement =
+            arrangementOf model (Layout.tilesOf settings)
+
+        -- A phone has no panels
+        isWide =
+            model.window.width >= 768
+
         border one =
-            Html.map ChangeBorder (Layout.viewBorder layout settings.layout one)
+            Html.map ChangeBorder (Layout.viewBorder layout settings.layout places one)
+
+        tileMenu tile =
+            "panel of " ++ Tiles.name tile
+
+        panels present sendTo =
+            [ List.map (\( panel, name ) -> { name = name, isNow = Just (panel == present), msg = sendTo panel })
+                [ ( Tiles.LeftPanel, "Send to Left Panel" ), ( Tiles.RightPanel, "Send to Right Panel" ), ( Tiles.BottomPanel, "Send to Bottom Panel" ) ]
+            ]
+
+        viewPane element name look pane present content =
+            element (class look :: class "bg-base-200 flex" :: Layout.part (Layout.PaneOf pane) places)
+                [ div [ class "max-md:hidden shrink-0 bg-base-300 border-r border-base-content/25" ]
+                    [ Diamond.menuOf (diamondOf model) { name = "Move " ++ name, place = "", look = "w-4 text-sm opacity-50 hover:opacity-100 focus-visible:opacity-100" } [ text "⠿" ] (panels present (SendPane pane)) ]
+                , div [ class "grow min-w-0 p-2" ] [ content ]
+                ]
+
+        paneOf =
+            Layout.placesOf layout settings.layout
+
+        viewTiles look panel =
+            div (class look :: class "bg-base-200 p-1" :: Layout.part (Layout.TilesIn panel) places)
+                [ Map.commanded map |> Maybe.map (\object -> viewCommand model game layout tileHandle object panel) |> Maybe.withDefault (text "") ]
+
+        tileHandle tile =
+            if isWide then
+                Diamond.forRightButton (diamondOf model) (tileMenu tile)
+
+            else
+                []
+
+        viewWhole panel =
+            div
+                (id (Tiles.panelId panel)
+                    :: class "max-md:hidden pointer-events-none z-10"
+                    :: classList [ ( "ring-2 ring-inset ring-primary", Tiles.targetPanel model.drag == Just panel && Tiles.panelOf (model.drag |> Maybe.map .tile |> Maybe.withDefault Tiles.Identity) arrangement /= panel ) ]
+                    :: Layout.part (Layout.Whole panel) places
+                )
+                []
     in
-    main_ (id panesId :: class "grow min-h-0 max-md:flex max-md:flex-col" :: Layout.attributes layout settings.layout)
-        [ div [ class "layout-toolbar" ]
+    main_ (id panesId :: class "grow min-h-0 max-md:flex max-md:flex-col" :: Layout.attributes places)
+        [ div (class "layout-toolbar" :: Layout.part Layout.Toolbar places)
             [ if settings.layout.toolbar then
                 -- Lazy, or a movement of the mouse on the map erases what the player types in a field
                 Html.map SetSettings (Html.Lazy.lazy2 Toolbar.view turn.designs settings)
@@ -2185,7 +2284,7 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
               else
                 text ""
             ]
-        , div [ class "layout-map max-md:grow min-h-0 flex flex-col" ]
+        , div (class "layout-map max-md:grow min-h-0 flex flex-col" :: Layout.part Layout.Map places)
             [ div [ class "grow min-h-0 relative" ] [ div [ class "absolute inset-0" ] [ Html.map MapMsg (Map.view settings shown waypoint map) ] ]
             , div [ class "shrink-0 max-md:hidden" ]
                 [ StatusBar.view turn
@@ -2197,11 +2296,11 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                 ]
             ]
         , div [ class "max-md:h-2/5 max-md:shrink-0 max-md:overflow-y-auto max-md:flex max-md:flex-col md:contents bg-base-200" ]
-            [ div [ class "layout-messages bg-base-200 p-2" ]
-                [ if game.writing.isOpen && canWrite model game then
+            [ viewPane div "Messages" "layout-messages" Layout.Messages paneOf.messages <|
+                if game.writing.isOpen && canWrite model game then
                     Letters.view Write (Messages.envelope True (Write Letters.Done)) turn (Draft.letters game.draft) game.writing
 
-                  else
+                else
                     Messages.view
                         { move = MoveMessage
                         , showAll = ShowAllMessages
@@ -2216,53 +2315,63 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                         }
                         turn
                         messages
-                ]
-            , aside [ class "layout-summary bg-base-200 p-2" ]
-                [ case Map.selected map of
+            , viewPane aside "Summary" "layout-summary" Layout.Summary paneOf.summary <|
+                case Map.selected map of
                     Just object ->
                         Summary.view { select = Select, explain = Explain, detonate = ifOrders model game (Order.Detonate >> Give), setScale = \amount -> SetSettings { settings | mineralScale = amount }, diamond = diamondOf model } settings.mineralScale turn object
 
                     Nothing ->
                         p [ class "font-bold" ] [ text (Turn.playerName turn turn.player) ]
-                ]
-            , div [ class "layout-command bg-base-200 p-1" ]
-                [ case Map.commanded map of
-                    Just object ->
-                        let
-                            present =
-                                game.fueling |> Maybe.map (\state -> Cargo.shown state turn) |> Maybe.withDefault turn
-
-                            ( previous, next ) =
-                                Report.neighbours settings.zipOrders turn settings.reports object
-                        in
-                        Command.view
-                            { tiles = { arrangement = arrangementOf model settings.tiles, drag = model.drag, toMsg = ChangeTiles }
-                            , small = Layout.isSmall layout
-                            , other = game.other
-                            , chooseOther = ChooseOther
-                            , mode = model.mode
-                            , setMode = SetMode
-                            , diamond = diamondOf model
-                            , select = SelectAndReveal
-                            , explain = Explain
-                            , selectWaypoint = SelectWaypoint
-                            , previous = previous
-                            , next = next
-                            , starbases = Report.starbases turn object
-                            , waypoint = waypoint
-                            , production = ifOrders model game { change = OpenProduction, clear = \planet -> Give (Order.ChangeQueue planet.id []), packets = \planet target -> EditPlanet planet.id (SetPacketTarget target) }
-                            , route = commandedFleet game |> Maybe.andThen (\{ number } -> ifOrders model game { edit = EditRoute number, zipOrders = ZipOrders.all settings.zipOrders, customize = OpenZipOrders })
-                            , fleets = ifOrders model game { cargo = OpenCargo, jettison = OpenJettison, hold = openingHold turn, fuel = { pull = PullFuel, end = GiveFuel }, gift = OpenGift, ships = OpenShips, splitAll = SplitAll, merge = OpenMerge, rename = OpenRename, battlePlan = \{ number } plan -> Give (Order.UseBattlePlan { fleet = number, plan = plan }), battlePlans = .number >> Just >> OpenBattlePlans }
-                            }
-                            present
-                            (Object.refresh present object |> Maybe.withDefault object)
-
-                    Nothing ->
-                        text ""
-                ]
+            , viewTiles "layout-command" Tiles.LeftPanel
+            , viewTiles "layout-aside" Tiles.RightPanel
+            , viewTiles "layout-below" Tiles.BottomPanel
             ]
+        , viewWhole Tiles.LeftPanel
+        , viewWhole Tiles.RightPanel
+        , viewWhole Tiles.BottomPanel
         , border Layout.Beside
+        , border Layout.BesideAside
         , border Layout.OverMessages
         , border Layout.OverSummary
+        , border Layout.OverBelow
+        , div [] (List.map (\tile -> Diamond.menu (diamondOf model) { name = tileMenu tile, label = "Panel" } (panels (Tiles.panelOf tile arrangement) (SendTile tile))) (Tiles.tilesOf arrangement))
+        , Html.map ChangeTiles (Tiles.viewCover model.drag)
         , Html.map ChangeBorder (Layout.viewCover model.border)
         ]
+
+
+{-| The tiles of one of the panels.
+-}
+viewCommand : Model -> Game -> Layout.Layout -> (Tiles.Tile -> List (Html.Attribute Msg)) -> Object -> Tiles.Panel -> Html Msg
+viewCommand model ({ turn, waypoint } as game) layout handle object =
+    let
+        settings =
+            model.settings
+
+        present =
+            game.fueling |> Maybe.map (\state -> Cargo.shown state turn) |> Maybe.withDefault turn
+
+        ( previous, next ) =
+            Report.neighbours settings.zipOrders turn settings.reports object
+    in
+    Command.view
+        { tiles = { arrangement = arrangementOf model (Layout.tilesOf settings), drag = model.drag, toMsg = ChangeTiles, handle = handle }
+        , small = Layout.isSmall layout
+        , other = game.other
+        , chooseOther = ChooseOther
+        , mode = model.mode
+        , setMode = SetMode
+        , diamond = diamondOf model
+        , select = SelectAndReveal
+        , explain = Explain
+        , selectWaypoint = SelectWaypoint
+        , previous = previous
+        , next = next
+        , starbases = Report.starbases turn object
+        , waypoint = waypoint
+        , production = ifOrders model game { change = OpenProduction, clear = \planet -> Give (Order.ChangeQueue planet.id []), packets = \planet target -> EditPlanet planet.id (SetPacketTarget target) }
+        , route = commandedFleet game |> Maybe.andThen (\{ number } -> ifOrders model game { edit = EditRoute number, zipOrders = ZipOrders.all settings.zipOrders, customize = OpenZipOrders })
+        , fleets = ifOrders model game { cargo = OpenCargo, jettison = OpenJettison, hold = openingHold turn, fuel = { pull = PullFuel, end = GiveFuel }, gift = OpenGift, ships = OpenShips, splitAll = SplitAll, merge = OpenMerge, rename = OpenRename, battlePlan = \{ number } plan -> Give (Order.UseBattlePlan { fleet = number, plan = plan }), battlePlans = .number >> Just >> OpenBattlePlans }
+        }
+        present
+        (Object.refresh present object |> Maybe.withDefault object)

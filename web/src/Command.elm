@@ -30,7 +30,7 @@ the shorter tiles of small screens.
 type alias Config msg =
     { select : Object -> msg
     , explain : Explain.Shown -> msg
-    , tiles : { arrangement : Tiles.Arrangement, drag : Maybe Tiles.Drag, toMsg : Tiles.Msg -> msg }
+    , tiles : { arrangement : Tiles.Arrangement, drag : Maybe Tiles.Drag, toMsg : Tiles.Msg -> msg, handle : Tile -> List (Html.Attribute msg) }
     , small : Bool
     , other : Maybe Object
     , chooseOther : Object -> msg
@@ -61,11 +61,25 @@ type alias Config msg =
     }
 
 
-view : Config msg -> Turn -> Object -> Html msg
-view config turn object =
-    section [ attribute "aria-label" "Command pane" ]
-        [ Tiles.view config.tiles.toMsg
-            config.tiles.drag
+{-| The tiles that the player has in one of the panels.
+-}
+view : Config msg -> Turn -> Object -> Tiles.Panel -> Html msg
+view config turn object panel =
+    section
+        [ attribute "aria-label"
+            (case panel of
+                Tiles.LeftPanel ->
+                    "Command pane"
+
+                Tiles.RightPanel ->
+                    "Right panel"
+
+                Tiles.BottomPanel ->
+                    "Bottom panel"
+            )
+        ]
+        [ Tiles.view { toMsg = config.tiles.toMsg, drag = config.tiles.drag, handle = config.tiles.handle }
+            panel
             config.tiles.arrangement
             (case object of
                 Object.Planet planet ->
