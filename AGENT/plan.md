@@ -18,9 +18,9 @@ Agreed with the user on 2026-12-29. The steps are done in this order; tick them 
 The user releases, in this order. Never push nor release for them.
 
 - [x] houston v0.15.0 (2026-12-29)
-- [x] client v0.3.0 (2026-12-29)
-- [ ] neper v0.15.0, ready since 2026-12-29: the version of the client in `go.mod` and its checksum in `webclient/client.sha256`, together
-- astrum has nothing to release: v0.15.0 is current
+- [x] client v0.3.0, then v0.4.0 (2026-12-29)
+- [ ] neper v0.15.0, ready since 2026-12-29, with the client v0.4.0: the version of the client in `go.mod` and its checksum in `webclient/client.sha256`, together
+- [x] astrum v0.16.0 (2026-12-29)
 
 ## 2. neper ready for real games
 
