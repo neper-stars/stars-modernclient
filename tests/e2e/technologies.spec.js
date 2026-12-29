@@ -28,28 +28,24 @@ test("the technology browser", async ({ page }) => {
   await page.getByRole("button", { name: "Missile Battery" }).click();
   const popup = page.getByRole("dialog", { name: "Missile Battery" });
   await expect(popup).toContainText("Cost: 718");
-  // The numbers are there on demand
-  await expect(popup.getByRole("table")).toHaveCount(0);
+  // The curves of the original, and the numbers of the points nearest to the mouse
+  const plot = popup.getByRole("group", { name: "Shield Coverage vs. Defense Quan" });
+  await expect(plot.locator("polyline")).toHaveCount(2);
+  const columns = plot.locator(".plot-column");
+  const visible = () => columns.evaluateAll((all) => all.filter((one) => getComputedStyle(one.lastElementChild).opacity === "1").map((one) => one.getAttribute("aria-label")));
   if (process.env.SHOTS) await popup.screenshot({ path: `${process.env.SHOTS}/defense-${test.info().project.name}.png` });
-  const numbers = popup.getByText("Numbers", { exact: true });
-  await numbers.click();
-  await expect(popup.getByRole("table")).toBeVisible();
-  await numbers.press("Enter");
-  await expect(popup.getByRole("table")).toHaveCount(0);
-  await numbers.press("Enter");
-  await expect(popup.getByRole("row", { name: /^100/ }).locator("td")).toHaveText(["86.73%", "63.39%"]);
-  // The curves of the original, from no defense to 100 of them, go through the numbers of the table
-  const curves = popup.getByRole("img", { name: "Shield Coverage vs. Defense Quan" }).locator("polyline");
-  await expect(curves).toHaveCount(2);
-  const heights = await curves.evaluateAll((all) => all.map(({ points }) => [points.length, points[0].y, points[20].y, points[100].y]));
-  const shares = async (name) => (await popup.getByRole("row", { name }).locator("td").allTextContents()).map((share) => parseFloat(share) / 100);
-  const [at20, at100] = [await shares(/^20/), await shares(/^100/)];
-  for (const [index, [count, none, some, most]] of heights.entries()) {
-    expect([count, none]).toEqual([101, 150]);
-    expect(some).toBeCloseTo(150 - 140 * at20[index], 1);
-    expect(most).toBeCloseTo(150 - 140 * at100[index], 1);
+  expect(await visible()).toEqual([]);
+  // In the units of the drawing
+  const { x, y, width } = await plot.boundingBox();
+  const over = (defenses, height) => [x + ((36 + 2.7 * defenses) * width) / 324, y + ((14 + height) * width) / 324];
+  for (const [defenses, height, numbers] of [[63, 40, "60: Standard 70.24%, Smart 45.28%"], [22, 120, "20: Standard 33.23%, Smart 18.20%"], [99, 100, "100: Standard 86.73%, Smart 63.39%"]]) {
+    await page.mouse.move(...over(defenses, height));
+    await expect.poll(visible).toEqual([numbers]);
+    if (process.env.SHOTS) await popup.screenshot({ path: `${process.env.SHOTS}/defense-${defenses}-${test.info().project.name}.png` });
   }
-  if (process.env.SHOTS) await popup.screenshot({ path: `${process.env.SHOTS}/defense-open-${test.info().project.name}.png` });
+  // A click there, as a tap on a touch screen, does not close the popup
+  await page.mouse.click(...over(40, 80));
+  await expect.poll(visible).toEqual(["40: Standard 55.42%, Smart 33.10%"]);
   await page.keyboard.press("Escape");
   await expect(popup).toHaveCount(0);
   await expect(page.getByText("Expected Research Benefits")).toBeVisible();

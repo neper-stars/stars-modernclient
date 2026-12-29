@@ -145,3 +145,13 @@
     visibility: visible;
   }
 }
+
+/* The points of a plot nearest to the mouse */
+.plot-values {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.plot-column:hover > .plot-values {
+  opacity: 1;
+}

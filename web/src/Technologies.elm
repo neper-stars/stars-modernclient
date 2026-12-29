@@ -341,38 +341,22 @@ viewFuel { fuel, safeWarp } =
 
 viewCoverage : Technology -> Html msg
 viewCoverage { coverage } =
-    let
-        heading name =
-            th [ scope "col", class "text-right" ] [ text name ]
+    case coverage of
+        [] ->
+            text ""
 
-        row { defenses, standard, smart } =
-            tr []
-                [ th [ scope "row", class "font-normal text-right" ] [ text (String.fromInt defenses) ]
-                , td [ class "text-right" ] [ text (Format.coverage standard) ]
-                , td [ class "text-right" ] [ text (Format.coverage smart) ]
+        first :: _ ->
+            div [ class "sm:max-w-96" ]
+                [ h3 [ class "opacity-70" ] [ text "Shield Coverage vs. Defense Quan" ]
+                , viewCurves first
                 ]
-    in
-    if List.isEmpty coverage then
-        text ""
-
-    else
-        div [ class "sm:max-w-80" ]
-            [ h3 [ class "opacity-70" ] [ text "Shield Coverage vs. Defense Quan" ]
-            , viewCurves coverage
-            , Html.details []
-                [ Html.summary [ class "cursor-pointer w-fit opacity-70 hover:opacity-100" ] [ text "Numbers" ]
-                , table [ class "table table-xs" ]
-                    [ thead [] [ tr [] [ heading "Num", heading "Standard", heading "Smart" ] ]
-                    , tbody [] (List.map row coverage)
-                    ]
-                ]
-            ]
 
 
-{-| The part of the bombs that 0 to 100 defenses stop, as the original draws it. The numbers are folded under it.
+{-| The part of the bombs that 0 to 100 defenses stop, as the original draws it. The mouse shows the numbers of the nearest
+points, one on each curve: the browser finds them, with a column around each quantity.
 -}
-viewCurves : List Coverage -> Html msg
-viewCurves coverage =
+viewCurves : Coverage -> Html msg
+viewCurves known =
     let
         ( left, bottom ) =
             ( 36, 150 )
@@ -389,9 +373,6 @@ viewCurves coverage =
         label anchor atX atY content =
             Svg.text_ [ Svg.x (px atX), Svg.y (px atY), Svg.textAnchor anchor, Svg.fill "currentColor", Svg.fontSize "10" ] [ Svg.text content ]
 
-        steps =
-            [ 20, 40, 60, 80, 100 ]
-
         percent value =
             [ line left (y (toFloat value / 100)) (left + 5) (y (toFloat value / 100))
             , label "end" (left - 4) (y (toFloat value / 100) + 3.5) (String.fromInt value ++ "%")
@@ -402,7 +383,12 @@ viewCurves coverage =
             , label "middle" (x value) (bottom + 13) (String.fromInt value)
             ]
 
-        curve color share =
+        series =
+            [ { name = "Standard", color = "#7f8dff", share = stopped known.defenses known.standard }
+            , { name = "Smart", color = "#f0605f", share = stopped known.defenses known.smart }
+            ]
+
+        curve { color, share } =
             Svg.polyline
                 [ Svg.points (List.range 0 100 |> List.map (\defenses -> px (x defenses) ++ "," ++ px (y (share defenses))) |> String.join " ")
                 , Svg.fill "none"
@@ -412,32 +398,88 @@ viewCurves coverage =
                 ]
                 []
 
-        named color name atY =
-            [ Svg.line [ Svg.x1 "240", Svg.x2 "254", Svg.y1 (px (atY - 3.5)), Svg.y2 (px (atY - 3.5)), Svg.stroke color, Svg.strokeWidth "2" ] []
-            , label "start" 259 atY name
-            ]
+        swatch color atX atY =
+            Svg.line [ Svg.x1 (px atX), Svg.x2 (px (atX + 12)), Svg.y1 (px (atY - 3.5)), Svg.y2 (px (atY - 3.5)), Svg.stroke color, Svg.strokeWidth "2" ] []
 
-        curves : List (Svg msg)
-        curves =
-            case coverage of
-                first :: _ ->
-                    [ curve standardColor (stopped first.defenses first.standard)
-                    , curve smartColor (stopped first.defenses first.smart)
+        legend index { name, color } =
+            [ swatch color (200 + 66 * toFloat index) -2, label "start" (216 + 66 * toFloat index) -2 name ]
+
+        dot radius defenses { color, share } =
+            Svg.circle [ Svg.cx (px (x defenses)), Svg.cy (px (y (share defenses))), Svg.r radius, Svg.fill color ] []
+
+        shown defenses { share } =
+            Format.coverage (share defenses)
+
+        -- Beside the points, on the side that has room for it
+        values defenses =
+            let
+                boxX =
+                    if defenses > 50 then
+                        x defenses - 122
+
+                    else
+                        x defenses + 8
+
+                row index one =
+                    let
+                        atY =
+                            bottom - 25 + 13 * toFloat index
+                    in
+                    [ swatch one.color (boxX + 6) atY
+                    , label "start" (boxX + 22) atY one.name
+                    , label "end" (boxX + 108) atY (shown defenses one)
                     ]
+            in
+            Svg.rect [ Svg.x (px boxX), Svg.y (px (bottom - 52)), Svg.width "114", Svg.height "46", Svg.rx "3", Svg.class "fill-base-300 stroke-base-content/40" ] []
+                :: label "start" (boxX + 6) (bottom - 39) ("Num " ++ String.fromInt defenses)
+                :: List.concat (List.indexedMap row series)
 
-                [] ->
+        column defenses =
+            let
+                from =
+                    if defenses == 10 then
+                        left
+
+                    else
+                        x (defenses - 5)
+            in
+            Svg.g
+                [ Svg.class "plot-column"
+                , attribute "role" "img"
+                , attribute "aria-label" (String.fromInt defenses ++ ": " ++ String.join ", " (List.map (\one -> one.name ++ " " ++ shown defenses one) series))
+                ]
+                [ Svg.rect
+                    [ Svg.x (px from)
+                    , Svg.y (px (y 1))
+                    , Svg.width (px (x (defenses + 5) - from))
+                    , Svg.height (px (bottom - y 1))
+                    , Svg.fill "transparent"
+                    , attribute "data-stays" ""
+                    ]
                     []
+                , Svg.g [ Svg.class "plot-values" ]
+                    (line (x defenses) (y 1) (x defenses) bottom :: List.map (dot "4.5" defenses) series ++ values defenses)
+                ]
+
+        quantities =
+            List.range 1 10 |> List.map ((*) 10)
+
+        steps =
+            [ 20, 40, 60, 80, 100 ]
+
+        parts : List (Svg msg)
+        parts =
+            List.concat
+                [ [ line left (y 1) left bottom, line left bottom (x 100) bottom, label "end" (left - 8) (bottom + 13) "Num" ]
+                , label "middle" left (bottom + 13) "0" :: List.concatMap quantity steps
+                , List.concatMap percent steps
+                , List.concat (List.indexedMap legend series)
+                , List.map curve series
+                , List.concatMap (\defenses -> List.map (dot "2.5" defenses) series) quantities
+                , List.map column quantities
+                ]
     in
-    Svg.svg [ Svg.viewBox "0 0 320 166", Svg.class "w-full my-2", attribute "role" "img", attribute "aria-label" "Shield Coverage vs. Defense Quan" ]
-        (List.concat
-            [ [ line left (y 1) left bottom, line left bottom (x 100) bottom, label "end" (left - 8) (bottom + 13) "Num" ]
-            , label "middle" left (bottom + 13) "0" :: List.concatMap quantity steps
-            , List.concatMap percent steps
-            , curves
-            , named standardColor "Standard" (bottom - 20)
-            , named smartColor "Smart" (bottom - 8)
-            ]
-        )
+    Svg.svg [ Svg.viewBox "0 -14 324 180", Svg.class "w-full my-2", attribute "role" "group", attribute "aria-label" "Shield Coverage vs. Defense Quan" ] parts
 
 
 {-| Each defense lets the same part of the bombs through: what a number of them stops tells it for any other number.
@@ -445,16 +487,6 @@ viewCurves coverage =
 stopped : Int -> Float -> Int -> Float
 stopped known share defenses =
     1 - (1 - share) ^ (toFloat defenses / toFloat known)
-
-
-standardColor : String
-standardColor =
-    "#7f8dff"
-
-
-smartColor : String
-smartColor =
-    "#f0605f"
 
 
 px : Float -> String

@@ -90,7 +90,7 @@ view : msg -> { width : Float, height : Float } -> Turn -> Shown -> Html msg
 view close window turn { subject, place } =
     case content turn subject of
         Just { title, isWide, parts } ->
-            div [ class "fixed inset-0 z-[60] flex items-center justify-center p-2", on "click" (unlessUnfolding close) ]
+            div [ class "fixed inset-0 z-[60] flex items-center justify-center p-2", on "click" (unlessStaying close) ]
                 [ div
                     ([ id "explanation"
                      , tabindex -1
@@ -127,29 +127,26 @@ closing close =
     Decode.field "key" Decode.string
         |> Decode.andThen
             (\key ->
-                if key == "Escape" then
+                if List.member key [ "Escape", "Enter", " " ] then
                     Decode.succeed ( close, True )
-
-                else if List.member key [ "Enter", " " ] then
-                    unlessUnfolding ( close, True )
 
                 else
                     Decode.fail "another key"
             )
 
 
-{-| Everything closes it, but what folds and unfolds a part of it.
+{-| A click anywhere closes it, but on what answers to the mouse: on a touch screen, a tap there shows its numbers.
 -}
-unlessUnfolding : a -> Decode.Decoder a
-unlessUnfolding result =
-    Decode.at [ "target", "localName" ] Decode.string
+unlessStaying : msg -> Decode.Decoder msg
+unlessStaying close =
+    Decode.maybe (Decode.at [ "target", "dataset", "stays" ] Decode.string)
         |> Decode.andThen
-            (\name ->
-                if name == "summary" then
-                    Decode.fail "it stays"
+            (\stays ->
+                if stays == Nothing then
+                    Decode.succeed close
 
                 else
-                    Decode.succeed result
+                    Decode.fail "it stays"
             )
 
 
