@@ -286,7 +286,7 @@ viewRequired turn technology =
             [ text
                 (case technology.research of
                     Nothing ->
-                        "UnAvail"
+                        "Unavailable"
 
                     Just 0 ->
                         "Available"

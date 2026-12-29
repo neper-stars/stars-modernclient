@@ -15,7 +15,7 @@ test("the technology browser", async ({ page }) => {
 
   await page.getByLabel("Technology category").selectOption("Engines");
   await expect(shown.getByRole("heading", { level: 2 })).toHaveText("Settler's Delight");
-  await expect(shown).toContainText("UnAvail");
+  await expect(shown).toContainText("Unavailable");
   await page.getByLabel("Show Only Available Technology").check();
   await expect(shown.getByRole("heading", { level: 2 })).toHaveText("Quick Jump 5");
   await expect(shown.getByRole("row", { name: /^7/ })).toContainText("500%");
