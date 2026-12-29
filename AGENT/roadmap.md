@@ -41,7 +41,7 @@ The files of the original game were then separated from the rest, before writing
       fleet of others was and will be, for five years.
 - [x] Keys of the original for what exists: views (1 to 6), switches (7, 8, 9, 0, Shift+0), zoom (+ and -), V, F.
       Shift with the arrows moves the map (ours).
-- [ ] The other keys: step 4 of interface.md. Those of the messages, Delete, F4, F6 and F7 are done.
+- [x] The other keys: step 4 of interface.md. Those of the messages, Delete, F4, F6 and F7 are done.
 - [x] One finger moves, two fingers zoom, a tap selects. On phones, the summary is under the map.
 - [x] Right-click on the map (2026-12-28): the menu of the original, with the planet, the fleets and the rest of the place.
       Press, go to an object and release; or click, then click the object. A finger that stays opens it too, as in craig-stars. It was forgotten in this plan.
@@ -50,7 +50,7 @@ The files of the original game were then separated from the rest, before writing
 - [x] A compass (2026-12-29), asked by the user, neither in the original nor in craig-stars: the button "Measure Distance" of
       the map. A click puts the center, the next one the radius. The circles (`Map.Circle`) stay on the map, and are saved for
       each game with its settings. With the tool, a click on the line of a circle chooses it: name, color, delete.
-- [ ] The menu of the original on the titles of reports: step 6 of interface.md. Its other menus have an equivalent.
+- [x] The menu of the original on the titles of reports: step 6 of interface.md. Its other menus have an equivalent.
 - [ ] Try on a real phone: only tested with simulated touches.
 - [x] Our own packets scan around them, for the race of the packets (`scan.c`, radius (warp + 4)²).
 - [x] Speed with a huge game, in WebKitGTK: 60 frames per second (assessment.md).
@@ -190,7 +190,9 @@ players of astrum. A manager creates and runs this game from a browser too.
 
 ## Phase 6: comfort (M)
 
-- [ ] What the interface of the original has and ours not: [interface.md](interface.md), 7 steps.
+What comes next is in [plan.md](plan.md).
+
+- [x] What the interface of the original has and ours not: [interface.md](interface.md), 7 steps.
 - [ ] Phones, accessibility, translations.
 
 ## Later, maybe

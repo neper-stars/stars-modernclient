@@ -21,7 +21,8 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
 | [porting.md](porting.md) | What to take from craig-stars, screen by screen, and what to leave |
 | [lobby.md](lobby.md) | Everything around the turns in neper: astrum's interface in the browser |
 | [roadmap.md](roadmap.md) | Phases, each with its exit criteria |
-| [interface.md](interface.md) | **Current plan**: what the interface of the original has and ours not, step by step |
+| [plan.md](plan.md) | **Current plan**: releases, neper ready for real games, stars-bot, tycho. Follow it in order and tick what is done |
+| [interface.md](interface.md) | What the interface of the original had and ours not, step by step. Done |
 | [requests.md](requests.md) | Changes needed in houston, neper and astrum |
 
 ## Status
@@ -64,6 +65,7 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   dumps, keys) and parts dragged in the designer. The dumps (`Dump.elm`) are identical to those of `stars-host` for the 21 test
   turns that it opens. Printing and downloads are not tested in the window of astrum. What a player has is named with the singular
   of the race (`Turn.ownerName`), as in the original.
+- 2026-12-29: houston v0.15.0 is released and the client uses it. The user agreed on what comes next: [plan.md](plan.md).
 
 ## Decisions
 
