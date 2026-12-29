@@ -54,5 +54,5 @@ shortcuts =
     , ( [ "q" ], "Production of the planet" )
     , ( [ "r" ], "Rename the fleet" )
     , ( [ ",", "." ], "Warp speed of the fleet to the waypoint: one less, one more" )
-    , ( [ "Delete", "Backspace" ], "Delete the selected waypoint" )
+    , ( [ "Delete", "Backspace" ], "Delete the selected waypoint, or the selected circle" )
     ]

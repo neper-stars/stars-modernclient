@@ -153,15 +153,66 @@ test("the compass draws a circle, with its radius", async ({ page }) => {
   await page.getByRole("button", { name: "Zoom in" }).click();
   await expect.poll(async () => Number(await compass.locator("circle").last().getAttribute("r"))).toBeCloseTo(111.21 * scale * 1.5, 0);
 
-  // Nothing was selected. A third click begins again, and Escape ends it
+  // Escape puts the compass away, but not the circle, and the map is as before
   await expect(summary).toBeHidden();
   await click(1289, 1239);
-  await expect(compass).toHaveText("");
+  await expect(compass.locator("circle")).toHaveCount(3);
   await page.keyboard.press("Escape");
-  await expect(compass).toHaveCount(0);
+  await expect(compass.locator("circle")).toHaveCount(2);
   await expect(tool).toHaveAttribute("aria-pressed", "false");
   await click(1289, 1239);
   await expect(summary).toHaveText(/Gates/);
+});
+
+test("circles have a name and a color, stay for the next time, and can be deleted", async ({ page }) => {
+  let { map, place, click } = await open(page);
+  const tool = page.getByRole("button", { name: "Measure Distance" });
+  const circles = page.getByTestId("compass").locator("g");
+  const panel = page.getByRole("form", { name: "Circle" });
+  await tool.click();
+  await click(1289, 1239);
+  await expect(panel).toHaveCount(0);
+  await click(1201, 1307);
+  await panel.getByLabel("Name").fill("Scanner of Gates");
+  await panel.getByRole("radio", { name: "Blue" }).check();
+  await expect(circles.first()).toHaveText("111.21 l.y.Scanner of Gates");
+  await expect(circles.first().locator("line")).toHaveAttribute("stroke", "#55b4ff");
+
+  // Another one
+  await click(1201, 1307);
+  await expect(panel).toHaveCount(0);
+  await click(1260, 1307);
+  await expect(circles).toHaveCount(2);
+  await panel.getByLabel("Name").fill("Second");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/circles-${test.info().project.name}.png` });
+  await panel.getByLabel("Name").press("Enter");
+  await expect(panel).toHaveCount(0);
+
+  // Without the tool there is nothing to change. After opening the game again, they are there
+  await tool.click();
+  await expect(circles).toHaveCount(2);
+  ({ map, place, click } = await open(page));
+  await expect(circles).toHaveText(["111.21 l.y.Scanner of Gates", "59.00 l.y.Second"]);
+
+  // A click on the line chooses the circle: under Gates, where nothing else is
+  await tool.click();
+  const under = { x: 1289, y: Math.round(1239 - 111.21) };
+  await map.hover({ position: await place(under.x, under.y) });
+  await expect.poll(() => map.evaluate((node) => getComputedStyle(node).cursor)).toBe("pointer");
+  await click(under.x, under.y);
+  await expect(panel.getByLabel("Name")).toHaveValue("Scanner of Gates");
+  await expect(panel.getByRole("radio", { name: "Blue" })).toBeChecked();
+  await panel.getByRole("button", { name: "Delete" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(circles).toHaveText(["59.00 l.y.Second"]);
+
+  // The key too
+  await click(1201 - 59, 1307);
+  await expect(panel.getByLabel("Name")).toHaveValue("Second");
+  await page.keyboard.press("Delete");
+  await expect(circles).toHaveCount(0);
+  await open(page);
+  await expect(circles).toHaveCount(0);
 });
 
 test.describe("on a phone", () => {

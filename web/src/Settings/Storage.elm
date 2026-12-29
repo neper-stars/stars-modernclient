@@ -1,7 +1,7 @@
 module Settings.Storage exposing (Saved, decode, encode, open, remember)
 
 {-| The settings as JSON, to find them again next time, and what is only for a game: the chosen designs, the
-place of the map, and the production templates.
+place of the map, its circles, and the production templates.
 
 What cannot be read gets its first value, alone: the settings of an older or newer version of the client are still
 good for the rest.
@@ -13,6 +13,7 @@ import Dict exposing (Dict)
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
 import Layout
+import Map.Circle as Circle exposing (Circle)
 import Map.Viewport exposing (Place)
 import Report
 import Settings exposing (Settings, View(..))
@@ -37,6 +38,7 @@ type alias Game =
     , place : Maybe Place
     , filters : Dict Int Bool
     , templates : Templates
+    , circles : List Circle
     }
 
 
@@ -47,21 +49,21 @@ keyOf turn =
     turn.id ++ "/" ++ String.fromInt turn.player
 
 
-{-| The settings for a game, where its map was, the filters of its messages, and its templates.
+{-| The settings for a game, where its map was, the filters of its messages, its templates, and the circles of its map.
 -}
-open : Turn -> Saved -> { settings : Settings, place : Maybe Place, filters : Dict Int Bool, templates : Templates }
+open : Turn -> Saved -> { settings : Settings, place : Maybe Place, filters : Dict Int Bool, templates : Templates, circles : List Circle }
 open turn { settings, games } =
     case List.filter (\game -> game.key == keyOf turn) games of
         game :: _ ->
-            { settings = { settings | designFilter = game.designFilter, designs = game.designs }, place = game.place, filters = game.filters, templates = game.templates }
+            { settings = { settings | designFilter = game.designFilter, designs = game.designs }, place = game.place, filters = game.filters, templates = game.templates, circles = game.circles }
 
         [] ->
-            { settings = { settings | designFilter = Settings.init.designFilter, designs = Settings.init.designs }, place = Nothing, filters = Dict.empty, templates = Templates.init }
+            { settings = { settings | designFilter = Settings.init.designFilter, designs = Settings.init.designs }, place = Nothing, filters = Dict.empty, templates = Templates.init, circles = [] }
 
 
 {-| The last games come first.
 -}
-remember : Turn -> { settings : Settings, place : Maybe Place, filters : Dict Int Bool, templates : Templates } -> Saved -> Saved
+remember : Turn -> { settings : Settings, place : Maybe Place, filters : Dict Int Bool, templates : Templates, circles : List Circle } -> Saved -> Saved
 remember turn state { games } =
     let
         settings =
@@ -69,7 +71,7 @@ remember turn state { games } =
     in
     { settings = settings
     , games =
-        { key = keyOf turn, designFilter = settings.designFilter, designs = settings.designs, place = state.place, filters = state.filters, templates = state.templates }
+        { key = keyOf turn, designFilter = settings.designFilter, designs = settings.designs, place = state.place, filters = state.filters, templates = state.templates, circles = state.circles }
             :: List.filter (\game -> game.key /= keyOf turn) games
             |> List.take mostGames
     }
@@ -114,6 +116,7 @@ encodeGame game =
         , ( "place", game.place |> Maybe.map encodePlace |> Maybe.withDefault Encode.null )
         , ( "filters", Dict.toList game.filters |> Encode.list (\( topic, filtered ) -> Encode.object [ ( "topic", Encode.int topic ), ( "filtered", Encode.bool filtered ) ]) )
         , ( "templates", Templates.encode game.templates )
+        , ( "circles", Encode.list Circle.encode game.circles )
         ]
 
 
@@ -132,13 +135,14 @@ decode value =
 decodeGame : Decode.Value -> Maybe Game
 decodeGame =
     Decode.decodeValue
-        (Decode.map6 Game
+        (Decode.map7 Game
             (Decode.field "key" Decode.string)
             (Decode.field "designFilter" Decode.bool)
             (Decode.field "designs" (Choice.decoder Decode.int))
             (Decode.field "place" (Decode.nullable place))
             (Decode.oneOf [ Decode.field "filters" filters, Decode.succeed Dict.empty ])
             (Decode.oneOf [ Decode.field "templates" Templates.decoder, Decode.succeed Templates.init ])
+            (Decode.oneOf [ Decode.field "circles" (Decode.list Circle.decoder), Decode.succeed [] ])
         )
         >> Result.toMaybe
 

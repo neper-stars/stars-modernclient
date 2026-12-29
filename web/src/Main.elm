@@ -452,7 +452,7 @@ update msg model =
                             Map.update game.shown (movable model game) mapMsg game.map
 
                         ( moved, saving ) =
-                            if Map.place map == Map.place game.map then
+                            if Map.place map == Map.place game.map && Map.drawnCircles map == Map.drawnCircles game.map then
                                 ( { model | game = Just (setMap map game) }, Cmd.none )
 
                             else
@@ -1158,11 +1158,11 @@ update msg model =
 open : Turn -> Result String Draft -> Model -> ( Model, Cmd Msg )
 open turn saved model =
     let
-        { settings, place, filters, templates } =
+        { settings, place, filters, templates, circles } =
             Settings.Storage.open turn model.saved
 
         ( map, cmd ) =
-            Map.init turn place
+            Map.init turn place circles
 
         game =
             { received = turn
@@ -1757,7 +1757,7 @@ save model =
         Just { turn, map, messages, templates } ->
             let
                 saved =
-                    Settings.Storage.remember turn { settings = model.settings, place = Map.place map, filters = messages.filters, templates = templates } model.saved
+                    Settings.Storage.remember turn { settings = model.settings, place = Map.place map, filters = messages.filters, templates = templates, circles = Map.drawnCircles map } model.saved
             in
             ( { model | saved = saved }, Bridge.saveSettings (Settings.Storage.encode saved) )
 
@@ -1821,12 +1821,16 @@ press action model =
                         ( model, Cmd.none )
 
         Keyboard.DeleteWaypoint next ->
-            case model.game |> Maybe.andThen commandedFleet of
-                Just { number } ->
-                    update (EditRoute number (Route.Delete next)) model
+            if Maybe.map (.map >> Map.hasChosenCircle) model.game == Just True then
+                update (MapMsg Map.deleteCircle) model
 
-                Nothing ->
-                    ( model, Cmd.none )
+            else
+                case model.game |> Maybe.andThen commandedFleet of
+                    Just { number } ->
+                        update (EditRoute number (Route.Delete next)) model
+
+                    Nothing ->
+                        ( model, Cmd.none )
 
         Keyboard.OpenDesigner ->
             update (Show DesignerPage) model

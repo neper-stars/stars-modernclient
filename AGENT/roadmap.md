@@ -48,7 +48,8 @@ The files of the original game were then separated from the rest, before writing
 - [x] Measuring distances on the map (2026-12-28): the middle button, or Shift and the right button, as in the original.
       Firefox always opens its own menu with Shift and the right button: only the middle one measures there.
 - [x] A compass (2026-12-29), asked by the user, neither in the original nor in craig-stars: the button "Measure Distance" of
-      the map. A click puts the center, the next one the radius, then another begins again. The button or Escape ends it.
+      the map. A click puts the center, the next one the radius. The circles (`Map.Circle`) stay on the map, and are saved for
+      each game with its settings. With the tool, a click on the line of a circle chooses it: name, color, delete.
 - [ ] The menu of the original on the titles of reports: step 6 of interface.md. Its other menus have an equivalent.
 - [ ] Try on a real phone: only tested with simulated touches.
 - [x] Our own packets scan around them, for the race of the packets (`scan.c`, radius (warp + 4)²).

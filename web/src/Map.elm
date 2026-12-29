@@ -1,4 +1,4 @@
-module Map exposing (Click, Event(..), Model, Msg, click, commanded, goTo, init, locate, measureAgain, measured, pan, place, refresh, reveal, select, selected, show, subscriptions, update, view, zoomIn, zoomOut, zoomTo)
+module Map exposing (Click, Event(..), Model, Msg, click, commanded, deleteCircle, drawnCircles, goTo, hasChosenCircle, init, locate, measureAgain, measured, pan, place, refresh, reveal, select, selected, show, subscriptions, update, view, zoomIn, zoomOut, zoomTo)
 
 {-| The map: moving, zooming, selecting.
 
@@ -12,13 +12,13 @@ import Browser.Dom
 import Browser.Events
 import Canvas
 import Dict exposing (Dict)
-import Format
-import Html exposing (Html, button, div, text)
-import Html.Attributes exposing (attribute, class, id, style, tabindex, title, type_)
-import Html.Events exposing (custom, on, onClick, preventDefaultOn)
+import Html exposing (Html, button, div, form, input, label, text)
+import Html.Attributes exposing (attribute, autocomplete, checked, class, id, maxlength, name, style, tabindex, title, type_, value)
+import Html.Events exposing (custom, on, onCheck, onClick, onInput, onSubmit, preventDefaultOn)
 import Html.Lazy
 import Icon
 import Json.Decode as Decode exposing (Decoder)
+import Map.Circle as Circle exposing (Circle)
 import Map.Draw
 import Map.Object as Object exposing (Object)
 import Map.Viewport as Viewport exposing (Place, Size, Viewport)
@@ -31,7 +31,7 @@ import Turn exposing (Point, Turn)
 
 
 type Model
-    = Measuring { selected : Maybe Object, commanded : Maybe Object, place : Maybe Place }
+    = Measuring { selected : Maybe Object, commanded : Maybe Object, place : Maybe Place, circles : List Circle }
     | Ready State
 
 
@@ -53,16 +53,19 @@ type alias State =
     , menu : Maybe Menu
     , tape : Maybe Tape
     , compass : Maybe Compass
+    , circles : List Circle
     }
 
 
-{-| The circle that the player draws, while the tool is in use: a click puts the center, the next one the radius, and another
-one begins again. Until the radius is `fixed`, the circle goes to the pointer.
+{-| The tool, while it is in use. A click puts the center of a new circle, and the next one its radius: until then it goes to
+the pointer. The circle is then `chosen`, to change it. A click on the line of another one chooses it. `over` is the one under
+the pointer.
 -}
 type alias Compass =
     { center : Maybe Point
     , end : Maybe End
-    , fixed : Bool
+    , chosen : Maybe Int
+    , over : Maybe Int
     }
 
 
@@ -169,6 +172,9 @@ type Msg
     | Choose Object
     | CloseMenu
     | UseCompass Bool
+    | ChangeCircle Circle
+    | DeleteCircle
+    | LeaveCircle
     | Ignored
 
 
@@ -255,9 +261,38 @@ measured model =
 
 {-| Shows the whole map, or the place where it was. The orders are for the first object of the player.
 -}
-init : Turn -> Maybe Place -> ( Model, Cmd Msg )
-init turn wanted =
-    ( Measuring { selected = Nothing, commanded = Object.first Nothing turn, place = wanted }, measure )
+init : Turn -> Maybe Place -> List Circle -> ( Model, Cmd Msg )
+init turn wanted circles =
+    ( Measuring { selected = Nothing, commanded = Object.first Nothing turn, place = wanted, circles = circles }, measure )
+
+
+{-| To give them to `init` later.
+-}
+drawnCircles : Model -> List Circle
+drawnCircles model =
+    case model of
+        Measuring { circles } ->
+            circles
+
+        Ready { circles } ->
+            circles
+
+
+hasChosenCircle : Model -> Bool
+hasChosenCircle model =
+    case model of
+        Ready { compass } ->
+            Maybe.andThen .chosen compass /= Nothing
+
+        Measuring _ ->
+            False
+
+
+{-| The chosen one.
+-}
+deleteCircle : Msg
+deleteCircle =
+    DeleteCircle
 
 
 {-| Where the map is, to give it to `init` later. Nothing for the whole map. It changes when a movement stops.
@@ -463,6 +498,7 @@ move turn stops msg model =
                         , menu = Nothing
                         , tape = Nothing
                         , compass = Nothing
+                        , circles = measuring.circles
                         }
                     , Cmd.none
                     )
@@ -560,7 +596,7 @@ updateReady turn stops msg state =
                 _ ->
                     ( { state
                         | tape = Maybe.map (stretch turn state.now moving) state.tape
-                        , compass = Maybe.map (open (endAt turn state.now moving)) state.compass
+                        , compass = Maybe.map (open turn state moving) state.compass
                       }
                     , Cmd.none
                     )
@@ -576,7 +612,7 @@ updateReady turn stops msg state =
                         ( released, Cmd.none )
 
                     else
-                        ( { released | compass = Maybe.map (put (endAt turn state.now { at = press.start, touch = press.touch, keys = press.keys })) state.compass }, Cmd.none )
+                        ( Maybe.map (put turn { at = press.start, touch = press.touch, keys = press.keys } released) state.compass |> Maybe.withDefault released, Cmd.none )
 
                 _ ->
                     ( released, Cmd.none )
@@ -585,7 +621,7 @@ updateReady turn stops msg state =
             ( { state
                 | compass =
                     if isUsed then
-                        Just { center = Nothing, end = Nothing, fixed = False }
+                        Just unused
 
                     else
                         Nothing
@@ -595,6 +631,33 @@ updateReady turn stops msg state =
 
         PointerLost id ->
             ( release id state, Cmd.none )
+
+        ChangeCircle circle ->
+            ( { state
+                | circles =
+                    List.indexedMap
+                        (\index one ->
+                            if Maybe.andThen .chosen state.compass == Just index then
+                                circle
+
+                            else
+                                one
+                        )
+                        state.circles
+              }
+            , Cmd.none
+            )
+
+        DeleteCircle ->
+            case Maybe.andThen .chosen state.compass of
+                Just index ->
+                    ( { state | circles = List.take index state.circles ++ List.drop (index + 1) state.circles, compass = Just unused }, Cmd.none )
+
+                Nothing ->
+                    ( state, Cmd.none )
+
+        LeaveCircle ->
+            ( { state | compass = Maybe.map (\_ -> unused) state.compass }, Cmd.none )
 
         Wheel point delta ->
             moveTo (Viewport.zoomAt point (1.0015 ^ negate delta) state.now) state
@@ -757,32 +820,75 @@ endAt turn now one =
             |> Maybe.withDefault space
 
 
+unused : Compass
+unused =
+    { center = Nothing, end = Nothing, chosen = Nothing, over = Nothing }
+
+
 {-| The pointer moves.
 -}
-open : End -> Compass -> Compass
-open end drawing =
-    if drawing.center == Nothing || drawing.fixed then
-        drawing
+open : Turn -> State -> Pointer -> Compass -> Compass
+open turn state moving drawing =
+    case drawing.center of
+        Just center ->
+            let
+                end =
+                    endAt turn state.now moving
+            in
+            { drawing
+                | end =
+                    if end.place == center then
+                        Nothing
 
-    else if drawing.center == Just end.place then
-        { drawing | end = Nothing }
+                    else
+                        Just end
+            }
 
-    else
-        { drawing | end = Just end }
+        Nothing ->
+            { drawing | over = circleAt turn state moving }
 
 
 {-| The player clicks.
 -}
-put : End -> Compass -> Compass
-put end drawing =
-    if drawing.center == Nothing || drawing.fixed then
-        { center = Just end.place, end = Nothing, fixed = False }
+put : Turn -> { at : ( Float, Float ), touch : Bool, keys : Keys } -> State -> Compass -> State
+put turn one state drawing =
+    let
+        end =
+            endAt turn state.now one
+    in
+    case ( drawing.center, circleAt turn state one ) of
+        ( Just center, _ ) ->
+            if end.place == center then
+                state
 
-    else if drawing.center == Just end.place then
-        drawing
+            else
+                { state | circles = state.circles ++ [ Circle.init center end.place ], compass = Just { unused | chosen = Just (List.length state.circles) } }
 
-    else
-        { drawing | end = Just end, fixed = True }
+        ( Nothing, Just index ) ->
+            { state | compass = Just { unused | chosen = Just index, over = Just index } }
+
+        ( Nothing, Nothing ) ->
+            { state | compass = Just { unused | center = Just end.place } }
+
+
+{-| The circle whose line is there, unless an object is there too: the click is then for its center. With Shift there is none, to put a center on a line.
+-}
+circleAt : Turn -> State -> { a | at : ( Float, Float ), touch : Bool, keys : Keys } -> Maybe Int
+circleAt turn { now, circles } one =
+    let
+        within =
+            reach one / 2
+    in
+    case Circle.nearest now one.at circles of
+        Just ( index, away ) ->
+            if not one.keys.shift && away <= within && List.isEmpty (Object.near within now one.at turn) then
+                Just index
+
+            else
+                Nothing
+
+        Nothing ->
+            Nothing
 
 
 stretch : Turn -> Viewport -> Pointer -> Tape -> Tape
@@ -1026,6 +1132,7 @@ view settings turn waypoint model =
                     )
                     [ viewImage settings turn waypoint state, viewFlash state, viewHandle state, viewTape state, viewCompass state ]
                 , viewButtons (state.compass /= Nothing)
+                , viewChosen state
                 , state.menu |> Maybe.map (viewMenu turn state) |> Maybe.withDefault (text "")
                 ]
 
@@ -1088,83 +1195,80 @@ compassCursor { press, compass } =
                     )
                 ++ "\") 7 24, crosshair"
     in
-    if compass == Nothing || Maybe.map .moved press == Just True then
-        ""
+    case ( compass, Maybe.map .moved press == Just True ) of
+        ( Just { over }, False ) ->
+            if over == Nothing then
+                image
 
-    else
-        image
+            else
+                "pointer"
+
+        _ ->
+            ""
 
 
-{-| The center, then the circle and its radius, with its length next to the center.
+{-| The circles, and the one that the player draws.
 -}
 viewCompass : State -> Html msg
-viewCompass { now, compass } =
-    case compass |> Maybe.andThen (\{ center, end } -> Maybe.map (\middle -> ( middle, end )) center) of
-        Just ( center, end ) ->
-            let
-                ( x, y ) =
-                    Viewport.toScreen now center
+viewCompass { now, compass, circles } =
+    let
+        chosen =
+            Maybe.andThen .chosen compass
 
-                middle =
-                    Svg.circle [ Svg.Attributes.cx (String.fromFloat x), Svg.Attributes.cy (String.fromFloat y), Svg.Attributes.r "3", Svg.Attributes.fill "#fff" ] []
+        current =
+            case compass |> Maybe.andThen (\{ center, end } -> Maybe.map (\middle -> ( middle, end )) center) of
+                Just ( center, Just end ) ->
+                    [ Circle.view now False (Circle.init center end.place) ]
+
+                Just ( center, Nothing ) ->
+                    [ Circle.viewCenter now "White" center ]
+
+                Nothing ->
+                    []
+    in
+    case List.indexedMap (\index -> Circle.view now (chosen == Just index)) circles ++ current of
+        [] ->
+            text ""
+
+        all ->
+            Svg.svg [ Svg.Attributes.class "absolute inset-0 size-full pointer-events-none", attribute "data-testid" "compass" ] all
+
+
+{-| To change the chosen circle. Enter closes it.
+-}
+viewChosen : State -> Html Msg
+viewChosen { compass, circles } =
+    case compass |> Maybe.andThen .chosen |> Maybe.andThen (\index -> List.head (List.drop index circles)) of
+        Just circle ->
+            let
+                viewColor ( color, css ) =
+                    input
+                        [ type_ "radio"
+                        , name "circle-color"
+                        , class "appearance-none size-5 pointer-coarse:size-7 rounded-full cursor-pointer checked:outline-2 outline-offset-2 outline-white focus-visible:outline-2"
+                        , style "background-color" css
+                        , title color
+                        , attribute "aria-label" color
+                        , checked (circle.color == color)
+                        , onCheck (\_ -> ChangeCircle { circle | color = color })
+                        ]
+                        []
             in
-            Svg.svg [ Svg.Attributes.class "absolute inset-0 size-full pointer-events-none", attribute "data-testid" "compass" ]
-                (middle :: (end |> Maybe.map (viewRadius now center) |> Maybe.withDefault []))
+            form
+                [ class "absolute top-3 right-14 pointer-coarse:right-16 w-60 p-3 flex flex-col gap-3 bg-base-300 border border-base-content/30 shadow-lg text-sm"
+                , attribute "aria-label" "Circle"
+                , onSubmit LeaveCircle
+                ]
+                [ label [ class "flex items-center gap-2" ]
+                    [ text "Name"
+                    , input [ class "input input-sm grow min-w-0", maxlength 40, autocomplete False, value circle.name, onInput (\changed -> ChangeCircle { circle | name = changed }) ] []
+                    ]
+                , div [ class "flex justify-between", attribute "role" "radiogroup", attribute "aria-label" "Color" ] (List.map viewColor Circle.colors)
+                , button [ type_ "button", class "btn btn-sm btn-error", onClick DeleteCircle ] [ text "Delete" ]
+                ]
 
         Nothing ->
             text ""
-
-
-viewRadius : Viewport -> Point -> End -> List (Html msg)
-viewRadius now center end =
-    let
-        ( x1, y1 ) =
-            Viewport.toScreen now center
-
-        ( x2, y2 ) =
-            Viewport.toScreen now end.place
-
-        angle =
-            atan2 (y2 - y1) (x2 - x1) * 180 / pi
-
-        -- The text follows the radius, but is never upside down
-        ( turned, side, anchor ) =
-            if abs angle > 90 then
-                ( angle + 180, -1, "end" )
-
-            else
-                ( angle, 1, "start" )
-    in
-    [ Svg.circle
-        [ Svg.Attributes.cx (String.fromFloat x1)
-        , Svg.Attributes.cy (String.fromFloat y1)
-        , Svg.Attributes.r (String.fromFloat (distance ( x1, y1 ) ( x2, y2 )))
-        , Svg.Attributes.fill "#fff"
-        , Svg.Attributes.fillOpacity "0.06"
-        , Svg.Attributes.stroke "#fff"
-        ]
-        []
-    , Svg.line
-        [ Svg.Attributes.x1 (String.fromFloat x1)
-        , Svg.Attributes.y1 (String.fromFloat y1)
-        , Svg.Attributes.x2 (String.fromFloat x2)
-        , Svg.Attributes.y2 (String.fromFloat y2)
-        , Svg.Attributes.stroke "#fff"
-        ]
-        []
-    , Svg.text_
-        [ Svg.Attributes.x (String.fromFloat (x1 + side * 12))
-        , Svg.Attributes.y (String.fromFloat (y1 - 6))
-        , Svg.Attributes.transform ("rotate(" ++ String.join " " (List.map String.fromFloat [ turned, x1, y1 ]) ++ ")")
-        , Svg.Attributes.textAnchor anchor
-        , Svg.Attributes.fontSize "13"
-        , Svg.Attributes.fill "#fff"
-        , Svg.Attributes.stroke "#000"
-        , Svg.Attributes.strokeWidth "3"
-        , style "paint-order" "stroke"
-        ]
-        [ Svg.text (Format.exactDistance center end.place ++ " l.y.") ]
-    ]
 
 
 {-| The flights to a waypoint and from it, while the player moves it.
@@ -1400,8 +1504,8 @@ viewButtons hasCompass =
         look =
             "btn btn-sm btn-square pointer-coarse:btn-md "
 
-        viewButton name label msg =
-            button [ class (look ++ "btn-secondary"), title name, attribute "aria-label" name, onClick msg ] [ text label ]
+        viewButton called sign msg =
+            button [ class (look ++ "btn-secondary"), title called, attribute "aria-label" called, onClick msg ] [ text sign ]
 
         ( color, pressed ) =
             if hasCompass then

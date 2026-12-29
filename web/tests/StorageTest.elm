@@ -7,6 +7,7 @@ import Expect
 import Json.Decode as Decode
 import Json.Encode as Encode
 import Layout
+import Map.Circle as Circle
 import Settings exposing (Settings, View(..))
 import Settings.Storage as Storage exposing (Saved)
 import Slots
@@ -144,31 +145,34 @@ suite =
                                     |> Templates.order turn.colonies
                                     |> Tuple.first
 
+                            circles =
+                                [ { center = { x = 1201, y = 1307 }, end = { x = 1289, y = 1239 }, name = "Scanner", color = "Blue" }, Circle.init { x = 1, y = 2 } { x = 3, y = 4 } ]
+
                             place =
                                 { x = 1201.25, y = 1307.5, scale = 2.75 }
 
                             saved =
-                                read "null" |> Storage.remember turn { settings = chosen, place = Just place, filters = filters, templates = templates } |> again
+                                read "null" |> Storage.remember turn { settings = chosen, place = Just place, filters = filters, templates = templates, circles = circles } |> again
                         in
                         [ turn, { turn | year = turn.year + 1 }, { turn | id = "another" }, { turn | player = 1 } ]
                             |> List.map (\opened -> Storage.open opened saved)
-                            |> Expect.equal (List.repeat 2 { settings = chosen, place = Just place, filters = filters, templates = templates } ++ List.repeat 2 { settings = first, place = Nothing, filters = Dict.empty, templates = Templates.init })
+                            |> Expect.equal (List.repeat 2 { settings = chosen, place = Just place, filters = filters, templates = templates, circles = circles } ++ List.repeat 2 { settings = first, place = Nothing, filters = Dict.empty, templates = Templates.init, circles = [] })
                     )
         , test "settings that are for all games stay when another one is opened" <|
             \() ->
                 withTurn
                     (\turn ->
                         read "null"
-                            |> Storage.remember turn { settings = { first | names = False }, place = Nothing, filters = Dict.empty, templates = Templates.init }
+                            |> Storage.remember turn { settings = { first | names = False }, place = Nothing, filters = Dict.empty, templates = Templates.init, circles = [] }
                             |> Storage.open { turn | id = "another" }
-                            |> Expect.equal { settings = { first | names = False }, place = Nothing, filters = Dict.empty, templates = Templates.init }
+                            |> Expect.equal { settings = { first | names = False }, place = Nothing, filters = Dict.empty, templates = Templates.init, circles = [] }
                     )
         , test "remembers the last 50 games" <|
             \() ->
                 withTurn
                     (\turn ->
                         List.range 1 60
-                            |> List.foldl (\number -> Storage.remember { turn | id = String.fromInt number } { settings = first, place = Nothing, filters = Dict.empty, templates = Templates.init }) (read "null")
+                            |> List.foldl (\number -> Storage.remember { turn | id = String.fromInt number } { settings = first, place = Nothing, filters = Dict.empty, templates = Templates.init, circles = [] }) (read "null")
                             |> .games
                             |> List.map .key
                             |> Expect.equal (List.range 11 60 |> List.reverse |> List.map (\number -> String.fromInt number ++ "/0"))
