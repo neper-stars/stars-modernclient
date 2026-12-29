@@ -15,8 +15,8 @@ test("research: the forecast follows the orders, and undo gives the turn back", 
   await page.goto("/");
   await open(page);
   await tab(page, "Research").click();
-  const energy = page.getByRole("row", { name: /^Energy/ }).locator("td");
-  await expect(energy).toHaveText(["3", "188", "3 years"]);
+  const time = page.getByText("Estimated time to completion:").locator("+ dd");
+  await expect(time).toHaveText("3 years");
   const percent = page.getByLabel("Resources budgeted for research:");
   await expect(percent).toHaveValue("15");
   await expect(tab(page, "Undo")).toBeDisabled();
@@ -24,7 +24,7 @@ test("research: the forecast follows the orders, and undo gives the turn back", 
   // All the 143 resources of the year
   await percent.fill("100");
   await percent.press("Enter");
-  await expect(energy).toHaveText(["3", "188", "2 years"]);
+  await expect(time).toHaveText("2 years");
   await expect(page.getByText("Next year's projected research budget:").locator("+ dd")).toHaveText("143");
   await page.getByRole("radio", { name: "Weapons" }).check();
   await expect(page.getByText("Weapons, Tech Level 4")).toBeVisible();
@@ -47,7 +47,7 @@ test("research: the forecast follows the orders, and undo gives the turn back", 
   await tab(page, "Undo").click();
   await expect(tab(page, "Orders")).toBeVisible();
   await expect(percent).toHaveValue("15");
-  await expect(energy).toHaveText(["3", "188", "3 years"]);
+  await expect(time).toHaveText("3 years");
 });
 
 test("production: nothing is ordered before OK", async ({ page }) => {

@@ -1,34 +1,24 @@
-module Research exposing (Decision(..), State, benefits, decide, init, timeText, view)
+module Research exposing (Decision(..), benefits, decide, timeText, view)
 
-{-| The research dialog of the original.
+{-| The research dialog of the original (DrawResearchDlg in researchui.c): the fields and what the chosen one brings at the
+left, what it costs and the budget at the right.
 -}
 
 import Dict
 import Format exposing (number)
-import Html exposing (Html, button, div, h2, input, label, option, p, select, span, table, tbody, td, text, th, thead, tr)
-import Html.Attributes exposing (attribute, checked, class, classList, disabled, name, scope, selected, type_, value)
-import Html.Events exposing (on, onCheck, onClick, onInput, targetValue)
+import Html exposing (Attribute, Html, dd, div, dl, dt, fieldset, input, label, legend, li, option, p, select, table, tbody, td, text, th, thead, tr, ul)
+import Html.Attributes exposing (attribute, checked, class, classList, disabled, for, id, name, scope, selected, type_, value)
+import Html.Events exposing (on, onCheck, onInput, targetValue)
 import Json.Decode as Decode
 import Order
 import Turn exposing (ResearchField, ResearchStatus, Technology, Turn)
 
 
-{-| The field whose benefits are shown, Nothing for the one that the player researches.
--}
-type alias State =
-    Maybe String
-
-
-init : State
-init =
-    Nothing
-
-
-{-| `show` is for the name of a technology, and `order` is Nothing when the player cannot change anything.
+{-| `technology` and `trait` make something that explains itself. `order` is Nothing when the player cannot change anything.
 -}
 type alias Config msg =
-    { change : State -> msg
-    , show : String -> msg
+    { technology : String -> List (Html msg) -> Html msg
+    , trait : String -> String -> List (Html msg) -> Html msg
     , order : Maybe (Decision -> msg)
     }
 
@@ -58,105 +48,97 @@ decide decision { percent, current, next } =
             { present | next = field }
 
 
-view : Config msg -> Turn -> State -> Html msg
-view config { research, technologies } state =
+view : Config msg -> Turn -> Html msg
+view config { research, technologies } =
     div [ class "h-full overflow-auto bg-base-100 p-4" ]
-        [ div [ class "grid gap-6 lg:grid-cols-2 max-w-5xl" ]
-            [ div [ class "flex flex-col gap-6 min-w-0" ]
-                [ section "Technology Status" (viewStatus config research)
-                , section "Currently Researching" (viewCurrent config research)
-                , section "Resource Allocation" (viewAllocation config research)
+        [ div [ class "mx-auto max-w-3xl grid gap-x-4 gap-y-2 md:grid-cols-[2fr_3fr] items-start text-sm" ]
+            [ div [ class "flex flex-col gap-2 min-w-0" ]
+                [ box "Technology Status" [ viewStatus config research ]
+                , box "Expected Research Benefits" [ viewBenefits config research technologies ]
                 ]
-            , section "Expected Research Benefits" (viewBenefits config research technologies (Maybe.withDefault research.current state))
+            , div [ class "flex flex-col gap-2 min-w-0" ]
+                [ box "Currently Researching" (viewCurrent config research)
+                , box "Resource Allocation" [ viewAllocation config research ]
+                , viewTraits config research
+                ]
             ]
         ]
 
 
-section : String -> List (Html msg) -> Html msg
-section title content =
-    div [ class "flex flex-col gap-2 min-w-0" ] (h2 [ class "font-bold" ] [ text title ] :: content)
+box : String -> List (Html msg) -> Html msg
+box title content =
+    fieldset [ class "border border-base-content/25 px-3 pt-1 pb-3 min-w-0" ] (legend [ class "px-1 font-bold" ] [ text title ] :: content)
 
 
-viewStatus : Config msg -> ResearchStatus -> List (Html msg)
-viewStatus { order } research =
+{-| Without a decision to give, nothing changes.
+-}
+deciding : Config msg -> ((Decision -> msg) -> Attribute msg) -> Attribute msg
+deciding { order } change =
+    order |> Maybe.map change |> Maybe.withDefault (disabled True)
+
+
+viewStatus : Config msg -> ResearchStatus -> Html msg
+viewStatus config research =
     let
-        choice field =
-            label [ class "flex gap-2 items-center cursor-pointer" ]
-                [ input
-                    [ type_ "radio"
-                    , name "field"
-                    , class "radio radio-sm"
-                    , checked (field.name == research.current)
-                    , case order of
-                        Just toMsg ->
-                            onCheck (\_ -> toMsg (Current field.name))
-
-                        Nothing ->
-                            disabled True
-                    ]
-                    []
-                , text (Format.field field.name)
-                ]
-
         row field =
-            tr
-                [ classList [ ( "text-accent", field.name == research.current ) ]
-                , attribute "aria-current"
-                    (if field.name == research.current then
-                        "true"
-
-                     else
-                        "false"
-                    )
+            tr []
+                [ th [ scope "row", class "font-normal text-left" ]
+                    [ label [ class "flex gap-2 items-center py-0.5 pointer-coarse:py-2 cursor-pointer" ]
+                        [ input
+                            [ type_ "radio"
+                            , name "field"
+                            , class "radio radio-xs"
+                            , checked (field.name == research.current)
+                            , deciding config (\toMsg -> onCheck (\_ -> toMsg (Current field.name)))
+                            ]
+                            []
+                        , text (Format.field field.name)
+                        ]
+                    ]
+                , td [ class "text-center tabular-nums" ] [ text (number field.level) ]
                 ]
-                [ th [ scope "row", class "font-normal" ] [ choice field ]
-                , td [ class "text-right" ] [ text (number field.level) ]
-                , td [ class "text-right" ] [ text (neededText field) ]
-                , td [ class "text-right" ] [ text (timeText field) ]
-                ]
-
-        heading title =
-            th [ scope "col", class "text-right whitespace-normal" ] [ text title ]
     in
-    [ table [ class "table table-sm max-sm:table-xs" ]
-        [ thead []
-            [ tr []
-                [ th [ scope "col" ] [ text "Field Of Study" ]
-                , heading "Current Level"
-                , heading "Resources needed to complete"
-                , heading "Estimated time to completion"
+    table [ class "w-full" ]
+        [ thead [ class "border-b border-base-content/50" ]
+            [ tr [ class "align-bottom" ]
+                [ th [ scope "col", class "font-normal text-left pl-6" ] [ text "Field Of Study" ]
+                , th [ scope "col", class "font-normal text-center w-16" ] [ text "Current Level" ]
                 ]
             ]
         , tbody [] (List.map row research.fields)
         ]
-    ]
+
+
+{-| The colors of the original: green for the next level, blue for 2 to 4 levels.
+-}
+viewBenefits : Config msg -> ResearchStatus -> List Technology -> Html msg
+viewBenefits config research technologies =
+    ul [ class "min-h-24" ]
+        (benefits research.fields research.current technologies
+            |> List.map
+                (\benefit ->
+                    li [ classList [ ( "text-success", benefit.away == 1 ), ( "text-info", benefit.away >= 2 && benefit.away <= 4 ) ] ]
+                        [ config.technology benefit.name [ text benefit.name ] ]
+                )
+        )
 
 
 viewCurrent : Config msg -> ResearchStatus -> List (Html msg)
-viewCurrent { order } research =
+viewCurrent config research =
     let
         choice next =
             option [ value next, selected (next == research.next) ] [ text (Format.field next) ]
     in
     case research.fields |> List.filter (\field -> field.name == research.current) |> List.head of
         Just field ->
-            [ p [ class "text-accent" ] [ text (Format.field field.name ++ ", Tech Level " ++ number (field.level + 1)) ]
+            [ p [ class "text-center pb-1" ] [ text (Format.field field.name ++ ", Tech Level " ++ number (field.level + 1)) ]
             , amounts
-                [ ( "Resources needed to complete:", neededText field )
-                , ( "Estimated time to completion:", timeText field )
-                ]
-            , label [ class "flex justify-between items-center gap-4" ]
-                [ span [ class "opacity-70" ] [ text "Next field to research:" ]
-                , select
-                    [ class "select select-sm w-auto"
-                    , case order of
-                        Just toMsg ->
-                            onInput (Next >> toMsg)
-
-                        Nothing ->
-                            disabled True
-                    ]
-                    (List.map choice ("same" :: "lowest" :: List.map .name research.fields))
+                [ ( text "Resources needed to complete:", text (neededText field) )
+                , ( text "Estimated time to completion:", text (timeText field) )
+                , ( label [ for "research-next" ] [ text "Next field to research:" ]
+                  , select [ id "research-next", class "select select-xs w-auto", deciding config (\toMsg -> onInput (Next >> toMsg)) ]
+                        (List.map choice ("same" :: "lowest" :: List.map .name research.fields))
+                  )
                 ]
             ]
 
@@ -164,75 +146,59 @@ viewCurrent { order } research =
             []
 
 
-viewAllocation : Config msg -> ResearchStatus -> List (Html msg)
-viewAllocation { order } research =
+viewAllocation : Config msg -> ResearchStatus -> Html msg
+viewAllocation config research =
     let
-        note has trait =
+        -- When the player is done typing, not at each digit
+        typed toMsg =
+            on "change" (targetValue |> Decode.map (\one -> String.toInt one |> Maybe.map (clamp 0 100) |> Maybe.withDefault research.percent |> Percent |> toMsg))
+    in
+    amounts
+        [ ( text "Annual resources from all planets:", text (number research.resources) )
+        , ( text "Total resources spent on research last year:", text (number research.lastYear) )
+        , ( label [ for "research-percent" ] [ text "Resources budgeted for research:" ]
+          , div []
+                [ input
+                    [ id "research-percent"
+                    , type_ "number"
+                    , Html.Attributes.min "0"
+                    , Html.Attributes.max "100"
+                    , class "input input-xs w-14 px-1"
+                    , value (String.fromInt research.percent)
+                    , deciding config typed
+                    ]
+                    []
+                , text " %"
+                ]
+          )
+        , ( text "Next year's projected research budget:", text (number research.budget) )
+        ]
+
+
+{-| Each label against its value.
+-}
+amounts : List ( Html msg, Html msg ) -> Html msg
+amounts list =
+    dl [ class "grid grid-cols-[1fr_minmax(7.5rem,auto)] items-center gap-x-2 gap-y-1" ]
+        (List.concatMap (\( title, amount ) -> [ dt [ class "text-right opacity-80" ] [ title ], dd [ class "tabular-nums" ] [ amount ] ]) list)
+
+
+viewTraits : Config msg -> ResearchStatus -> Html msg
+viewTraits config research =
+    let
+        trait ( has, title, explanation ) =
             if has then
-                p [ class "opacity-70" ] [ text ("Your race has " ++ trait) ]
+                Just (p [] [ config.trait title explanation [ text ("Your race has " ++ title) ] ])
 
             else
-                text ""
+                Nothing
     in
-    [ amounts
-        [ ( "Annual resources from all planets:", number research.resources )
-        , ( "Total resources spent on research last year:", number research.lastYear )
-        , ( "Next year's projected research budget:", number research.budget )
-        ]
-    , label [ class "flex justify-between items-center gap-4" ]
-        [ span [ class "opacity-70" ] [ text "Resources budgeted for research:" ]
-        , span []
-            [ input
-                [ type_ "number"
-                , Html.Attributes.min "0"
-                , Html.Attributes.max "100"
-                , class "input input-sm w-20 text-right"
-                , value (String.fromInt research.percent)
-                , case order of
-                    Just toMsg ->
-                        -- When the player is done typing, not at each digit
-                        on "change" (targetValue |> Decode.map (\typed -> String.toInt typed |> Maybe.map (clamp 0 100) |> Maybe.withDefault research.percent |> Percent |> toMsg))
-
-                    Nothing ->
-                        disabled True
-                ]
-                []
-            , text " %"
+    div [ attribute "class" "px-1 empty:hidden" ]
+        (List.filterMap trait
+            [ ( research.generalized, "Generalized Research", "Your race takes a holistic approach to research. Only half of the resources dedicated to research will be applied to the current field of research; however, 15% of the total will be applied to all other fields." )
+            , ( research.bleedingEdge, "Bleeding Edge Technology", "New techs initially cost twice as much to build. As soon as you exceed all of the tech requirements by one level, the cost drops back to normal. Miniaturization occurs at 5% a level and pegs at 80%." )
             ]
-        ]
-    , note research.generalized "Generalized Research"
-    , note research.bleedingEdge "Bleeding Edge Technology"
-    ]
-
-
-amounts : List ( String, String ) -> Html msg
-amounts list =
-    Html.dl [ class "grid grid-cols-[1fr_auto] gap-x-4" ]
-        (List.concatMap (\( title, amount ) -> [ Html.dt [ class "opacity-70" ] [ text title ], Html.dd [ class "text-right" ] [ text amount ] ]) list)
-
-
-viewBenefits : Config msg -> ResearchStatus -> List Technology -> String -> List (Html msg)
-viewBenefits { change, show } research technologies shown =
-    let
-        choice field =
-            option [ value field.name, selected (field.name == shown) ] [ text (Format.field field.name) ]
-
-        row benefit =
-            tr
-                [ classList [ ( "text-success", benefit.away == 1 ), ( "text-info", benefit.away >= 2 && benefit.away <= 4 ) ] ]
-                [ th [ scope "row", class "font-normal" ] [ button [ class "link link-hover", onClick (show benefit.name) ] [ text benefit.name ] ]
-                , td [ class "text-right" ] [ text (number benefit.level) ]
-                ]
-    in
-    [ label [ class "flex gap-2 items-center" ]
-        [ span [ class "opacity-70" ] [ text "Field Of Study" ]
-        , select [ class "select select-sm w-auto", onInput (Just >> change) ] (List.map choice research.fields)
-        ]
-    , table [ class "table table-xs" ]
-        [ thead [] [ tr [] [ th [ scope "col" ] [ text "Technology" ], th [ scope "col", class "text-right" ] [ text "Level" ] ] ]
-        , tbody [] (List.map row (benefits research.fields shown technologies))
-        ]
-    ]
+        )
 
 
 {-| What the player gets with more levels in this field alone, the nearest first. `level` is the one that it needs, and

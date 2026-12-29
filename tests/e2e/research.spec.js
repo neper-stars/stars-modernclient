@@ -10,14 +10,23 @@ test("the research: levels, budget and benefits of each field", async ({ page })
   await (await chooser).setFiles([file("scores/game.xy"), file("scores/game.m2"), file("scores/game.h2")]);
   await page.getByRole("button", { name: "Research", exact: true }).click();
   await expect(page.getByText("Energy, Tech Level 4")).toBeVisible();
-  await expect(page.getByRole("row", { name: /^Energy/ }).locator("td")).toHaveText(["3", "188", "3 years"]);
-  await expect(page.getByRole("row", { name: /^Biotechnology/ }).locator("td")).toHaveText(["3", "683", "9 years"]);
+  await expect(page.getByRole("row", { name: /^Energy/ }).locator("td")).toHaveText(["3"]);
+  await expect(page.getByRole("row", { name: /^Biotechnology/ }).locator("td")).toHaveText(["3"]);
+  const value = (title) => page.getByText(title).locator("+ dd");
+  await expect(value("Resources needed to complete:")).toHaveText("188");
+  await expect(value("Estimated time to completion:")).toHaveText("3 years");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/research.png` });
   await expect(page.getByLabel("Next field to research:")).toHaveValue("same");
 
-  const benefit = (name) => page.getByRole("row", { name, exact: false });
-  await expect(benefit("Missile Battery").locator("td")).toHaveText(["5"]);
-  await page.getByLabel("Field Of Study").selectOption("Construction");
-  await expect(benefit("Robo-Miner").locator("td")).toHaveText(["4"]);
+  // The benefits are those of the chosen field
+  const benefits = page.getByRole("group", { name: "Expected Research Benefits" });
+  const benefit = (name) => benefits.getByRole("button", { name, exact: true });
+  await expect(benefit("Missile Battery")).toBeVisible();
+  await page.getByRole("radio", { name: "Construction" }).check();
+  await expect(benefit("Robo-Miner")).toBeVisible();
   await expect(benefit("Missile Battery")).toHaveCount(0);
-  await expect(page.getByText("Energy, Tech Level 4")).toBeVisible();
+  await expect(page.getByText("Construction, Tech Level 4")).toBeVisible();
+  await page.getByRole("radio", { name: "Biotechnology" }).check();
+  await expect(value("Resources needed to complete:")).toHaveText("683");
+  await expect(value("Estimated time to completion:")).toHaveText("9 years");
 });

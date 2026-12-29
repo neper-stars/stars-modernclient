@@ -31,6 +31,7 @@ type Subject
     | Starbase { owner : Int, id : Int }
     | Ships { owner : Int, number : Int }
     | Player Int
+    | Trait String String
 
 
 type Factor
@@ -195,6 +196,9 @@ content turn subject =
 
         Ships id ->
             Turn.fleetWith id turn |> Maybe.map ships
+
+        Trait title explanation ->
+            Just (sentences title [ explanation ])
 
         Player id ->
             Just

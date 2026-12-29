@@ -33,7 +33,7 @@ test("a quick change of the research keeps the one before it", async ({ page }) 
   const { orders } = await openTurn(page, "engine/game.xy", "engine/game.m1");
   await page.getByRole("button", { name: "Research", exact: true }).click();
   await expect(page.getByRole("radio", { name: "Weapons" })).not.toBeChecked();
-  await together(page, [["input[type=number][max='100'].w-20", "42"], ["tr:nth-child(2) input[name=field]"]]);
+  await together(page, [["#research-percent", "42"], ["tr:nth-child(2) input[name=field]"]]);
   await expect(page.getByRole("radio", { name: "Weapons" })).toBeChecked();
   await expect(page.getByLabel("Resources budgeted for research:")).toHaveValue("42");
   await orders(1);

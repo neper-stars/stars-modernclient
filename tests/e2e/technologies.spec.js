@@ -23,10 +23,13 @@ test("the technology browser", async ({ page }) => {
   await expect(shown.getByRole("heading", { level: 2 })).toHaveText("Long Hump 6");
   await expect(shown).toContainText("Bleeding Edge");
 
-  // What research brings leads there, whatever was chosen before
+  // What research brings explains itself, without leaving the page
   await page.getByRole("button", { name: "Research", exact: true }).click();
   await page.getByRole("button", { name: "Missile Battery" }).click();
-  await expect(shown.getByRole("heading", { level: 2 })).toHaveText("Missile Battery");
-  await expect(shown).toContainText("Cost: 718");
-  await expect(shown.getByRole("row", { name: /^100/ }).locator("td")).toHaveText(["86.73%", "63.39%"]);
+  const popup = page.getByRole("dialog", { name: "Missile Battery" });
+  await expect(popup).toContainText("Cost: 718");
+  await expect(popup.getByRole("row", { name: /^100/ }).locator("td")).toHaveText(["86.73%", "63.39%"]);
+  await page.keyboard.press("Escape");
+  await expect(popup).toHaveCount(0);
+  await expect(page.getByText("Expected Research Benefits")).toBeVisible();
 });

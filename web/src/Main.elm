@@ -86,7 +86,7 @@ init flags =
             Decode.decodeValue (Decode.field "generates" Decode.bool) flags |> Result.withDefault False
 
         model =
-            { choosesTurn = choosesTurn, submits = submits, generates = generates, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, drawing = Bridge.first, waiting = False, plotting = Nothing, queued = [], submitting = Nothing, dialog = NoDialog, diamond = Diamond.init, explained = Nothing, mode = MapMode.Select, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, columnMenu = Nothing, scores = Scores.init, research = Research.init, technologies = Technologies.init, designer = Designer.init, drag = Nothing, border = Nothing, window = { width = 1280, height = 720 } }
+            { choosesTurn = choosesTurn, submits = submits, generates = generates, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, drawing = Bridge.first, waiting = False, plotting = Nothing, queued = [], submitting = Nothing, dialog = NoDialog, diamond = Diamond.init, explained = Nothing, mode = MapMode.Select, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, columnMenu = Nothing, scores = Scores.init, technologies = Technologies.init, designer = Designer.init, drag = Nothing, border = Nothing, window = { width = 1280, height = 720 } }
 
         measured =
             Browser.Dom.getViewport |> Task.perform (\{ viewport } -> Resized viewport.width viewport.height)
@@ -129,7 +129,6 @@ type alias Model =
     , page : Page
     , columnMenu : Maybe Table.Menu
     , scores : Scores.State
-    , research : Research.State
     , technologies : Technologies.State
     , designer : Designer.State
     , drag : Maybe Tiles.Drag
@@ -228,7 +227,6 @@ type Msg
     | ChangeReport Report.Kind Table.Msg
     | ClickInReport Report.Click
     | ChangeScores Scores.State
-    | ChangeResearch Research.State
     | DecideResearch Research.Decision
     | ChangeTechnologies Technologies.State
     | ShowTechnology String
@@ -647,9 +645,6 @@ update msg model =
 
         ChangeScores scores ->
             ( { model | scores = scores }, Cmd.none )
-
-        ChangeResearch research ->
-            ( { model | research = research }, Cmd.none )
 
         DecideResearch decision ->
             if model.waiting || model.plotting /= Nothing then
@@ -2004,7 +1999,7 @@ view model =
                             div [ class "absolute inset-0 z-10" ] [ Scores.view ChangeScores game.turn model.scores ]
 
                         ResearchPage ->
-                            div [ class "absolute inset-0 z-10" ] [ Research.view { change = ChangeResearch, show = ShowTechnology, order = ifOrders model game DecideResearch } game.turn model.research ]
+                            div [ class "absolute inset-0 z-10" ] [ Research.view { technology = Explain.Technology >> Explain.link Explain, trait = \title explanation -> Explain.link Explain (Explain.Trait title explanation), order = ifOrders model game DecideResearch } game.turn ]
 
                         TechnologiesPage ->
                             div [ class "absolute inset-0 z-10" ] [ Technologies.view ChangeTechnologies game.turn model.technologies ]
