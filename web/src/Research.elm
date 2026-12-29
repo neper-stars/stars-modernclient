@@ -11,6 +11,7 @@ import Html.Attributes exposing (attribute, checked, class, classList, disabled,
 import Html.Events exposing (on, onCheck, onInput, targetValue)
 import Json.Decode as Decode
 import Order
+import Pane
 import Turn exposing (ResearchField, ResearchStatus, Technology, Turn)
 
 
@@ -53,21 +54,16 @@ view config { research, technologies } =
     div [ class "h-full overflow-auto bg-base-100 p-4" ]
         [ div [ class "mx-auto max-w-3xl grid gap-x-4 gap-y-2 md:grid-cols-[2fr_3fr] items-start text-sm" ]
             [ div [ class "flex flex-col gap-2 min-w-0" ]
-                [ box "Technology Status" [ viewStatus config research ]
-                , box "Expected Research Benefits" [ viewBenefits config research technologies ]
+                [ Pane.box "Technology Status" [ viewStatus config research ]
+                , Pane.box "Expected Research Benefits" [ viewBenefits config research technologies ]
                 ]
             , div [ class "flex flex-col gap-2 min-w-0" ]
-                [ box "Currently Researching" (viewCurrent config research)
-                , box "Resource Allocation" [ viewAllocation config research ]
+                [ Pane.box "Currently Researching" (viewCurrent config research)
+                , Pane.box "Resource Allocation" [ viewAllocation config research ]
                 , viewTraits config research
                 ]
             ]
         ]
-
-
-box : String -> List (Html msg) -> Html msg
-box title content =
-    fieldset [ class "border border-base-content/25 px-3 pt-1 pb-3 min-w-0" ] (legend [ class "px-1 font-bold" ] [ text title ] :: content)
 
 
 {-| Without a decision to give, nothing changes.

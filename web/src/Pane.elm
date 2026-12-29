@@ -1,10 +1,10 @@
-module Pane exposing (Bar, bar, cargoBars, cargoGauge, fuelGauge, fuelSlider, gauge, mineralColor, mineralText, minerals, rows, rowsOf, scheduleColor, section, slider)
+module Pane exposing (Bar, bar, box, cargoBars, cargoGauge, fuelGauge, fuelSlider, gauge, mineralColor, mineralText, minerals, rows, rowsOf, scheduleColor, section, slider)
 
 {-| What the command pane and the summary draw in the same way.
 -}
 
 import Format exposing (number)
-import Html exposing (Attribute, Html, dd, div, dl, dt, h3, input, span, text)
+import Html exposing (Attribute, Html, dd, div, dl, dt, fieldset, h3, input, legend, span, text)
 import Html.Attributes as Attributes exposing (attribute, class, style, type_, value)
 import Html.Events exposing (on, onInput)
 import Json.Decode as Decode
@@ -211,3 +211,10 @@ mineralColor kind =
 
         Fuel ->
             "bg-red-700"
+
+
+{-| A frame with its title in the border, as in the dialogs of the original.
+-}
+box : String -> List (Html msg) -> Html msg
+box title content =
+    fieldset [ class "border border-base-content/25 px-3 pt-1 pb-3 min-w-0" ] (legend [ class "px-1 font-bold" ] [ text title ] :: content)
