@@ -11,7 +11,9 @@ import Html.Events exposing (onCheck, onClick, onInput)
 import Pane
 import Picture
 import Research
-import Turn exposing (Technology, Turn)
+import Svg exposing (Svg)
+import Svg.Attributes as Svg
+import Turn exposing (Coverage, Technology, Turn)
 
 
 {-| `category` is Nothing for all of them. `shown` is the name of a technology, Nothing for the first of those listed.
@@ -356,8 +358,105 @@ viewCoverage { coverage } =
     else
         div [ class "sm:max-w-80" ]
             [ h3 [ class "opacity-70" ] [ text "Shield Coverage vs. Defense Quan" ]
-            , table [ class "table table-xs" ]
-                [ thead [] [ tr [] [ heading "Num", heading "Standard", heading "Smart" ] ]
-                , tbody [] (List.map row coverage)
+            , viewCurves coverage
+            , Html.details []
+                [ Html.summary [ class "cursor-pointer w-fit opacity-70 hover:opacity-100" ] [ text "Numbers" ]
+                , table [ class "table table-xs" ]
+                    [ thead [] [ tr [] [ heading "Num", heading "Standard", heading "Smart" ] ]
+                    , tbody [] (List.map row coverage)
+                    ]
                 ]
             ]
+
+
+{-| The part of the bombs that 0 to 100 defenses stop, as the original draws it. The numbers are folded under it.
+-}
+viewCurves : List Coverage -> Html msg
+viewCurves coverage =
+    let
+        ( left, bottom ) =
+            ( 36, 150 )
+
+        x defenses =
+            left + toFloat defenses * 2.7
+
+        y share =
+            bottom - share * 140
+
+        line x1 y1 x2 y2 =
+            Svg.line [ Svg.x1 (px x1), Svg.y1 (px y1), Svg.x2 (px x2), Svg.y2 (px y2), Svg.stroke "currentColor", Svg.strokeOpacity "0.5" ] []
+
+        label anchor atX atY content =
+            Svg.text_ [ Svg.x (px atX), Svg.y (px atY), Svg.textAnchor anchor, Svg.fill "currentColor", Svg.fontSize "10" ] [ Svg.text content ]
+
+        steps =
+            [ 20, 40, 60, 80, 100 ]
+
+        percent value =
+            [ line left (y (toFloat value / 100)) (left + 5) (y (toFloat value / 100))
+            , label "end" (left - 4) (y (toFloat value / 100) + 3.5) (String.fromInt value ++ "%")
+            ]
+
+        quantity value =
+            [ line (x value) bottom (x value) (bottom - 5)
+            , label "middle" (x value) (bottom + 13) (String.fromInt value)
+            ]
+
+        curve color share =
+            Svg.polyline
+                [ Svg.points (List.range 0 100 |> List.map (\defenses -> px (x defenses) ++ "," ++ px (y (share defenses))) |> String.join " ")
+                , Svg.fill "none"
+                , Svg.stroke color
+                , Svg.strokeWidth "2"
+                , Svg.strokeLinejoin "round"
+                ]
+                []
+
+        named color name atY =
+            [ Svg.line [ Svg.x1 "240", Svg.x2 "254", Svg.y1 (px (atY - 3.5)), Svg.y2 (px (atY - 3.5)), Svg.stroke color, Svg.strokeWidth "2" ] []
+            , label "start" 259 atY name
+            ]
+
+        curves : List (Svg msg)
+        curves =
+            case coverage of
+                first :: _ ->
+                    [ curve standardColor (stopped first.defenses first.standard)
+                    , curve smartColor (stopped first.defenses first.smart)
+                    ]
+
+                [] ->
+                    []
+    in
+    Svg.svg [ Svg.viewBox "0 0 320 166", Svg.class "w-full my-2", attribute "role" "img", attribute "aria-label" "Shield Coverage vs. Defense Quan" ]
+        (List.concat
+            [ [ line left (y 1) left bottom, line left bottom (x 100) bottom, label "end" (left - 8) (bottom + 13) "Num" ]
+            , label "middle" left (bottom + 13) "0" :: List.concatMap quantity steps
+            , List.concatMap percent steps
+            , curves
+            , named standardColor "Standard" (bottom - 20)
+            , named smartColor "Smart" (bottom - 8)
+            ]
+        )
+
+
+{-| Each defense lets the same part of the bombs through: what a number of them stops tells it for any other number.
+-}
+stopped : Int -> Float -> Int -> Float
+stopped known share defenses =
+    1 - (1 - share) ^ (toFloat defenses / toFloat known)
+
+
+standardColor : String
+standardColor =
+    "#7f8dff"
+
+
+smartColor : String
+smartColor =
+    "#f0605f"
+
+
+px : Float -> String
+px =
+    String.fromFloat

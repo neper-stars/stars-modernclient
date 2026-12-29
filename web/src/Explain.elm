@@ -10,7 +10,7 @@ import Dict
 import Format exposing (number)
 import Html exposing (Html, button, div, h2, p, span, table, tbody, td, text, th, thead, tr)
 import Html.Attributes exposing (attribute, class, classList, id, scope, style, tabindex, type_)
-import Html.Events exposing (on, onClick, preventDefaultOn)
+import Html.Events exposing (on, preventDefaultOn)
 import Json.Decode as Decode
 import Orders
 import Pane
@@ -90,7 +90,7 @@ view : msg -> { width : Float, height : Float } -> Turn -> Shown -> Html msg
 view close window turn { subject, place } =
     case content turn subject of
         Just { title, isWide, parts } ->
-            div [ class "fixed inset-0 z-[60] flex items-center justify-center p-2", onClick close ]
+            div [ class "fixed inset-0 z-[60] flex items-center justify-center p-2", on "click" (unlessUnfolding close) ]
                 [ div
                     ([ id "explanation"
                      , tabindex -1
@@ -127,11 +127,29 @@ closing close =
     Decode.field "key" Decode.string
         |> Decode.andThen
             (\key ->
-                if List.member key [ "Escape", "Enter", " " ] then
+                if key == "Escape" then
                     Decode.succeed ( close, True )
+
+                else if List.member key [ "Enter", " " ] then
+                    unlessUnfolding ( close, True )
 
                 else
                     Decode.fail "another key"
+            )
+
+
+{-| Everything closes it, but what folds and unfolds a part of it.
+-}
+unlessUnfolding : a -> Decode.Decoder a
+unlessUnfolding result =
+    Decode.at [ "target", "localName" ] Decode.string
+        |> Decode.andThen
+            (\name ->
+                if name == "summary" then
+                    Decode.fail "it stays"
+
+                else
+                    Decode.succeed result
             )
 
 

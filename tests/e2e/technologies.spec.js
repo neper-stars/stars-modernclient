@@ -28,7 +28,28 @@ test("the technology browser", async ({ page }) => {
   await page.getByRole("button", { name: "Missile Battery" }).click();
   const popup = page.getByRole("dialog", { name: "Missile Battery" });
   await expect(popup).toContainText("Cost: 718");
+  // The numbers are there on demand
+  await expect(popup.getByRole("table")).toHaveCount(0);
+  if (process.env.SHOTS) await popup.screenshot({ path: `${process.env.SHOTS}/defense-${test.info().project.name}.png` });
+  const numbers = popup.getByText("Numbers", { exact: true });
+  await numbers.click();
+  await expect(popup.getByRole("table")).toBeVisible();
+  await numbers.press("Enter");
+  await expect(popup.getByRole("table")).toHaveCount(0);
+  await numbers.press("Enter");
   await expect(popup.getByRole("row", { name: /^100/ }).locator("td")).toHaveText(["86.73%", "63.39%"]);
+  // The curves of the original, from no defense to 100 of them, go through the numbers of the table
+  const curves = popup.getByRole("img", { name: "Shield Coverage vs. Defense Quan" }).locator("polyline");
+  await expect(curves).toHaveCount(2);
+  const heights = await curves.evaluateAll((all) => all.map(({ points }) => [points.length, points[0].y, points[20].y, points[100].y]));
+  const shares = async (name) => (await popup.getByRole("row", { name }).locator("td").allTextContents()).map((share) => parseFloat(share) / 100);
+  const [at20, at100] = [await shares(/^20/), await shares(/^100/)];
+  for (const [index, [count, none, some, most]] of heights.entries()) {
+    expect([count, none]).toEqual([101, 150]);
+    expect(some).toBeCloseTo(150 - 140 * at20[index], 1);
+    expect(most).toBeCloseTo(150 - 140 * at100[index], 1);
+  }
+  if (process.env.SHOTS) await popup.screenshot({ path: `${process.env.SHOTS}/defense-open-${test.info().project.name}.png` });
   await page.keyboard.press("Escape");
   await expect(popup).toHaveCount(0);
   await expect(page.getByText("Expected Research Benefits")).toBeVisible();
