@@ -132,7 +132,7 @@ run = "go test ./..."
 
 [tasks."test:elm"]
 description = "Test the interface"
-depends = ["build:pictures"]
+depends = ["deps", "build:pictures"]
 dir = "web"
 run = "elm-test"
 
