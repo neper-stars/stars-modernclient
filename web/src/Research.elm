@@ -163,7 +163,7 @@ viewAllocation config research =
                     , type_ "number"
                     , Html.Attributes.min "0"
                     , Html.Attributes.max "100"
-                    , class "input input-xs w-14 px-1"
+                    , class "input input-xs w-18"
                     , value (String.fromInt research.percent)
                     , deciding config typed
                     ]
