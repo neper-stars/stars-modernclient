@@ -31,13 +31,13 @@ On local branches of neper, with tests and changelog entries.
   - [x] no limit on sign-in attempts
   - [x] `/metrics` is public
   - [x] some handlers do not check that an account still waits for its approval (`IsPending`)
-- [ ] Optional deadline for turns, chosen by the manager: today one absent player blocks the others until a manager acts.
+- [x] Optional deadline for turns, chosen by the manager, in the API of neper (2026-12-29). Before, one absent player blocked the others.
       Decided by the user (2026-12-29):
   - the lobby announces the deadline of each game
   - a yes/no option of the session says what happens to a player who missed it: the manager replaces them by hand, or a
     bot is assigned to them automatically once the deadline has passed
   - by hand, the turn waits for the manager, who is told who is missing
-- [ ] Orders can be replaced until the turn is generated (request N4), and the client says so
+- [x] Orders can be replaced until the turn is generated (request N4), and the client says so (2026-12-29)
 - [ ] The lobby shows and sets the deadline: in astrum's Elm code, that both share, so astrum needs a release too
 
 ## 3. A real game

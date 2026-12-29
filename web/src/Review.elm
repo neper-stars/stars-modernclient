@@ -1,6 +1,6 @@
 module Review exposing (view)
 
-{-| The orders of this year, before the player sends them for good.
+{-| The orders of this year, before the player sends them, and after.
 -}
 
 import Dialog
@@ -12,11 +12,11 @@ import Turn exposing (Turn)
 import Warnings
 
 
-{-| `submit` is Nothing when the host cannot send orders, or when they already are. `sending` is true until the server
-answers.
+{-| `submit` is Nothing when the host cannot send orders, or when they already are: `change` is then there instead.
+`sending` is true until the server answers. `replaces` is true when the server already has orders for this year.
 -}
-view : { close : msg, undo : Maybe msg, submit : Maybe msg, sending : Bool, submitted : Bool, problem : Maybe String } -> { received : Turn, turn : Turn } -> List Order -> Html msg
-view { close, undo, submit, sending, submitted, problem } ({ turn } as turns) orders =
+view : { close : msg, undo : Maybe msg, submit : Maybe msg, change : Maybe msg, sending : Bool, submitted : Bool, replaces : Bool, problem : Maybe String } -> { received : Turn, turn : Turn } -> List Order -> Html msg
+view { close, undo, submit, change, sending, submitted, replaces, problem } ({ turn } as turns) orders =
     let
         action attributes name msg =
             button (type_ "button" :: class "btn btn-sm" :: onClick msg :: disabled sending :: attributes) [ text name ]
@@ -45,12 +45,21 @@ view { close, undo, submit, sending, submitted, problem } ({ turn } as turns) or
             p [] [ text "Your turn has been submitted." ]
 
           else if submit /= Nothing then
-            p [] [ text "Orders cannot be changed after the turn is submitted." ]
+            p []
+                [ text
+                    (if replaces then
+                        "These orders will replace those that you already submitted."
+
+                     else
+                        "Orders can be changed until the turn is generated."
+                    )
+                ]
 
           else
             text ""
         , div [ class "flex flex-wrap justify-end gap-2" ]
             [ optional [] "Undo" undo
+            , optional [] "Change Orders" change
             , optional [ class "btn-primary" ] "Submit Turn" submit
             , action [] "Done" close
             ]

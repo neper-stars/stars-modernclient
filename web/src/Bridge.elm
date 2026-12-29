@@ -99,9 +99,11 @@ saveDraft id draft =
     call id "saveDraft" [ ( "draft", Draft.encode draft ) ]
 
 
-submit : RequestId -> List Order -> Cmd msg
-submit id orders =
-    call id "submit" [ ( "submission", Order.submission orders ) ]
+{-| `replace` is for orders that were already submitted. Without it, the error has the code "submitted".
+-}
+submit : RequestId -> { replace : Bool } -> List Order -> Cmd msg
+submit id { replace } orders =
+    call id "submit" [ ( "submission", Order.submission orders ), ( "replace", Encode.bool replace ) ]
 
 
 call : RequestId -> String -> List ( String, Encode.Value ) -> Cmd msg

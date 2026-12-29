@@ -250,6 +250,7 @@ type Msg
     | Review
     | CloseDialog
     | Submit
+    | ChangeOrders
     | OpenProduction Planet
     | ChangeProduction Production.Msg
     | OpenTemplates
@@ -433,7 +434,15 @@ update msg model =
                 )
 
             else if Just id == model.submitting then
-                ( { model | submitting = Nothing, problem = Just error.message }, Cmd.none )
+                let
+                    told =
+                        { model | submitting = Nothing, problem = Just error.message }
+                in
+                if error.code == "submitted" then
+                    keepDraft { told | game = Maybe.map (\game -> { game | draft = Draft.alreadySubmitted game.draft }) model.game }
+
+                else
+                    ( told, Cmd.none )
 
             else if id == model.previewing || Just id == Maybe.map .id model.plotting then
                 ( { model | waiting = False, plotting = Nothing, queued = [], problem = Just error.message }, Cmd.none )
@@ -790,13 +799,16 @@ update msg model =
                             Bridge.next model.lastRequest
                     in
                     if canOrder model draft then
-                        ( { model | lastRequest = id, submitting = Just id, problem = Nothing }, Bridge.submit id (Draft.orders draft) )
+                        ( { model | lastRequest = id, submitting = Just id, problem = Nothing }, Bridge.submit id { replace = Draft.replaces draft } (Draft.orders draft) )
 
                     else
                         ( model, Cmd.none )
 
                 Nothing ->
                     ( model, Cmd.none )
+
+        ChangeOrders ->
+            keepDraft { model | problem = Nothing, game = Maybe.map (\game -> { game | draft = Draft.reopen game.draft }) model.game }
 
         OpenProduction { id } ->
             case model.game |> Maybe.andThen (.turn >> Turn.planetWith id) |> Maybe.andThen (\planet -> planet.economy |> Maybe.map (Tuple.pair planet)) of
@@ -2105,7 +2117,14 @@ viewDialog model game =
                     else
                         Nothing
                 , sending = model.submitting /= Nothing
+                , change =
+                    if model.submits && not model.generates && Draft.submitted game.draft then
+                        Just ChangeOrders
+
+                    else
+                        Nothing
                 , submitted = Draft.submitted game.draft
+                , replaces = Draft.replaces game.draft
                 , problem = model.problem
                 }
                 { received = game.received, turn = game.turn }

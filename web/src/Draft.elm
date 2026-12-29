@@ -1,4 +1,4 @@
-module Draft exposing (Draft, canUndo, decoder, empty, encode, give, letters, orders, submit, submitted, undo)
+module Draft exposing (Draft, alreadySubmitted, canUndo, decoder, empty, encode, give, letters, orders, reopen, replaces, submit, submitted, undo)
 
 {-| The orders of this year. They are the only thing that the player changes: what they see is always the turn of the
 server, with these orders.
@@ -13,12 +13,12 @@ import Turn
 {-| `past` has the earlier lists, the latest first.
 -}
 type Draft
-    = Draft { orders : List Order, past : List (List Order), submitted : Bool }
+    = Draft { orders : List Order, past : List (List Order), submitted : Bool, replaces : Bool }
 
 
 empty : Draft
 empty =
-    Draft { orders = [], past = [], submitted = False }
+    Draft { orders = [], past = [], submitted = False, replaces = False }
 
 
 {-| In the order in which they are done.
@@ -133,12 +133,34 @@ submit (Draft draft) =
     Draft { draft | submitted = True, past = [] }
 
 
+{-| To change orders after their submission. The server keeps the submitted ones until these replace them.
+-}
+reopen : Draft -> Draft
+reopen (Draft draft) =
+    restore draft.orders False True
+
+
+{-| The server has orders that this browser does not know, for example those of another device.
+-}
+alreadySubmitted : Draft -> Draft
+alreadySubmitted (Draft draft) =
+    Draft { draft | replaces = True }
+
+
+{-| Whether the next submission replaces another one.
+-}
+replaces : Draft -> Bool
+replaces (Draft draft) =
+    draft.replaces
+
+
 encode : Draft -> Encode.Value
 encode (Draft draft) =
     Encode.object
         [ ( "schema", Encode.int Turn.schema )
         , ( "orders", Encode.list Order.encode draft.orders )
         , ( "submitted", Encode.bool draft.submitted )
+        , ( "replaces", Encode.bool draft.replaces )
         ]
 
 
@@ -150,9 +172,11 @@ decoder =
         |> Decode.andThen
             (\version ->
                 if version >= oldest && version <= Turn.schema then
-                    Decode.map2 restore
+                    Decode.map3 restore
                         (Decode.field "orders" (Decode.list Order.decoder))
                         (Decode.field "submitted" Decode.bool)
+                        -- not in the drafts of older versions
+                        (Decode.maybe (Decode.field "replaces" Decode.bool) |> Decode.map (Maybe.withDefault False))
 
                 else
                     Decode.fail "other version"
@@ -167,8 +191,8 @@ oldest =
     29
 
 
-restore : List Order -> Bool -> Draft
-restore list sent =
+restore : List Order -> Bool -> Bool -> Draft
+restore list sent replacing =
     Draft
         { orders = list
         , past =
@@ -178,4 +202,5 @@ restore list sent =
             else
                 List.range 0 (List.length list - 1) |> List.map (\count -> List.take count list) |> List.reverse
         , submitted = sent
+        , replaces = replacing
         }

@@ -30,7 +30,7 @@ pushed nor released. For houston see [content.md](content.md). For the other pro
 | N8 | Problems found by the security review: races of others, tokens renewed for ever, e-mail addresses, serial keys in the logs, size of the requests, NATS on the network. **Done** (2026-12-28) | They existed before the client | Phase 5 |
 | **N10** | **`PUT /sessions/{id}/reorder_players` changes the order of these players in all their sessions**, also those already started, and accepts users who are not in the session. Filter on the session, refuse a started one, unknown players and bots given by their common user | Any user can take the place of another player in a running game and see their turns: proven on 2026-12-28 | **Done** in the local `master` of neper, to be released |
 | N9 | Put the human players before the bots when a game starts, or refuse with a clear message | The engine refuses a bot as first player (`create.c`): a game whose bot was added first does not start, with an error 500 | **Done** in the local `master` of neper: the first human takes the first place |
-| N4 | Optional: replace orders until the turn is generated | A mistake cannot be corrected today | Optional |
+| N4 | Replace orders until the turn is generated | A mistake can be corrected | **Done** (2026-12-29): `?replace=true` |
 | **N5** | **Give turns and accept orders as JSON** (`engine/game`). Until tycho, neper converts them itself with `engine/legacy` | No file nor registration outside neper. MCP can start | **Done** on the branch `turn-state` of neper: `GET /v1/sessions/{id}/turn/{year}/state` and `/turn/latest/state`, `PUT /v1/sessions/{id}/turn/{year}/orders` |
 
 N5 goes with **replacing `stars.exe` and Wine by `stars-host`** (decision 14): it accepts orders without

@@ -84,7 +84,8 @@ the only state that the player changes:
   production of the same planet) are merged. What a dialog changes is undone at once;
 - a dialog shows the effects of what it would order (`tentative` in `Main`), and orders nothing before OK;
 - the list is saved as a JSON draft after each change, by the bridge (`host/drafts.js`);
-- orders are sent once, when the player submits. Submission is final in neper: ask for confirmation,
+- orders are sent when the player submits. neper lets them be replaced until the turn is generated, when the client asks
+  for it (`?replace=true`, otherwise the answer is 409: another device submitted already). Ask for confirmation,
   with the list of orders and the warnings;
 - if the turn changes (new year, or orders discarded by a manager), the draft of the old year is
   kept but not applied.

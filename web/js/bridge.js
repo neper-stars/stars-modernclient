@@ -10,7 +10,8 @@ import { loadDraft, saveDraft } from "./host/drafts.js";
  *   loadTurn(): Promise<Turn>
  *   choosesTurn: whether loadTurn asks the player for a turn. Otherwise it is called at start
  *   loadSettings(): what saveSettings(settings) got last time, or null
- *   submit(year, submission): Promise, for good. Missing when the host cannot send orders
+ *   submit(year, submission, replace): Promise. Missing when the host cannot send orders. An error with the code
+ *     "submitted" tells that there are orders already, and that replace was false
  *   generates: whether the next turn is there as soon as submit is done
  */
 export function start({ node, host, engine }) {
@@ -35,8 +36,8 @@ export function start({ node, host, engine }) {
       }
       return null;
     },
-    async submit({ submission }) {
-      await host.submit(open.year, submission);
+    async submit({ submission, replace }) {
+      await host.submit(open.year, submission, replace);
       return null;
     },
   };

@@ -4,7 +4,7 @@ import { loadSettings, saveSettings } from "./settings.js";
 
 async function problem(response) {
   const body = await response.json().catch(() => null);
-  const codes = { 401: "signed-out", 403: "forbidden", 404: "not-found" };
+  const codes = { 401: "signed-out", 403: "forbidden", 404: "not-found", 409: "submitted" };
   return new BridgeError(codes[response.status] || "server", body?.message || `The server answered ${response.status}`);
 }
 
@@ -35,9 +35,9 @@ export function neperHost({ api, session, token, generates = false }) {
     loadSettings,
     saveSettings,
     loadTurn: async () => (await call("/turn/latest/state")).json(),
-    /** The orders of a year can only be sent once. */
-    submit: (year, submission) =>
-      call(`/turn/${year}/orders`, {
+    /** The orders of a year can be replaced until its turn is generated. */
+    submit: (year, submission, replace) =>
+      call(`/turn/${year}/orders${replace ? "?replace=true" : ""}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(submission),

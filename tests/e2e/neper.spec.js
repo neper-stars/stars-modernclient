@@ -107,6 +107,43 @@ test("sends the orders once, after a problem of the server", async ({ page, base
   await expect(again.getByRole("button", { name: "Turn Submitted" })).toBeVisible();
 });
 
+test("submitted orders are changed, and replace the first ones", async ({ page, baseURL }) => {
+  const year = JSON.parse(turn).year;
+  await page.route(answer, (route) => route.fulfill({ contentType: "application/json", body: turn }));
+  const sent = [];
+  await page.route(`**/api/v1/sessions/my%20game/turn/${year}/orders*`, (route) => {
+    const replaces = new URL(route.request().url()).searchParams.get("replace") === "true";
+    sent.push([replaces, route.request().postDataJSON().orders.length]);
+    // As if another device had already submitted orders
+    return replaces
+      ? route.fulfill({ status: 200 })
+      : route.fulfill({ status: 409, contentType: "application/json", body: `{"code": 409, "message": "you already submitted your orders for this turn"}` });
+  });
+  const client = await astrum(page, baseURL, `() => ({ token: "short" })`);
+  const button = (name) => client.getByRole("button", { name, exact: true });
+  const dialog = client.getByRole("dialog");
+  await button("Submit Turn").click();
+  await dialog.getByRole("button", { name: "Submit Turn" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("you already submitted your orders for this turn");
+  await expect(dialog).toContainText("These orders will replace those that you already submitted.");
+  await dialog.getByRole("button", { name: "Submit Turn" }).click();
+  await expect(dialog).toContainText("Your turn has been submitted.");
+
+  // It can still be changed, also after the page is opened again
+  const again = await astrum(page, baseURL, `() => ({ token: "short" })`);
+  await again.getByRole("button", { name: "Turn Submitted" }).click();
+  await again.getByRole("dialog").getByRole("button", { name: "Change Orders" }).click();
+  await again.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+  await again.getByRole("button", { name: "Research", exact: true }).click();
+  await again.getByRole("radio", { name: "Biotechnology" }).check();
+  await expect(again.getByText(/^Biotechnology, Tech Level/)).toBeVisible();
+  await again.getByRole("button", { name: "Submit Turn (1)" }).click();
+  await expect(again.getByRole("dialog")).toContainText("These orders will replace those that you already submitted.");
+  await again.getByRole("dialog").getByRole("button", { name: "Submit Turn" }).click();
+  await expect(again.getByRole("dialog")).toContainText("Your turn has been submitted.");
+  expect(sent).toEqual([[false, 0], [true, 0], [true, 1]]);
+});
+
 for (const [server, parameters] of [["neper", ""], ["a player alone", "&generates"]]) {
   test(`F9 generates the next year, only for a player alone: with ${server}`, async ({ page, baseURL }) => {
     const { year } = JSON.parse(turn);
@@ -125,7 +162,7 @@ for (const [server, parameters] of [["neper", ""], ["a player alone", "&generate
     if (!parameters) {
       await expect(generate).toHaveCount(0);
       await client.getByRole("button", { name: "Submit Turn" }).click();
-      await expect(client.getByRole("dialog")).toContainText("Orders cannot be changed after the turn is submitted.");
+      await expect(client.getByRole("dialog")).toContainText("Orders can be changed until the turn is generated.");
       expect(now).toBe(year);
       return;
     }
