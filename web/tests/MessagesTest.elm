@@ -96,7 +96,7 @@ suite =
                                 |> List.map (\( state, id ) -> Messages.target { turn | battles = [ battle ] } state (about id) |> Maybe.map (describeTarget turn))
                         )
                     |> Expect.equal (Ok [ Just "1, 1", Just "recording 7", Just "1, 1", Just "1, 1" ])
-        , test "the name of what a message is about can be clicked" <|
+        , test "the names of the planets and fleets of a message can be clicked" <|
             \() ->
                 let
                     about goto content =
@@ -104,31 +104,34 @@ suite =
 
                     sparta =
                         Just (GotoProduction (PlanetId 12))
+
+                    hen =
+                        Just (GotoFleet 0 2)
                 in
                 Decode.decodeString Turn.decoder Example.turn
                     |> Result.map
                         (\turn ->
                             [ about sparta "The production queue on Sparta is empty."
                             , about sparta "Spartan ships are at Sparta."
-                            , about (Just (GotoFleet 0 2)) "Little Hen #3 has increased a minefield."
+                            , about hen "Little Hen #3 has unloaded 11kT of Germanium to Sparta."
+                            , about Nothing "Sparta and Elder"
                             , about (Just (GotoBattle 0 { x = 1201, y = 1307 })) "There was a battle at Sparta."
                             , about sparta "Nothing is named."
-                            , about Nothing "Sparta"
                             , about (Just GotoScores) "Sparta"
                             , (\content -> { content | from = Just 1 }) (about sparta "Sparta is mine.")
                             ]
-                                |> List.map (Messages.parts turn >> Maybe.map (\{ before, name, after } -> [ before, name, after ]))
+                                |> List.map (Messages.parts turn >> List.map (describePart turn) >> String.concat)
                         )
                     |> Expect.equal
                         (Ok
-                            [ Just [ "The production queue on ", "Sparta", " is empty." ]
-                            , Just [ "Spartan ships are at ", "Sparta", "." ]
-                            , Just [ "", "Little Hen #3", " has increased a minefield." ]
-                            , Just [ "There was a battle at ", "Sparta", "." ]
-                            , Nothing
-                            , Nothing
-                            , Nothing
-                            , Nothing
+                            [ "The production queue on [Sparta] is empty."
+                            , "Spartan ships are at [Sparta]."
+                            , "[Little Hen #3] has unloaded 11kT of Germanium to [Sparta -> Sparta]."
+                            , "[Sparta -> Sparta] and [Elder -> Elder]"
+                            , "There was a battle at [Sparta]."
+                            , "Nothing is named."
+                            , "Sparta"
+                            , "Sparta is mine."
                             ]
                         )
         , test "the production is first a planet" <|
@@ -144,6 +147,19 @@ suite =
                     |> Result.map (\turn -> List.map (\state -> Messages.target turn state about |> Maybe.map (describeTarget turn)) [ start, Messages.followed start ])
                     |> Expect.equal (Ok [ Just "Sparta", Just "production of Sparta" ])
         ]
+
+
+describePart : Turn.Turn -> { text : String, link : Maybe Messages.Link } -> String
+describePart turn { text, link } =
+    case link of
+        Just Messages.AsGoto ->
+            "[" ++ text ++ "]"
+
+        Just (Messages.To object) ->
+            "[" ++ text ++ " -> " ++ Object.name turn object ++ "]"
+
+        Nothing ->
+            text
 
 
 describeTarget : Turn.Turn -> Messages.Target -> String

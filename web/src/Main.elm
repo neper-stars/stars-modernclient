@@ -223,6 +223,7 @@ type Msg
     | ChangeBorder Layout.Msg
     | GoTo Messages.Target
     | Follow Messages.Target
+    | PointTo Object
     | Show Page
     | ChangeReport Report.Kind Table.Msg
     | ClickInReport Report.Click
@@ -590,14 +591,17 @@ update msg model =
             in
             case target of
                 Messages.OnMap object ->
-                    let
-                        ( selected, selecting ) =
-                            update (Select object) { followed | page = MapPage }
-                    in
-                    update (MapMsg Map.goTo) selected |> Tuple.mapSecond (\showing -> Cmd.batch [ selecting, showing ])
+                    update (PointTo object) followed
 
                 _ ->
                     update (GoTo target) followed
+
+        PointTo object ->
+            let
+                ( selected, selecting ) =
+                    update (Select object) { model | page = MapPage }
+            in
+            update (MapMsg Map.goTo) selected |> Tuple.mapSecond (\showing -> Cmd.batch [ selecting, showing ])
 
         Show page ->
             ( { model | page = page }, Cmd.none )
@@ -2301,6 +2305,7 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                         , showAll = ShowAllMessages
                         , filter = FilterMessages
                         , goto = Follow
+                        , show = PointTo
                         , write =
                             if canWrite model game then
                                 Just OpenLetters

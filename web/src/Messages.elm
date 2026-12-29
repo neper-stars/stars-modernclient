@@ -1,4 +1,4 @@
-module Messages exposing (Move(..), State, Target(..), current, envelope, filter, followed, init, move, parts, replyTo, showAll, target, view)
+module Messages exposing (Link(..), Move(..), State, Target(..), current, envelope, filter, followed, init, move, parts, replyTo, showAll, target, view)
 
 {-| What the game and the other players tell the player, one message at a time, as the messages pane of the original.
 -}
@@ -221,64 +221,110 @@ atBattle place turn =
     Object.at place turn |> List.sortBy rank |> List.head |> Maybe.map OnMap |> Maybe.withDefault (Place place)
 
 
-{-| The text of a message of the game around the name of what it is about, that the player can click. Nothing when the text
-does not name it.
+{-| Where the name of something in a message goes: `AsGoto` is for what the message is about.
 -}
-parts : Turn -> Message -> Maybe { before : String, name : String, after : String }
+type Link
+    = AsGoto
+    | To Object
+
+
+{-| The text of a message of the game, with the names of the planets and fleets of the map, that the player can click. The
+messages are only text: the names are looked for. No planet has the name of a word of the messages, but for "Hull" in those
+about designs: these only have the name of what they are about.
+-}
+parts : Turn -> Message -> List { text : String, link : Maybe Link }
 parts turn message =
     let
-        namesAt place =
-            Object.at place turn |> List.map (Object.name turn)
+        named link object =
+            ( Object.name turn object, link object )
 
-        planet id =
-            Turn.planetWith id turn |> Maybe.map (\found -> [ found.name ]) |> Maybe.withDefault []
+        planets =
+            List.map Object.Planet turn.planets
+
+        fleets =
+            List.map Object.Fleet turn.fleets
+
+        others =
+            List.map (named To) (planets ++ fleets)
+
+        about test =
+            List.map (named (always AsGoto)) (List.filter test (planets ++ fleets)) ++ others
+
+        isPlanet id object =
+            case object of
+                Object.Planet planet ->
+                    planet.id == id
+
+                _ ->
+                    False
+
+        isFleet owner number object =
+            case object of
+                Object.Fleet fleet ->
+                    fleet.owner == owner && fleet.number == number
+
+                _ ->
+                    False
 
         names =
-            case message.goto of
-                Just (GotoPlanet id) ->
-                    planet id
+            case ( message.from, message.goto ) of
+                ( Just _, _ ) ->
+                    []
 
-                Just (GotoProduction id) ->
-                    planet id
+                ( _, Nothing ) ->
+                    others
 
-                Just (GotoFleet owner number) ->
-                    turn.fleets
-                        |> List.filter (\fleet -> fleet.owner == owner && fleet.number == number)
-                        |> List.map (Object.Fleet >> Object.name turn)
+                ( _, Just (GotoPlanet id) ) ->
+                    about (isPlanet id)
 
-                Just (GotoPlace place) ->
-                    namesAt place
+                ( _, Just (GotoProduction id) ) ->
+                    about (isPlanet id)
 
-                Just (GotoBattle _ place) ->
-                    namesAt place
+                ( _, Just (GotoFleet owner number) ) ->
+                    about (isFleet owner number)
 
-                Just (GotoTechnology technology) ->
-                    [ technology ]
+                ( _, Just (GotoPlace place) ) ->
+                    List.map (named (always AsGoto)) (Object.at place turn) ++ others
+
+                ( _, Just (GotoBattle _ place) ) ->
+                    List.map (named (always AsGoto)) (Object.at place turn) ++ others
+
+                ( _, Just (GotoTechnology technology) ) ->
+                    [ ( technology, AsGoto ) ]
 
                 _ ->
                     []
 
         -- Not a part of another word: Mars is not in Marsh
-        isWhole { before, after } =
-            not (String.any Char.isAlphaNum (String.right 1 before ++ String.left 1 after))
+        isWhole start end =
+            not (String.any Char.isAlphaNum (String.slice start (start + 1) (" " ++ message.text) ++ String.slice end (end + 1) message.text))
 
-        cut name =
+        find ( name, link ) =
             String.indexes name message.text
-                |> List.map
-                    (\start ->
-                        { before = String.left start message.text
-                        , name = name
-                        , after = String.dropLeft (start + String.length name) message.text
-                        }
-                    )
-                |> List.filter isWhole
-                |> List.head
-    in
-    if message.from == Nothing then
-        names |> List.sortBy (String.length >> negate) |> List.filterMap cut |> List.head
+                |> List.map (\start -> { start = start, end = start + String.length name, link = link })
+                |> List.filter (\{ start, end } -> isWhole start end && String.slice start (end + 6) message.text /= "Hull Types")
 
-    else
-        Nothing
+        plain start end =
+            if start < end then
+                [ { text = String.slice start end message.text, link = Nothing } ]
+
+            else
+                []
+
+        -- The first name, then the longest one: what the message is about comes before the others
+        add found ( done, all ) =
+            if found.start < done then
+                ( done, all )
+
+            else
+                ( found.end, all ++ plain done found.start ++ [ { text = String.slice found.start found.end message.text, link = Just found.link } ] )
+    in
+    names
+        |> List.filter (Tuple.first >> String.isEmpty >> not)
+        |> List.concatMap find
+        |> List.sortBy (\{ start, end } -> ( start, -end ))
+        |> List.foldl add ( 0, [] )
+        |> (\( done, all ) -> all ++ plain done (String.length message.text))
 
 
 {-| Who sent the message on the screen, and its place, for the answer. Nothing for a message of the game.
@@ -299,6 +345,7 @@ view :
     , showAll : Bool -> msg
     , filter : Message -> Bool -> msg
     , goto : Target -> msg
+    , show : Object -> msg
     , write : Maybe msg
     }
     -> Turn
@@ -370,16 +417,22 @@ view messages turn state =
                         text "This message type has been filtered out and will not be shown by default anymore. You will still be sent these messages and to show them, click on the magnifying glass."
 
                       else
-                        case ( found, parts turn message ) of
-                            ( Just place, Just { before, name, after } ) ->
-                                span []
-                                    [ text before
-                                    , button [ type_ "button", class "link link-info inline text-left", onClick (messages.goto place) ] [ text name ]
-                                    , text after
-                                    ]
+                        span []
+                            (text (mail turn message)
+                                :: List.map
+                                    (\one ->
+                                        case ( one.link, found ) of
+                                            ( Just (To object), _ ) ->
+                                                viewLink (messages.show object) one.text
 
-                            _ ->
-                                text (mail turn message ++ message.text)
+                                            ( Just AsGoto, Just place ) ->
+                                                viewLink (messages.goto place) one.text
+
+                                            _ ->
+                                                text one.text
+                                    )
+                                    (parts turn message)
+                            )
                     ]
 
                 Nothing ->
@@ -482,6 +535,11 @@ mail turn message =
 
         Nothing ->
             ""
+
+
+viewLink : msg -> String -> Html msg
+viewLink msg name =
+    button [ type_ "button", class "link link-info inline text-left", onClick msg ] [ text name ]
 
 
 glassTitle : Bool -> String

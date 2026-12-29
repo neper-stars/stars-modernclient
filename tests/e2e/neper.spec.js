@@ -133,3 +133,17 @@ for (const [server, parameters] of [["neper", ""], ["a player alone", "&generate
     await expect(generate).toBeEnabled();
   });
 }
+
+test("each planet and fleet named in a message leads to itself", async ({ page, baseURL }) => {
+  const [first] = JSON.parse(turn).messages;
+  const message = { ...first, filtered: false, text: "Little Hen #3 has unloaded 11kT of Germanium to Sparta.", goto: { ...first.goto, kind: "fleet", owner: 0, number: 2 } };
+  await page.route(answer, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...JSON.parse(turn), messages: [message] }) }));
+  const client = await astrum(page, baseURL, `() => ({ token: "short" })`);
+  const pane = client.getByRole("region", { name: "Messages" });
+  await expect(pane.locator("[aria-live]")).toHaveText(message.text);
+  for (const name of ["Sparta", "Little Hen #3", "Sparta"]) {
+    await pane.getByRole("button", { name, exact: true }).click();
+    await expect(client.getByTestId("flash")).toHaveCount(1);
+    await expect(client.getByRole("complementary").getByRole("heading", { name })).toBeVisible();
+  }
+});
