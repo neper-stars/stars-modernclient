@@ -101,9 +101,13 @@ description = "Build the client and open it at http://127.0.0.1:4170"
 depends = ["build"]
 run = "node tools/serve.js dist 4170"
 
+[tasks.fetch-stars-host]
+description = "Fetch stars-host, that makes the games and the turns, in tools/bin"
+run = "tools/fetch-stars-host.sh tools/bin"
+
 [tasks.solo]
-description = "Play alone at http://127.0.0.1:4171, F9 generates the next year: GAME is its name, RACE a race file for a new game (needs stars-host in the PATH, or STARS_HOST)"
-depends = ["build:neper"]
+description = "Play alone at http://127.0.0.1:4171, F9 generates the next year: GAME is its name, RACE a race file for a new game"
+depends = ["build:neper", "fetch-stars-host"]
 run = """
 go build -o build/solo ./tests/host/game
 [ -e "games/${GAME:-solo}/game.hst" ] || build/solo new "games/${GAME:-solo}" "${RACE:-testdata/engine/humans.r1}"

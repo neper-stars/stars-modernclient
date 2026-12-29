@@ -143,7 +143,7 @@ Decided by the user:
   human sees. Before adding a field, find where the game shows it (`stars-bot/FAIRPLAY.md` already
   documents many of them: use it as notes, not as code).
 - `mise r solo` lets a person play alone at http://127.0.0.1:4171, to try the client: it creates the game in `games/` with
-  `stars-host`, and F9 generates the next year at once (`generates` of the host, never with neper).
+  `stars-host` (fetched in `tools/bin`), and F9 generates the next year at once (`generates` of the host, never with neper).
 - **After a change in the orders, run `mise r test:game`** (needs `STARS_HOST`, about a minute): a robot plays 50 years in
   the page that neper serves, against the computer, and `tests/host/game/referee` compares each promise of the page with the
   next turn. It fails for a difference that nothing explains.
