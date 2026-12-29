@@ -36,6 +36,18 @@ test("a click explains a value, near it", async ({ page }) => {
   await page.getByRole("menuitemradio", { name: "20000kT" }).click();
   await expect(summary.getByRole("button", { name: "Mineral scale" })).toContainText("20000");
 
+  // Its numbers have the room that they need, in a panel of any width
+  for (const width of [220, 260, 300, 360, 420, 500, 640, 900]) {
+    const gaps = await summary.getByTestId("scale").evaluate((scale, width) => {
+      scale.closest("aside").style.cssText = `position: fixed; z-index: 99; left: 0; width: ${width}px`;
+      const boxes = [...scale.querySelectorAll("span")].map((one) => one.getBoundingClientRect()).filter((one) => one.width > 0);
+      return boxes.slice(1).map((one, index) => one.left - boxes[index].right);
+    }, width);
+    expect(gaps.length, `${width}`).toBeGreaterThan(0);
+    expect(Math.min(...gaps), `${width}`).toBeGreaterThan(3);
+    if (process.env.SHOTS) await summary.screenshot({ path: `${process.env.SHOTS}/scale-${width}-${test.info().project.name}.png` });
+  }
+
   // The owner of another planet
   await page.keyboard.press("Control+f");
   await page.getByRole("dialog").getByRole("textbox").fill("Woody");

@@ -1,4 +1,4 @@
-module Summary exposing (view)
+module Summary exposing (intervals, view)
 
 {-| What the player knows about the selected object.
 -}
@@ -378,7 +378,7 @@ mineralBars config scale planet =
                 (Mineral planet.id kind)
                 (Pane.mineralText kind)
                 (Orders.cargoName kind)
-                (List.map (\step -> div [ class "absolute inset-y-0 w-px bg-base-content/25", style "left" (percent (toFloat step * 100 / steps)) ] []) (List.range 1 (steps - 1))
+                (byWidth scale gridLines
                     ++ [ part "inset-y-0.5" (bar ++ " opacity-50") 0 (width next)
                        , part "inset-y-0.5" bar 0 (width present)
                        , planet.concentration
@@ -403,9 +403,62 @@ mineralBars config scale planet =
         ]
 
 
-steps : number
-steps =
-    5
+{-| In how many equal parts the scale is cut, when its bar is this wide, in rem. As in the original there are as many round
+numbers as there is room for, each with half of its width around it. Unlike there, the last one is always the scale.
+-}
+intervals : Float -> Int -> Int
+intervals width scale =
+    let
+        -- A digit of the small text is less than 0.45 rem wide
+        room =
+            floor (width / (1.5 * 0.45 * toFloat (String.length (String.fromInt scale))))
+
+        unit =
+            if scale < 500 then
+                10
+
+            else if scale < 1000 then
+                50
+
+            else if scale < 2500 then
+                100
+
+            else if scale < 7500 then
+                250
+
+            else if scale < 15000 then
+                500
+
+            else
+                1000
+
+        isRound count =
+            modBy count scale == 0 && modBy unit (scale // count) == 0
+    in
+    List.range 2 room |> List.filter isRound |> List.maximum |> Maybe.withDefault 1
+
+
+{-| Only CSS knows how wide the bar is: it shows one of these. The widths are those of the classes.
+-}
+byWidth : Int -> (Int -> List (Html msg)) -> List (Html msg)
+byWidth scale draw =
+    [ ( 0, "@max-[6rem]:block" )
+    , ( 6, "@min-[6rem]:@max-[7rem]:block" )
+    , ( 7, "@min-[7rem]:@max-[8rem]:block" )
+    , ( 8, "@min-[8rem]:@max-[10rem]:block" )
+    , ( 10, "@min-[10rem]:@max-[13rem]:block" )
+    , ( 13, "@min-[13rem]:@max-[17rem]:block" )
+    , ( 17, "@min-[17rem]:@max-[22rem]:block" )
+    , ( 22, "@min-[22rem]:@max-[30rem]:block" )
+    , ( 30, "@min-[30rem]:block" )
+    ]
+        |> List.map (\( width, shown ) -> div [ class "hidden absolute inset-0", class shown ] (draw (intervals width scale)))
+
+
+gridLines : Int -> List (Html msg)
+gridLines count =
+    List.range 1 (count - 1)
+        |> List.map (\step -> div [ class "absolute inset-y-0 w-px bg-base-content/25", style "left" (percent (toFloat step * 100 / toFloat count)) ] [])
 
 
 {-| As in the original, a click on it chooses another one.
@@ -413,13 +466,14 @@ steps =
 viewScale : Config msg -> Int -> Html msg
 viewScale { diamond, setScale } scale =
     let
-        tick step =
-            span [ class "absolute -translate-x-1/2", style "left" (percent (toFloat step * 100 / steps)) ] [ text (String.fromInt (step * scale // steps)) ]
+        ticks count =
+            List.range 0 count
+                |> List.map (\step -> span [ class "absolute -translate-x-1/2", style "left" (percent (toFloat step * 100 / toFloat count)) ] [ text (String.fromInt (step * scale // count)) ])
     in
     Diamond.menuOf diamond
         { name = "Mineral scale", place = "", look = "w-full text-xs opacity-70 hover:opacity-100 " ++ columns }
         [ span [ class "text-right" ] [ text "kT" ]
-        , span [ class "relative h-5 pointer-events-none" ] (List.map tick (List.range 0 steps))
+        , span [ class "@container relative h-5 pointer-events-none", attribute "data-testid" "scale" ] (byWidth scale ticks)
         ]
         [ List.map (\amount -> { name = String.fromInt amount ++ "kT", isNow = Just (amount == scale), msg = setScale amount }) Settings.mineralScales ]
 
@@ -440,7 +494,7 @@ graphRow explain subject color name parts value =
         subject
         [ class ("w-full h-5 pointer-coarse:h-8 cursor-pointer " ++ columns) ]
         [ span [ class "text-right", class color ] [ text name ]
-        , span [ class "relative h-full overflow-hidden bg-black border-t border-base-200" ] parts
+        , span [ class "@container relative h-full overflow-hidden bg-black border-t border-base-200" ] parts
         , span [ class "text-left whitespace-nowrap" ] [ text value ]
         ]
 
