@@ -185,5 +185,5 @@ A simple click on a title must still sort at once: the menu comes with the right
 
 1. **First layout**: Large Screen on wide windows, Medium Screen on the others.
 2. **The present arrangement** (messages and summary at the right) goes away on large screens.
-3. **Pictures of planets**: drawn by the user. Without them the tile only shows the name.
+3. **Pictures of planets**: drawn by the user, all 28 are there since 2026-12-29.
 4. **F5** opens the research, as in the original. Ctrl+R still loads the page again.

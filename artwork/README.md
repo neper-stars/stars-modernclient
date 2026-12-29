@@ -12,7 +12,7 @@ what is still missing. It never changes `new/`: only `tools/slots.py` writes the
 | Folder | What |
 |---|---|
 | `ships/`, `starbases/` | 4 pictures for each hull: the player chooses one for each design. `-1` is the one of the technology browser |
-| `planets/` | What the command pane shows of a planet, chosen by the number of the planet: not by its climate nor its owner. Fewer than 28 are enough to start |
+| `planets/` | What the command pane shows of a planet, chosen by the number of the planet: not by its climate nor its owner. All 28 are done |
 | `technologies/` | The parts, and what planets use |
 | `slots/` | The empty slots of the ship designer. Done: `python3 tools/slots.py` draws them (needs fontTools). Nothing in their bottom quarter, where the designer writes the count |
 
