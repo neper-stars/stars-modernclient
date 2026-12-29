@@ -1,0 +1,3 @@
+kind: Fixed
+body: Goto on a message puts what it is about in the middle of the map and shows it with a cross through the whole map, as in the original; when a production queue is empty, the button then opens the production
+time: 2026-12-29T02:39:22.527389092+01:00

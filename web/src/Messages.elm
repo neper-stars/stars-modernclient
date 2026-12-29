@@ -11,7 +11,7 @@ import Json.Decode as Decode
 import Map.Object as Object exposing (Object)
 import Svg exposing (svg)
 import Svg.Attributes as Attributes
-import Turn exposing (Battle, Goto(..), Message, Point, Turn)
+import Turn exposing (Battle, Goto(..), Message, Planet, Point, Turn)
 
 
 {-| `shown` is the place of a message in the list, nothing when there is none to show. `all` is to show also the
@@ -133,6 +133,7 @@ type Target
     | RelationsDialog
     | Browser String
     | Recording Battle
+    | Production Planet
 
 
 {-| The player pressed the button Goto.
@@ -143,13 +144,23 @@ followed state =
 
 
 {-| Nothing when the message is about nothing, or about something that the map does not have. A battle is first a place,
-then its recording.
+then its recording, and the production is first a planet.
 -}
 target : Turn -> State -> Message -> Maybe Target
 target turn state message =
     case message.goto of
         Just (GotoPlanet id) ->
             Turn.planetWith id turn |> Maybe.map (Object.Planet >> OnMap)
+
+        Just (GotoProduction id) ->
+            Turn.planetWith id turn
+                |> Maybe.map
+                    (if state.isFollowed then
+                        Production
+
+                     else
+                        Object.Planet >> OnMap
+                    )
 
         Just (GotoFleet owner number) ->
             turn.fleets |> List.filter (\fleet -> fleet.owner == owner && fleet.number == number) |> List.head |> Maybe.map (Object.Fleet >> OnMap)
@@ -333,6 +344,9 @@ view messages turn state =
                      else
                         case found of
                             Just (Recording _) ->
+                                "View"
+
+                            Just (Production _) ->
                                 "View"
 
                             _ ->

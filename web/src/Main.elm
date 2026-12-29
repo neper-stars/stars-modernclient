@@ -558,11 +558,33 @@ update msg model =
         GoTo (Messages.Browser name) ->
             update (ShowTechnology name) model
 
+        GoTo (Messages.Production planet) ->
+            case model.game |> Maybe.andThen (\game -> ifOrders model game (OpenProduction planet)) of
+                Just opening ->
+                    update opening model
+
+                Nothing ->
+                    ( model, Cmd.none )
+
         GoTo (Messages.Recording battle) ->
             update (OpenBattle battle) model
 
+        -- As in the original, the player sees where to look
         Follow target ->
-            update (GoTo target) { model | game = Maybe.map (\game -> { game | messages = Messages.followed game.messages }) model.game }
+            let
+                followed =
+                    { model | game = Maybe.map (\game -> { game | messages = Messages.followed game.messages }) model.game }
+            in
+            case target of
+                Messages.OnMap object ->
+                    let
+                        ( selected, selecting ) =
+                            update (Select object) { followed | page = MapPage }
+                    in
+                    update (MapMsg Map.goTo) selected |> Tuple.mapSecond (\showing -> Cmd.batch [ selecting, showing ])
+
+                _ ->
+                    update (GoTo target) followed
 
         Show page ->
             ( { model | page = page }, Cmd.none )

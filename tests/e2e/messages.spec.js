@@ -69,3 +69,35 @@ test("the message about a new hull goes to the designs", async ({ page }) => {
   await pane.getByRole("button", { name: "Goto" }).click();
   await expect(page.getByRole("button", { name: "Ship Design", exact: true })).toHaveAttribute("aria-current", "page");
 });
+
+test("Goto centers the map and shows a cross, then the button opens the production", async ({ page }) => {
+  const pane = await open(page, ["map/game.xy", "map/game.m1", "map/game.h1"]);
+  const map = page.locator("#map[data-scale]");
+  const button = (name) => pane.getByRole("button", { name, exact: true });
+  await pane.getByRole("button", { name: "Show all messages" }).click();
+  const empty = pane.getByText("Sparta has completed its orders. The production queue is empty.");
+  for (let shown = 1; !(await empty.isVisible()); shown++) {
+    await button("Next").click();
+    await expect(pane.getByText(`Messages: ${shown + 1} of `)).toBeVisible();
+  }
+  for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Zoom in" }).click();
+  const place = async () => {
+    const [scale, x, y] = await Promise.all(["scale", "x", "y"].map(async (name) => Number(await map.getAttribute(`data-${name}`))));
+    return { x: x + 1201 * scale, y: y - 1307 * scale };
+  };
+  const { width, height } = await map.boundingBox();
+
+  await button("Goto").click();
+  const flash = page.getByTestId("flash").locator("div").first();
+  await expect(flash).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/goto.png` });
+  await expect(flash).toHaveCount(0);
+  expect((await place()).x).toBeCloseTo(width / 2, 0);
+  expect((await place()).y).toBeCloseTo(height / 2, 0);
+
+  await button("View").click();
+  await expect(page.getByRole("dialog", { name: "Production Queue for Sparta" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await button("Prev").click();
+  await expect(button("Goto")).toBeVisible();
+});

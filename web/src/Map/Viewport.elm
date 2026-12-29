@@ -1,4 +1,4 @@
-module Map.Viewport exposing (Place, Size, Viewport, at, center, contains, covers, fit, fromScreen, moveBy, pinch, place, toScreen, transform, zoomAt)
+module Map.Viewport exposing (Place, Size, Viewport, at, center, centerWithin, contains, covers, fit, fromScreen, moveBy, pinch, place, toScreen, transform, zoomAt)
 
 {-| Which part of the map is on the screen.
 -}
@@ -95,6 +95,56 @@ center size point viewport =
             toScreen viewport point
     in
     moveBy (size.width / 2 - x) (size.height / 2 - y) viewport
+
+
+{-| The same, but as the original it does not go beyond the borders of the map: what is around these points, that are the
+planets. A map smaller than the screen stays where it is.
+-}
+centerWithin : List Point -> Size -> Point -> Viewport -> Viewport
+centerWithin points size point viewport =
+    let
+        centered =
+            center size point viewport
+
+        border =
+            40
+
+        -- How far to go back, for the first and the last place of the points on the screen
+        back length now places =
+            let
+                first =
+                    Maybe.withDefault 0 (List.minimum places) - border
+
+                last =
+                    Maybe.withDefault 0 (List.maximum places) + border
+            in
+            if last - first <= length then
+                if first - now >= 0 && last - now <= length then
+                    -now
+
+                else
+                    (length - first - last) / 2
+
+            else if first > 0 then
+                -first
+
+            else if last < length then
+                length - last
+
+            else
+                0
+
+        shown =
+            List.map (toScreen centered) points
+    in
+    if List.isEmpty points then
+        centered
+
+    else
+        moveBy
+            (back size.width (centered.x - viewport.x) (List.map Tuple.first shown))
+            (back size.height (centered.y - viewport.y) (List.map Tuple.second shown))
+            centered
 
 
 {-| What is in the middle of the screen, in light-years: it does not depend on the size of the screen.

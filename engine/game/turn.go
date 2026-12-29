@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 35
+const Schema = 36
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -255,11 +255,13 @@ type Message struct {
 // GotoKind is what a message is about.
 type GotoKind string
 
-// What messages are about: a planet has a Number, a fleet an Owner and a Number, a place a Point, a battle a Number and a Point.
+// What messages are about: a planet and its production have a Number, a fleet an Owner and a Number, a place a Point, a battle a Number and a Point.
 const (
 	GotoPlanet GotoKind = "planet"
-	GotoFleet  GotoKind = "fleet"
-	GotoPlace  GotoKind = "place"
+	// GotoProduction is a planet of the player, then its production.
+	GotoProduction GotoKind = "production"
+	GotoFleet      GotoKind = "fleet"
+	GotoPlace      GotoKind = "place"
 	// GotoBattle is a battle, with its ID and its place. The player may have no recording of it.
 	GotoBattle GotoKind = "battle"
 	// GotoBattles is the report of battles.

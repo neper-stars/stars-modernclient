@@ -1,4 +1,4 @@
-module Map exposing (Click, Event(..), Model, Msg, click, commanded, init, locate, measureAgain, measured, pan, place, refresh, reveal, select, selected, show, subscriptions, update, view, zoomIn, zoomOut, zoomTo)
+module Map exposing (Click, Event(..), Model, Msg, click, commanded, goTo, init, locate, measureAgain, measured, pan, place, refresh, reveal, select, selected, show, subscriptions, update, view, zoomIn, zoomOut, zoomTo)
 
 {-| The map: moving, zooming, selecting.
 
@@ -43,7 +43,8 @@ type alias State =
     , pointers : Dict Int ( Float, Float )
     , press : Maybe Press
     , movements : Int
-    , flashing : Bool
+    , flashing : Maybe Int
+    , flashes : Int
     , selected : Maybe Object
     , commanded : Maybe Object
     , presses : Int
@@ -139,7 +140,8 @@ type Msg
     | Reveal
     | Show Point
     | Locate
-    | FlashEnded
+    | GoTo
+    | FlashEnded Int
     | HeldFor Int
     | OpenMenu Pointer
     | RightButtonUp Pointer
@@ -191,6 +193,13 @@ show =
 locate : Msg
 locate =
     Locate
+
+
+{-| Puts the selected object in the middle of the map, and shows it with the cross: the button Goto of the original.
+-}
+goTo : Msg
+goTo =
+    GoTo
 
 
 {-| When the panes around it changed.
@@ -385,7 +394,8 @@ move turn stops msg model =
                         , pointers = Dict.empty
                         , press = Nothing
                         , movements = 0
-                        , flashing = False
+                        , flashing = Nothing
+                        , flashes = 0
                         , selected = measuring.selected
                         , commanded = measuring.commanded
                         , presses = 0
@@ -517,12 +527,39 @@ updateReady turn stops msg state =
                     ( revealed, cmd ) =
                         revealSelected state
                 in
-                ( { revealed | flashing = True }
-                , Cmd.batch [ cmd, Process.sleep 300 |> Task.perform (\() -> FlashEnded) ]
-                )
+                flash revealed |> Tuple.mapSecond (\flashing -> Cmd.batch [ cmd, flashing ])
 
-        FlashEnded ->
-            ( { state | flashing = False }, Cmd.none )
+        GoTo ->
+            case state.selected of
+                Just object ->
+                    let
+                        centered =
+                            Viewport.centerWithin (List.map .position turn.planets) state.size (Object.position object) state.now
+
+                        ( moved, cmd ) =
+                            if centered == state.now then
+                                ( state, Cmd.none )
+
+                            else
+                                moveTo centered state
+                    in
+                    flash moved |> Tuple.mapSecond (\flashing -> Cmd.batch [ cmd, flashing ])
+
+                Nothing ->
+                    ( state, Cmd.none )
+
+        -- The end of an earlier one does not hide the cross
+        FlashEnded number ->
+            ( { state
+                | flashing =
+                    if state.flashing == Just number then
+                        Nothing
+
+                    else
+                        state.flashing
+              }
+            , Cmd.none
+            )
 
         -- A finger that stays opens the menu: not all browsers make a right click of it
         HeldFor number ->
@@ -666,6 +703,19 @@ itemId number =
 holding : Float
 holding =
     500
+
+
+{-| Longer than the 150 ms of the original, that waited for nothing else.
+-}
+flash : State -> ( State, Cmd Msg )
+flash state =
+    let
+        number =
+            state.flashes + 1
+    in
+    ( { state | flashing = Just number, flashes = number }
+    , Process.sleep 600 |> Task.perform (\() -> FlashEnded number)
+    )
 
 
 revealSelected : State -> ( State, Cmd Msg )
@@ -1082,20 +1132,20 @@ menuKey =
         |> Decode.map (\msg -> { message = msg, stopPropagation = True, preventDefault = True })
 
 
-{-| A cross on the selected object.
+{-| As in the original, two yellow lines that cross on the selected object. They go through the whole map.
 -}
 viewFlash : State -> Html msg
 viewFlash state =
     case ( state.flashing, state.selected ) of
-        ( True, Just object ) ->
+        ( Just _, Just object ) ->
             let
                 ( x, y ) =
                     Viewport.toScreen state.now (Object.position object)
 
                 line angle =
-                    div [ class "absolute h-px bg-yellow-300", style "width" "840px", style "left" "-420px", style "transform" ("rotate(" ++ angle ++ ")") ] []
+                    div [ class "absolute h-0.5 bg-yellow-300", style "width" "300vmax", style "left" "-150vmax", style "transform" ("rotate(" ++ angle ++ ")") ] []
             in
-            div [ class "absolute pointer-events-none", style "left" (px x), style "top" (px y) ]
+            div [ class "absolute pointer-events-none", attribute "data-testid" "flash", style "left" (px x), style "top" (px y) ]
                 [ line "45deg", line "-45deg" ]
 
         _ ->

@@ -683,6 +683,7 @@ type alias Message =
 -}
 type Goto
     = GotoPlanet PlanetId
+    | GotoProduction PlanetId
     | GotoFleet Int Int
     | GotoPlace Point
     | GotoBattle Int Point
@@ -1258,7 +1259,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    35
+    36
 
 
 decoder : Decoder Turn
@@ -2086,6 +2087,9 @@ goto =
                 case kind of
                     "planet" ->
                         Decode.map (PlanetId >> GotoPlanet) (Decode.field "number" Decode.int)
+
+                    "production" ->
+                        Decode.map (PlanetId >> GotoProduction) (Decode.field "number" Decode.int)
 
                     "fleet" ->
                         Decode.map2 GotoFleet (Decode.field "owner" Decode.int) (Decode.field "number" Decode.int)

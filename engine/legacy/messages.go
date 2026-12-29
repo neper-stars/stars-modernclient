@@ -89,6 +89,10 @@ func (r reader) messages(planets []game.Planet) []game.Message {
 // atPlanet replaces the X of a place in a message, and Y is then the number of a planet.
 const atPlanet = -1
 
+// aboutProduction are the messages that lead to the production of a planet (GotoMsg in msgui.c): its queue is empty, or it
+// has all the mines, factories or defenses that it can.
+var aboutProduction = []int{0x3E, 0x3F, 0xAF, 0xB0, 0xB1, 0xB2, 0xB3, 0xB4}
+
 // gotoPages are the parts of the interface that messages lead to.
 var gotoPages = map[int]game.GotoKind{
 	blocks.MessageGotoBattleReport: game.GotoBattles, blocks.MessageGotoScore: game.GotoScores, blocks.MessageGotoResearch: game.GotoResearch,
@@ -98,7 +102,10 @@ var gotoPages = map[int]game.GotoKind{
 // gotoTarget is nil when the message is about nothing on the map, or about something that is gone.
 func (r reader) gotoTarget(m blocks.TurnMessage) *game.Goto {
 	if id, ok := m.GotoPlanet(); ok {
-		if _, known := r.store.Planet(id); known {
+		if p, known := r.store.Planet(id); known {
+			if r.mine(p.Owner) && slices.Contains(aboutProduction, m.ID) {
+				return &game.Goto{Kind: game.GotoProduction, Number: id}
+			}
 			return &game.Goto{Kind: game.GotoPlanet, Number: id}
 		}
 		return nil

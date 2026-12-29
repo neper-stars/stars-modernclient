@@ -104,6 +104,32 @@ suite =
                                 ]
                                 ()
                        )
+        , test "centering stops at the borders of the map" <|
+            \() ->
+                let
+                    ( size, planets ) =
+                        ( { width = 1000, height = 700 }, [ { x = 1000, y = 1000 }, { x = 1400, y = 1400 } ] )
+
+                    closer =
+                        Viewport.zoomAt ( 500, 350 ) 4 viewport
+
+                    go place from =
+                        Viewport.centerWithin planets size place from
+
+                    middle =
+                        { x = 1230, y = 1180 }
+
+                    corner =
+                        go { x = 1000, y = 1000 } closer
+                in
+                Expect.all
+                    [ \() -> Viewport.toScreen (go middle closer) middle |> near ( 500, 350 )
+                    , \() -> Viewport.toScreen corner { x = 1000, y = 1000 } |> near ( 40, 660 )
+
+                    -- All of it is on the screen: nothing moves
+                    , \() -> go { x = 1000, y = 1000 } viewport |> (\now -> Viewport.toScreen now middle) |> near (Viewport.toScreen viewport middle)
+                    ]
+                    ()
         , test "F selects the first planet, then the first fleet" <|
             \() ->
                 withTurn

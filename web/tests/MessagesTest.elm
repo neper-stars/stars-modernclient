@@ -58,10 +58,10 @@ suite =
                 Decode.decodeString Turn.decoder Example.turn
                     |> Result.map
                         (\turn ->
-                            [ GotoPlanet (PlanetId 12), GotoFleet 0 2, GotoFleet 0 500, GotoPlace { x = 1201, y = 1307 }, GotoPlace { x = 1, y = 1 }, GotoBattle 0 { x = 1123, y = 1064 }, GotoBattle 0 { x = 1150, y = 1176 }, GotoBattle 0 { x = 1, y = 1 }, GotoBattles, GotoScores, GotoResearch, GotoDesigns, GotoRelations, GotoTechnology "Laser" ]
+                            [ GotoPlanet (PlanetId 12), GotoProduction (PlanetId 12), GotoFleet 0 2, GotoFleet 0 500, GotoPlace { x = 1201, y = 1307 }, GotoPlace { x = 1, y = 1 }, GotoBattle 0 { x = 1123, y = 1064 }, GotoBattle 0 { x = 1150, y = 1176 }, GotoBattle 0 { x = 1, y = 1 }, GotoBattles, GotoScores, GotoResearch, GotoDesigns, GotoRelations, GotoTechnology "Laser" ]
                                 |> List.map (\goto -> { text = "", from = Nothing, to = Nothing, goto = Just goto, topic = 1, filtered = False } |> Messages.target turn (Messages.init Dict.empty []) |> Maybe.map (describeTarget turn))
                         )
-                    |> Expect.equal (Ok [ Just "Sparta", Just "Little Hen #3", Nothing, Just "Sparta", Nothing, Just "Smaugarian Peeping Tom #7", Just "Woody", Just "1, 1", Just "battles", Just "scores", Just "research", Just "designs", Just "relations", Just "Laser" ])
+                    |> Expect.equal (Ok [ Just "Sparta", Just "Sparta", Just "Little Hen #3", Nothing, Just "Sparta", Nothing, Just "Smaugarian Peeping Tom #7", Just "Woody", Just "1, 1", Just "battles", Just "scores", Just "research", Just "designs", Just "relations", Just "Laser" ])
         , test "a battle is a place first, then its recording, until another message" <|
             \() ->
                 let
@@ -96,6 +96,18 @@ suite =
                                 |> List.map (\( state, id ) -> Messages.target { turn | battles = [ battle ] } state (about id) |> Maybe.map (describeTarget turn))
                         )
                     |> Expect.equal (Ok [ Just "1, 1", Just "recording 7", Just "1, 1", Just "1, 1" ])
+        , test "the production is first a planet" <|
+            \() ->
+                let
+                    about =
+                        { text = "", from = Nothing, to = Nothing, goto = Just (GotoProduction (PlanetId 12)), topic = 63, filtered = False }
+
+                    start =
+                        Messages.init Dict.empty [ about ]
+                in
+                Decode.decodeString Turn.decoder Example.turn
+                    |> Result.map (\turn -> List.map (\state -> Messages.target turn state about |> Maybe.map (describeTarget turn)) [ start, Messages.followed start ])
+                    |> Expect.equal (Ok [ Just "Sparta", Just "production of Sparta" ])
         ]
 
 
@@ -125,6 +137,9 @@ describeTarget turn found =
 
         Messages.Browser name ->
             name
+
+        Messages.Production { name } ->
+            "production of " ++ name
 
         Messages.Recording { id } ->
             "recording " ++ String.fromInt id
