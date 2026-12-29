@@ -88,6 +88,28 @@ test("production: nothing is ordered before OK", async ({ page }) => {
   await expect(pane.getByText("--- Queue is Empty ---")).toHaveCount(0);
 });
 
+test("production: the dialog keeps its height", async ({ page }) => {
+  await page.goto("/");
+  await open(page);
+  await page.getByRole("region", { name: "Command pane" }).getByRole("button", { name: "Change" }).click();
+  const dialog = page.getByRole("dialog");
+  const queue = dialog.getByRole("list", { name: "Production Queue" });
+  const add = dialog.getByRole("button", { name: "Add ->" });
+  const boxes = async () => [await add.boundingBox(), await dialog.getByRole("button", { name: "OK" }).boundingBox()];
+  const details = dialog.getByText(/% Done, Completion /).filter({ visible: true });
+  await queue.getByRole("button", { name: "Top of the Queue" }).click();
+  await expect(details).toHaveCount(0);
+  const before = await boxes();
+  await dialog.getByRole("list", { name: "Products" }).getByRole("button", { name: "Factory", exact: true }).click();
+  expect(await boxes()).toEqual(before);
+  await add.click();
+  await expect(details).toHaveCount(1);
+  expect(await boxes()).toEqual(before);
+  await dialog.getByRole("button", { name: "Clear" }).click();
+  await expect(details).toHaveCount(0);
+  expect(await boxes()).toEqual(before);
+});
+
 test("production templates: automatic orders for the queues of a game", async ({ page }) => {
   await page.goto("/");
   await open(page);

@@ -317,7 +317,7 @@ view config planet economy state =
                         ++ group "Starbases" (List.filter (.product >> isStarbase) products)
                         ++ group "Planetary Structures" (List.filter (\{ product } -> not (isShip product || isStarbase product)) products)
                     )
-                , selected |> Maybe.map (\{ cost } -> viewCost cost 1) |> Maybe.withDefault (text "")
+                , selected |> Maybe.map (\{ cost } -> viewCost cost 1) |> Maybe.withDefault (room (viewCost nothing 1))
                 ]
             , div [ class "flex flex-wrap sm:flex-col sm:flex-nowrap gap-1 sm:w-28" ]
                 ([ command config "Add ->" (selected == Nothing) Add
@@ -337,7 +337,7 @@ view config planet economy state =
                     )
                 , List.drop (state.line - 1) lines
                     |> List.head
-                    |> Maybe.andThen (\( item, forecast ) -> forecast |> Maybe.map (\line -> viewDetails item line))
+                    |> Maybe.andThen (\( item, forecast ) -> forecast |> Maybe.map (\line -> viewDetails line item.count))
                     |> Maybe.andThen
                         (\details ->
                             if state.line == 0 then
@@ -346,7 +346,7 @@ view config planet economy state =
                             else
                                 Just details
                         )
-                    |> Maybe.withDefault (text "")
+                    |> Maybe.withDefault (room (viewDetails { cost = nothing, percent = 0, auto = False, first = 1, last = 1 } 1))
                 ]
             ]
         , label [ class "flex gap-2 items-center" ]
@@ -503,6 +503,18 @@ viewLine { change } economy state index ( item, forecast ) =
         ]
 
 
+{-| What the player does not see yet has its place, or the dialog grows when it appears.
+-}
+room : Html msg -> Html msg
+room content =
+    div [ class "invisible" ] [ content ]
+
+
+nothing : Cost
+nothing =
+    { minerals = { ironium = 0, boranium = 0, germanium = 0 }, resources = 0 }
+
+
 viewCost : Cost -> Int -> Html msg
 viewCost { minerals, resources } count =
     div []
@@ -516,9 +528,9 @@ viewCost { minerals, resources } count =
         ]
 
 
-viewDetails : QueueItem -> Production -> Html msg
-viewDetails item line =
+viewDetails : { a | cost : Cost, percent : Int, auto : Bool, first : Int, last : Int } -> Int -> Html msg
+viewDetails line count =
     div []
-        [ viewCost line.cost item.count
+        [ viewCost line.cost count
         , p [ class "font-bold" ] [ text (String.fromInt line.percent ++ "% Done, Completion " ++ Format.schedule line) ]
         ]
