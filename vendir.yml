@@ -4,10 +4,10 @@ directories:
   - path: dependencies/astrum
     contents:
       - path: .
-        # Until astrum is released with frontend/shared. Then: git: { url: https://github.com/neper-stars/astrum, ref: vX.Y.Z }
-        # After each change of the local copy: mise r --force deps
-        directory:
-          path: ../astrum
+        # To try a local copy of astrum: directory: { path: ../astrum }, and mise r --force deps after each change
+        git:
+          url: https://github.com/neper-stars/astrum
+          ref: v0.15.0
         newRootPath: frontend
         includePaths:
           - frontend/src/**/*
