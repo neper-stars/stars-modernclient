@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 33
+const Schema = 34
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -50,7 +50,7 @@ type Turn struct {
 	Scores  []Score `json:"scores"`
 	Victory Victory `json:"victory"`
 	// Parameters are those of the new game.
-	Parameters Parameters `json:"parameters"`
+	Rules Rules `json:"rules"`
 
 	Research ResearchStatus `json:"research"`
 	Colonies ColoniesPlan   `json:"colonies"`
@@ -173,18 +173,36 @@ type Score struct {
 	Winner bool `json:"winner"`
 }
 
-// Parameters are what was chosen when the game was created. The first ones have the names of the game.
-type Parameters struct {
-	UniverseSize    string `json:"universeSize"`
-	Density         string `json:"density"`
-	PlayerPositions string `json:"playerPositions"`
-	MaximumMinerals bool   `json:"maximumMinerals"`
-	SlowerTech      bool   `json:"slowerTech"`
-	AcceleratedPlay bool   `json:"acceleratedPlay"`
-	NoRandomEvents  bool   `json:"noRandomEvents"`
-	ComputersAllied bool   `json:"computersAllied"`
-	PublicScores    bool   `json:"publicScores"`
-	GalaxyClumping  bool   `json:"galaxyClumping"`
+// Rules are what was chosen when the game was created. The JSON is the one of the rules in astrum: Api.Rules, that shows them
+// here too, decodes it. The sizes, densities and distances are the numbers of the game.
+type Rules struct {
+	UniverseSize                    int  `json:"universeSize"`
+	Density                         int  `json:"density"`
+	StartingDistance                int  `json:"startingDistance"`
+	MaximumMinerals                 bool `json:"maximumMinerals"`
+	SlowerTechAdvances              bool `json:"slowerTechAdvances"`
+	AcceleratedBBSPlay              bool `json:"acceleratedBbsPlay"`
+	NoRandomEvents                  bool `json:"noRandomEvents"`
+	ComputerPlayersFormAlliances    bool `json:"computerPlayersFormAlliances"`
+	PublicPlayerScores              bool `json:"publicPlayerScores"`
+	GalaxyClumping                  bool `json:"galaxyClumping"`
+	OwnsPercentOfPlanets            bool `json:"vcOwnsPercentOfPlanets"`
+	OwnsPercentOfPlanetsValue       int  `json:"vcOwnsPercentOfPlanetsValue"`
+	AttainTechInFields              bool `json:"vcAttainTechInFields"`
+	AttainTechInFieldsTechValue     int  `json:"vcAttainTechInFieldsTechValue"`
+	AttainTechInFieldsFieldsValue   int  `json:"vcAttainTechInFieldsFieldsValue"`
+	ExceedScoreOf                   bool `json:"vcExceedScoreOf"`
+	ExceedScoreOfValue              int  `json:"vcExceedScoreOfValue"`
+	ExceedNextPlayerScoreBy         bool `json:"vcExceedNextPlayerScoreBy"`
+	ExceedNextPlayerScoreByValue    int  `json:"vcExceedNextPlayerScoreByValue"`
+	HasProductionCapacityOf         bool `json:"vcHasProductionCapacityOf"`
+	HasProductionCapacityOfValue    int  `json:"vcHasProductionCapacityOfValue"`
+	OwnsCapitalShips                bool `json:"vcOwnsCapitalShips"`
+	OwnsCapitalShipsValue           int  `json:"vcOwnsCapitalShipsValue"`
+	HaveHighestScoreAfterYears      bool `json:"vcHaveHighestScoreAfterYears"`
+	HaveHighestScoreAfterYearsValue int  `json:"vcHaveHighestScoreAfterYearsValue"`
+	WinnerMustMeet                  int  `json:"vcWinnerMustMeet"`
+	MinYearsBeforeWinner            int  `json:"vcMinYearsBeforeWinner"`
 }
 
 // Victory is how to win the game.

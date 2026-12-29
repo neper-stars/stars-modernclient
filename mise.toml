@@ -31,7 +31,7 @@ depends = ["build:elm", "build:engine", "build:styles", "build:static", "build:l
 
 [tasks."build:elm"]
 description = "Build the interface"
-depends = ["build:pictures"]
+depends = ["build:pictures", "deps"]
 dir = "web"
 run = "elm make src/Main.elm --optimize --output=../dist/elm.js"
 
@@ -50,8 +50,11 @@ chmod u+w dist/wasm_exec.js
 
 [tasks."build:styles"]
 description = "Build the styles"
-depends = ["install"]
-run = "tailwindcss --input web/styles/main.css --output dist/styles.css --minify"
+depends = ["install", "deps"]
+run = [
+  "sass --no-source-map --load-path=dependencies/astrum/styles dependencies/astrum/styles/components/_rules.scss web/generated/rules.css",
+  "tailwindcss --input web/styles/main.css --output dist/styles.css --minify",
+]
 
 [tasks."build:static"]
 description = "Copy the page and its scripts"
@@ -64,7 +67,7 @@ cp -r web/static/. web/js node_modules/elm-canvas/elm-canvas.js dist/
 [tasks.deps]
 description = "Fetch the interface of astrum, for the lobby"
 sources = ["vendir.yml"]
-outputs = ["dependencies/astrum/src/Main.elm"]
+outputs = ["dependencies/astrum/shared/View/Rules.elm"]
 run = "vendir sync"
 
 [tasks."build:lobby"]

@@ -52,6 +52,7 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   `styles/main.css`). The user has not looked at steps 1 and 2 yet.
 - 2026-12-29: step 3 done: jettison, minerals of salvages and packets, and transfers of any size. It needs houston after v0.14.0:
   `go.mod` has a `replace`, to remove when houston is released (CI fails until then).
+  `vendir.yml` takes astrum from `../astrum` too (branch `shared-rules`), until astrum is released: then its version.
 - 2026-12-29: step 4 done: Find (`Find.elm`), the status bar under the map (`StatusBar.elm`), and the other keys of the original
   (`Keyboard.elm`). Elm gives the page the list of its keys, and the browser does nothing with them (port `ownKeys`): F5 opens the research.
 - 2026-12-29: step 5 done: a click explains a value (`Explain.elm`), in the command pane and in the summary; in the reports with step 6.

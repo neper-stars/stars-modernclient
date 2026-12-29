@@ -73,11 +73,18 @@ func TestLoad(t *testing.T) {
 	assert.Equal(t, &game.Range{Low: 12, High: 88}, turn.Race.Temperature)
 }
 
-func TestParameters(t *testing.T) {
+func TestRules(t *testing.T) {
 	// The thieves live in the universe that tests/host/newgame defines
 	turn, err := legacy.Load(read(t, "thief", "game.xy"), read(t, "thief", "game.m1"), nil)
 	require.NoError(t, err)
-	assert.Equal(t, game.Parameters{UniverseSize: "Small", Density: "Normal", PlayerPositions: "Close"}, turn.Parameters)
+	assert.Equal(t, game.Rules{
+		UniverseSize: 1, Density: 1, StartingDistance: 0,
+		OwnsPercentOfPlanetsValue: 20,
+		AttainTechInFields:        true, AttainTechInFieldsTechValue: 26, AttainTechInFieldsFieldsValue: 4,
+		ExceedScoreOfValue: 1000, ExceedNextPlayerScoreByValue: 20, HasProductionCapacityOfValue: 10,
+		OwnsCapitalShipsValue: 10, HaveHighestScoreAfterYearsValue: 30,
+		WinnerMustMeet: 1, MinYearsBeforeWinner: 200,
+	}, turn.Rules)
 }
 
 func TestHistory(t *testing.T) {

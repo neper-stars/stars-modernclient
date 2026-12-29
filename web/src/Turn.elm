@@ -121,6 +121,7 @@ module Turn exposing
 {-| What the player knows this year, as described in engine/game/turn.go.
 -}
 
+import Api.Rules exposing (Rules)
 import Dict exposing (Dict)
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
@@ -153,7 +154,7 @@ type alias Turn =
     , battles : List Battle
     , scores : List Score
     , victory : Victory
-    , parameters : Parameters
+    , rules : Rules
     , research : ResearchStatus
     , colonies : Colonies
     , technologies : List Technology
@@ -268,22 +269,6 @@ type alias Score =
     , techLevels : Int
     , met : List ConditionKind
     , winner : Bool
-    }
-
-
-{-| What was chosen when the game was created, with the names of the original.
--}
-type alias Parameters =
-    { universeSize : String
-    , density : String
-    , playerPositions : String
-    , maximumMinerals : Bool
-    , slowerTech : Bool
-    , acceleratedPlay : Bool
-    , noRandomEvents : Bool
-    , computersAllied : Bool
-    , publicScores : Bool
-    , galaxyClumping : Bool
     }
 
 
@@ -1271,7 +1256,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    33
+    34
 
 
 decoder : Decoder Turn
@@ -1321,7 +1306,7 @@ turnDecoder =
         |> field "battles" (Decode.list battle)
         |> field "scores" (Decode.list score)
         |> field "victory" victory
-        |> field "parameters" parametersOfGame
+        |> field "rules" Api.Rules.decoder
         |> field "research" research
         |> field "colonies" colonies
         |> field "technologies" (Decode.list technology)
@@ -2349,21 +2334,6 @@ seenFleet =
         (Decode.field "mass" Decode.int)
         (Decode.field "warp" Decode.int)
         (Decode.field "course" (Decode.nullable course))
-
-
-parametersOfGame : Decoder Parameters
-parametersOfGame =
-    Decode.succeed Parameters
-        |> field "universeSize" Decode.string
-        |> field "density" Decode.string
-        |> field "playerPositions" Decode.string
-        |> field "maximumMinerals" Decode.bool
-        |> field "slowerTech" Decode.bool
-        |> field "acceleratedPlay" Decode.bool
-        |> field "noRandomEvents" Decode.bool
-        |> field "computersAllied" Decode.bool
-        |> field "publicScores" Decode.bool
-        |> field "galaxyClumping" Decode.bool
 
 
 minefield : Decoder Minefield

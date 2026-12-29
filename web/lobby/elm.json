@@ -2,7 +2,8 @@
     "type": "application",
     "source-directories": [
         "src",
-        "../../dependencies/astrum/src"
+        "../../dependencies/astrum/src",
+        "../../dependencies/astrum/shared"
     ],
     "elm-version": "0.19.3",
     "dependencies": {

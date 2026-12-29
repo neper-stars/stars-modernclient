@@ -36,8 +36,12 @@ test("the parameters of the game", async ({ page }) => {
   await page.getByRole("button", { name: "Game Parameters..." }).click();
   const dialog = page.getByRole("dialog", { name: "View Game Parameters" });
   await expect(dialog).toContainText("Minefield01");
+  await expect(dialog.getByRole("combobox", { name: "Universe Size" })).toHaveValue("Tiny (400 ly)");
+  const tech = dialog.getByRole("checkbox", { name: "Attains Tech" });
+  await expect(tech).toBeChecked();
+  await expect(tech).toBeDisabled();
   await expect(dialog).toContainText("Victory is declared when a player:");
-  await expect(dialog.getByRole("listitem")).toHaveCount(14);
+  await expect(dialog.getByRole("checkbox")).toHaveCount(14);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });

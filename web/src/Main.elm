@@ -2000,7 +2000,7 @@ viewDialog model game =
             MergeFleets.view { change = ChangeMerge, ok = AcceptDialog, cancel = CloseDialog } state
 
         ParametersDialog ->
-            Parameters.view CloseDialog game.turn
+            Parameters.view { close = CloseDialog, none = NoOp } game.turn
 
         ShortcutsDialog ->
             Shortcuts.view CloseDialog

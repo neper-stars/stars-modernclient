@@ -21,6 +21,7 @@ test("the menu of a column sorts by a mineral, hides and shows", async ({ page }
 
   // With the keyboard
   await title("Cap").click({ button: "right" });
+  await expect(menu).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(menu.getByRole("menuitem", { name: "Sort by Cap", exact: true })).toBeFocused();
   await page.keyboard.press("ArrowUp");

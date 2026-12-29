@@ -1,6 +1,9 @@
 @import "tailwindcss" source(none);
 @source "../src";
 
+/* The rules of a game, as astrum shows them. */
+@import "../generated/rules.css" layer(components);
+
 @plugin "daisyui" {
   themes: false;
 }
