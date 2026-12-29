@@ -188,7 +188,7 @@ test("a minefield is made of dots, that show what is under it", async ({ page, b
 test("a wormhole is a whirl, with a line to its other end, and a trader is an arrow", async ({ page, baseURL }) => {
   const with_ = (changes) => JSON.stringify({ ...JSON.parse(turn), planets: [], fleets: [], minefields: [], packets: [], salvages: [], scanners: [], ...changes });
   const wormhole = (x, y, number, destination) => ({ x, y, owner: 0, number, destination });
-  const trader = (x, y, number, course) => ({ x, y, owner: 0, number, warp: 7, course });
+  const trader = (x, y, number, course) => ({ x, y, owner: 0, number, warp: 7, course, met: false });
   let body = "";
   await page.route(answer, (route) => route.fulfill({ contentType: "application/json", body }));
   const show = async (changes) => {
@@ -214,4 +214,16 @@ test("a wormhole is a whirl, with a line to its other end, and a trader is an ar
   await expect.poll(() => count(cyan)).toBeGreaterThan(8 * dots);
   expect(await count(cyan)).toBeLessThan(60 * dots);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/wormholes-${test.info().project.name}.png` });
+
+  // What it wants, until the player gave it
+  for (const met of [false, true]) {
+    await show({ wormholes: [], traders: [{ ...trader(1300, 1200, 2, { x: 1, y: 0 }), met }] });
+    const map = page.frameLocator("iframe").locator("#map[data-scale]");
+    const [scale, left, top] = await Promise.all(["scale", "x", "y"].map(async (name) => Number(await map.getAttribute(`data-${name}`))));
+    await map.click({ position: { x: left + 1300 * scale, y: top - 1200 * scale } });
+    const pane = page.frameLocator("iframe");
+    await expect(pane.getByText("Trader is traveling at Warp 7.")).toBeVisible();
+    await expect(pane.getByText("at least 5000kT of minerals")).toHaveCount(met ? 0 : 1);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/trader-${met}-${test.info().project.name}.png` });
+  }
 });

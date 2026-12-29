@@ -452,7 +452,10 @@ func TestFairPlay(t *testing.T) {
 	hidden := 0
 	objects, err := legacy.Load(read(t, "objects", "game.xy"), read(t, "objects", "game.m1"), nil)
 	require.NoError(t, err)
-	assert.Len(t, objects.Traders, 2)
+	require.Len(t, objects.Traders, 2)
+	for _, trader := range objects.Traders {
+		assert.False(t, trader.Met)
+	}
 	assert.Len(t, objects.Packets, 1)
 	assert.Len(t, objects.Wormholes, 2)
 	for _, w := range objects.Wormholes {

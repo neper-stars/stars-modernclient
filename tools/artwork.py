@@ -53,6 +53,18 @@ SLOTS = [
 ]  # fmt: skip
 
 
+# iddib_thing_icons, in the order of mineui.c
+OBJECTS = {
+    "minefield-standard": "Standard Mine Field",
+    "minefield-heavy": "Heavy Mine Field",
+    "minefield-speed-bump": "Speed Bump Mine Field",
+    "salvage": "Salvage",
+    "mineral-packet": "Mineral Packet",
+    "wormhole": "Wormhole",
+    "mystery-trader": "Mystery Trader",
+}
+
+
 def slug(name):
     return re.sub(r"[^a-z0-9]+", "-", name.lower().replace("'", "")).strip("-")
 
@@ -82,6 +94,9 @@ class Sheets:
     def planet(self, number):
         return self.cut("iddib_planet_icons", number % 7, number // 7)
 
+    def object(self, number):
+        return self.cut("iddib_thing_icons", number, 0)
+
     def slot(self, number):
         return self.cut("idb_empty_hull_slot", number & 7, number >> 3)
 
@@ -107,6 +122,8 @@ def pictures(stars):
             yield f"technologies/{folder}/{slug(names[0])}", ", ".join(names), sheets.technology(number)
     for i in range(PLANETS):
         yield f"planets/planet-{i + 1:02}", f"Planet, picture {i + 1} of {PLANETS}", sheets.planet(i)
+    for i, (file, name) in enumerate(OBJECTS.items()):
+        yield f"objects/{file}", name, sheets.object(i)
     for i, name in enumerate(SLOTS):
         yield f"slots/{name}", f"Empty slot: {name.replace('-', ', ')}", sheets.slot(i)
 

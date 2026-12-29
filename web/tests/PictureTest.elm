@@ -56,6 +56,12 @@ suite =
                     , \_ -> Picture.planetAmong [] (PlanetId 3) |> Expect.equal (Nothing |> Maybe.map String.toInt)
                     ]
                     ()
+        , test "and what else is in space" <|
+            \() ->
+                [ "Minefield Standard", "Minefield Heavy", "Minefield Speed Bump", "Salvage", "Mineral Packet", "Wormhole", "Mystery Trader" ]
+                    |> List.map Picture.objectName
+                    |> missing
+                    |> Expect.equal []
         , test "names become names of files" <|
             \() ->
                 [ ( "Engines", "Settler's Delight" ), ( "Orbital", "Stargate any/300" ), ( "Terraforming", "Total Terraform ±10" ), ( "Beam Weapons", "X-Ray Laser" ), ( "Ship Hulls", "B-17 Bomber" ) ]

@@ -7,7 +7,7 @@ import Diamond
 import Explain exposing (Subject(..))
 import Format exposing (number)
 import Html exposing (Html, button, div, h2, input, label, li, p, span, text, ul)
-import Html.Attributes exposing (attribute, checked, class, disabled, style, type_)
+import Html.Attributes exposing (attribute, checked, class, classList, disabled, style, type_)
 import Html.Events exposing (onCheck, onClick)
 import Icon
 import Map.Object as Object exposing (Object)
@@ -52,7 +52,7 @@ viewOther ({ select, explain } as config) turn object =
     in
     div [ class "@container text-sm" ]
         [ div [ class "grid grid-cols-1 @min-[38rem]:grid-cols-2 gap-x-6 gap-y-2 items-start" ]
-            [ div [ class "grid grid-cols-1 @min-[24rem]:grid-cols-2 gap-x-4 gap-y-2 min-w-0 items-start" ]
+            [ div [ class "grid grid-cols-1 gap-x-4 gap-y-2 min-w-0 items-start", classList [ ( "@min-[24rem]:grid-cols-2", not (List.isEmpty facts) ) ] ]
                 (div [ class "flex gap-3 items-center" ]
                     [ picture explain turn object
                     , div [ class "min-w-0" ]
@@ -70,14 +70,34 @@ viewOther ({ select, explain } as config) turn object =
 
 picture : (Explain.Shown -> msg) -> Turn -> Object -> Html msg
 picture explain turn object =
+    let
+        drawn =
+            Maybe.map (Picture.view "size-16 shrink-0") >> Maybe.withDefault (text "")
+    in
     case object of
         Object.Fleet fleet ->
             Picture.fleet turn fleet
                 |> Maybe.map (\drawing -> Explain.link explain (shipsOf fleet) [ Picture.withPluses (List.length fleet.composition - 1) drawing ])
                 |> Maybe.withDefault (text "")
 
-        _ ->
+        -- It has its own summary
+        Object.Planet _ ->
             text ""
+
+        Object.Minefield { kind } ->
+            drawn (Picture.objects.minefield kind)
+
+        Object.Salvage _ ->
+            drawn Picture.objects.salvage
+
+        Object.Packet _ ->
+            drawn Picture.objects.packet
+
+        Object.Wormhole _ ->
+            drawn Picture.objects.wormhole
+
+        Object.Trader _ ->
+            drawn Picture.objects.trader
 
 
 shipsOf : Fleet -> Subject
@@ -118,8 +138,19 @@ details { explain, detonate } turn object =
         Object.Wormhole { destination } ->
             facts_ [ plain ( "Destination", destination |> Maybe.map point |> Maybe.withDefault "Unknown" ) ]
 
-        Object.Trader { warp } ->
-            facts_ [ plain ( "Traveling at Warp", String.fromInt warp ) ]
+        Object.Trader { warp, met } ->
+            { facts = []
+            , graphs =
+                [ div [ class "flex flex-col gap-2" ]
+                    [ if met then
+                        text ""
+
+                      else
+                        p [] [ text "The trader requests interested parties to send it a fleet with at least 5000kT of minerals on board to be absorbed into the trader. It offers technological assistance in return." ]
+                    , p [] [ text ("Trader is traveling at Warp " ++ String.fromInt warp ++ ".") ]
+                    ]
+                ]
+            }
 
         Object.Packet { owner, warp, destination, minerals } ->
             facts_

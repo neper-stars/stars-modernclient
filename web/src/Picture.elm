@@ -1,4 +1,4 @@
-module Picture exposing (Picture, design, fleet, hull, hullName, planet, planetAmong, planetNames, slot, slotName, technology, technologyName, view, withPluses)
+module Picture exposing (Picture, design, fleet, hull, hullName, objectName, objects, planet, planetAmong, planetNames, slot, slotName, technology, technologyName, view, withPluses)
 
 {-| The pictures of the ships, of the technologies and of the empty slots. Everything that shows one works without it: they
 are drawn little by little (artwork/README.md).
@@ -104,6 +104,23 @@ withPluses others picture =
     in
     div [ class "relative shrink-0" ]
         (view "size-16" picture :: List.map plus (List.take others [ "top-0 left-0", "top-0 right-0", "bottom-0 right-0" ]))
+
+
+{-| Of what is in space besides the planets and the fleets.
+-}
+objects : { minefield : String -> Maybe Picture, salvage : Maybe Picture, packet : Maybe Picture, wormhole : Maybe Picture, trader : Maybe Picture }
+objects =
+    { minefield = \kind -> find (objectName ("Minefield " ++ kind))
+    , salvage = find (objectName "Salvage")
+    , packet = find (objectName "Mineral Packet")
+    , wormhole = find (objectName "Wormhole")
+    , trader = find (objectName "Mystery Trader")
+    }
+
+
+objectName : String -> String
+objectName name =
+    "objects/" ++ slug name
 
 
 {-| From its number, and not from what it is (DrawPlanShipBitmap in planetui.c of the original).

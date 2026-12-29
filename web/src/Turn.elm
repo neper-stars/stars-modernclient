@@ -1087,6 +1087,7 @@ type alias Trader =
     , number : Int
     , warp : Int
     , course : Maybe Course
+    , met : Bool
     }
 
 
@@ -1259,7 +1260,7 @@ relation turn id =
 -}
 schema : Int
 schema =
-    36
+    37
 
 
 decoder : Decoder Turn
@@ -2396,12 +2397,13 @@ wormhole =
 
 trader : Decoder Trader
 trader =
-    Decode.map5 Trader
+    Decode.map6 Trader
         point
         (Decode.field "owner" Decode.int)
         (Decode.field "number" Decode.int)
         (Decode.field "warp" Decode.int)
         (Decode.field "course" (Decode.nullable course))
+        (Decode.field "met" Decode.bool)
 
 
 scanner : Decoder Scanner

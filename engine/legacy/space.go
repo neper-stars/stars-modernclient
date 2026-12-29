@@ -244,7 +244,10 @@ func (r reader) objects(turn *game.Turn) {
 			turn.Wormholes = append(turn.Wormholes, game.Wormhole{Point: place, Owner: o.Owner, Number: o.Number, Destination: r.destination(o, all)})
 		case o.IsTrader():
 			// The game shows a course, but not where the trader stops
-			turn.Traders = append(turn.Traders, game.Trader{Point: place, Owner: o.Owner, Number: o.Number, Warp: o.Warp, Course: course(o.XDest-o.X, o.YDest-o.Y)})
+			turn.Traders = append(turn.Traders, game.Trader{
+				Point: place, Owner: o.Owner, Number: o.Number, Warp: o.Warp, Course: course(o.XDest-o.X, o.YDest-o.Y),
+				Met: o.MetBits>>turn.Player&1 == 1,
+			})
 		}
 	}
 }

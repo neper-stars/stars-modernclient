@@ -6,7 +6,7 @@
 package game
 
 // Schema is the version of the JSON. Change it with the decoders in Elm.
-const Schema = 36
+const Schema = 37
 
 // Turn is what a player knows this year. It only holds what the game shows to a
 // human. Distances are in light-years, and Y grows towards the top of the map.
@@ -846,6 +846,8 @@ type Trader struct {
 	Number int     `json:"number"`
 	Warp   int     `json:"warp"`
 	Course *Course `json:"course"`
+	// Met tells that it took the minerals of the player already: it wants no more of them.
+	Met bool `json:"met"`
 }
 
 // Scanner is what the scanners of the player see around a place.
