@@ -39,6 +39,9 @@ On local branches of neper, with tests and changelog entries.
   - by hand, the turn waits for the manager, who is told who is missing
 - [x] Orders can be replaced until the turn is generated (request N4), and the client says so (2026-12-29)
 - [ ] The lobby shows and sets the deadline: in astrum's Elm code, that both share, so astrum needs a release too
+      Written (2026-12-29), and tried with a real neper. It waits for a release of astrum:
+  - astrum: branch `deadline`
+  - client: branch `lobby-deadline`. Once astrum is released, change its version in `vendir.yml` there, then land it
 
 ## 3. A real game
 
