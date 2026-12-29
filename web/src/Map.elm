@@ -1060,7 +1060,7 @@ viewTape { now, tape } =
             text ""
 
 
-{-| Its needle is at the place of the center, then its pencil at the one of the circle. Empty for another cursor.
+{-| A small cross, whose middle is where the click goes, and the compass next to it. Empty for another cursor.
 -}
 compassCursor : State -> String
 compassCursor { press, compass } =
@@ -1068,33 +1068,31 @@ compassCursor { press, compass } =
         escaped =
             String.replace "<" "%3C" >> String.replace ">" "%3E" >> String.replace "#" "%23"
 
-        image hotspot =
+        -- Around the middle of the pixel (7, 24), for the lines to be sharp
+        cross =
+            "M7.5 17v15M0 24.5h15"
+
+        line color width shape =
+            "<path stroke='" ++ color ++ "' stroke-width='" ++ width ++ "' d='" ++ shape ++ "'/>"
+
+        image =
             "url(\"data:image/svg+xml,"
                 ++ escaped
-                    ("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'>"
-                        ++ "<path stroke='#000' stroke-width='4' d='"
-                        ++ Icon.compassPath
-                        ++ "'/><path stroke='#fff' stroke-width='2' d='"
-                        ++ Icon.compassPath
-                        ++ "'/></svg>"
+                    ("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' fill='none'>"
+                        ++ line "#000" "3" cross
+                        ++ line "#fff" "1" cross
+                        ++ "<g transform='translate(11.5 0) scale(.85)' stroke-linecap='round' stroke-linejoin='round'>"
+                        ++ line "#000" "4" Icon.compassPath
+                        ++ line "#fff" "2" Icon.compassPath
+                        ++ "</g></svg>"
                     )
-                ++ "\") "
-                ++ hotspot
-                ++ ", crosshair"
+                ++ "\") 7 24, crosshair"
     in
-    case ( compass, Maybe.map .moved press ) of
-        ( _, Just True ) ->
-            ""
+    if compass == Nothing || Maybe.map .moved press == Just True then
+        ""
 
-        ( Just { center, fixed }, _ ) ->
-            if center == Nothing || fixed then
-                image "7 29"
-
-            else
-                image "25 29"
-
-        ( Nothing, _ ) ->
-            ""
+    else
+        image
 
 
 {-| The center, then the circle and its radius, with its length next to the center.

@@ -126,13 +126,19 @@ test("the compass draws a circle, with its radius", async ({ page }) => {
   const hover = async (x, y) => map.hover({ position: await place(x, y) });
   await tool.click();
   await expect(tool).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(() => map.evaluate((node) => getComputedStyle(node).cursor)).toMatch(/^url\(.*svg.*\) 7 29, crosshair$/);
+  await expect.poll(() => map.evaluate((node) => getComputedStyle(node).cursor)).toMatch(/^url\(.*svg.*\) 7 24, crosshair$/);
   await expect(compass).toHaveCount(0);
+  if (process.env.SHOTS) {
+    const url = await map.evaluate((node) => getComputedStyle(node).cursor.match(/^url\("(.*)"\)/)[1]);
+    const picture = await page.context().newPage();
+    await picture.setContent(`<body style="margin: 0; background: #533"><img src="${url}" style="width: 320px; image-rendering: pixelated"><img src="${url}">`);
+    await picture.screenshot({ path: `${process.env.SHOTS}/cursor-${test.info().project.name}.png`, clip: { x: 0, y: 0, width: 370, height: 330 } });
+    await picture.close();
+  }
 
   // From Gates, the circle goes to the pointer, and to the planet that is near
   await click(1289, 1239);
   await expect(compass.locator("circle")).toHaveCount(1);
-  await expect.poll(() => map.evaluate((node) => getComputedStyle(node).cursor)).toMatch(/ 25 29, crosshair$/);
   await hover(1201, 1300);
   await expect(compass).toHaveText("111.21 l.y.");
   await expect(status).toHaveText("X: 1201Y: 1307Sparta111.21 light years");

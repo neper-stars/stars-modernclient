@@ -74,7 +74,7 @@ compass =
     icon "24" [ path [ d compassPath, fill "none", stroke white, strokeWidth "2", strokeLinecap "round", strokeLinejoin "round" ] [] ]
 
 
-{-| In a square of 24: the needle ends at (5, 22), the pencil at (19, 22).
+{-| In a square of 24.
 -}
 compassPath : String
 compassPath =
