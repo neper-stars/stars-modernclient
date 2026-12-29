@@ -1324,14 +1324,14 @@ kindName turn count kind =
 -- BOTH
 
 
-{-| A hull, with its picture if there is one.
+{-| A hull, with its picture if there is one: as large as a slot, on black, as in the original.
 -}
 viewHull : String -> Int -> Html msg -> Html msg
 viewHull name_ number_ schematic =
     case Picture.hull name_ number_ of
         Just picture ->
             div [ class "flex gap-3 items-start max-sm:flex-col max-sm:items-center" ]
-                [ Picture.view "size-16 shrink-0" picture, div [ class "grow min-w-0 max-sm:w-full" ] [ schematic ] ]
+                [ div [ class "size-22 shrink-0 bg-black border border-base-content/40", attribute "data-testid" "hull-picture" ] [ Picture.view "size-full" picture ], div [ class "grow min-w-0 max-sm:w-full" ] [ schematic ] ]
 
         Nothing ->
             schematic

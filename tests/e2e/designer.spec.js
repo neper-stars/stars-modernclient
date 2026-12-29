@@ -141,3 +141,13 @@ test("the mouse drags the parts", async ({ page }) => {
   await button("Remove Tritanium").click();
   await expect(button("Armor, up to 2")).toBeVisible();
 });
+
+test("the picture of a ship is as large as a slot", async ({ page }) => {
+  await openTurn(page, "map/game.xy", "map/game.m1");
+  await page.getByRole("button", { name: "Ship Design", exact: true }).click();
+  const picture = page.getByTestId("hull-picture");
+  await expect(picture).toBeVisible();
+  const slot = await page.locator("[data-testid=hull-picture] + div .absolute.p-0\\.5").last().boundingBox();
+  expect((await picture.boundingBox()).width).toBeCloseTo(slot.width, 0);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/ship.png` });
+});
