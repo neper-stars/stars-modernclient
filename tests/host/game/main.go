@@ -146,7 +146,12 @@ func serve(f folder, port, parameters string) error {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprintf(w, outside, parameters) })
-	mux.Handle("GET /play/", http.StripPrefix("/play/", http.FileServer(http.Dir("build/neper"))))
+	client := http.StripPrefix("/play/", http.FileServer(http.Dir("build/neper")))
+	mux.HandleFunc("GET /play/", func(w http.ResponseWriter, request *http.Request) {
+		// Else a browser may keep the client of an earlier build
+		w.Header().Set("Cache-Control", "no-store")
+		client.ServeHTTP(w, request)
+	})
 	const session = "/api/v1/sessions/game/turn"
 	mux.HandleFunc("GET "+session+"/latest/state", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
