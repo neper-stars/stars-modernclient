@@ -233,3 +233,25 @@ test("a wormhole is a whirl, with a line to its other end, and a trader is an ar
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/trader-${met}-${test.info().project.name}.png` });
   }
 });
+
+test("each object in space has its picture", async ({ page, baseURL }) => {
+  const minerals = { ironium: 10, boranium: 20, germanium: 30 };
+  const at = (x, number, more) => ({ x, y: 1200, owner: 0, number, ...more });
+  const objects = {
+    wormholes: [at(1150, 0, { destination: null })],
+    traders: [at(1200, 1, { warp: 7, course: { x: 1, y: 0 }, met: false })],
+    packets: [{ ...JSON.parse(turn).packets[0], ...at(1250, 2, { warp: 7, destination: 1, minerals, capacity: 100 }) }],
+    salvages: [at(1300, 3, { minerals, capacity: 100 })],
+  };
+  await page.route(answer, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...JSON.parse(turn), planets: [], fleets: [], minefields: [], scanners: [], ...objects }) }));
+  const client = await astrum(page, baseURL, `() => ({ token: "any" })`);
+  const map = client.locator("#map[data-scale]");
+  await map.waitFor();
+  for (const [x, name] of [[1150, "wormhole"], [1200, "mystery-trader"], [1250, "mineral-packet"], [1300, "salvage"]]) {
+    const [scale, left, top] = await Promise.all(["scale", "x", "y"].map(async (value) => Number(await map.getAttribute(`data-${value}`))));
+    await map.click({ position: { x: left + x * scale, y: top - 1200 * scale } });
+    const picture = client.locator(`img[src="pictures/objects/${name}.png"]`);
+    await expect.poll(() => picture.evaluate((image) => image.naturalWidth)).toBe(256);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/object-${name}-${test.info().project.name}.png` });
+  }
+});
