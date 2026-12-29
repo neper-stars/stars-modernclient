@@ -82,8 +82,11 @@ init flags =
         submits =
             Decode.decodeValue (Decode.field "submits" Decode.bool) flags |> Result.withDefault False
 
+        generates =
+            Decode.decodeValue (Decode.field "generates" Decode.bool) flags |> Result.withDefault False
+
         model =
-            { choosesTurn = choosesTurn, submits = submits, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, drawing = Bridge.first, waiting = False, plotting = Nothing, queued = [], submitting = Nothing, dialog = NoDialog, diamond = Diamond.init, explained = Nothing, mode = MapMode.Select, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, columnMenu = Nothing, scores = Scores.init, research = Research.init, technologies = Technologies.init, designer = Designer.init, drag = Nothing, border = Nothing, window = { width = 1280, height = 720 } }
+            { choosesTurn = choosesTurn, submits = submits, generates = generates, lastRequest = Bridge.first, opening = Bridge.first, previewing = Bridge.first, drawing = Bridge.first, waiting = False, plotting = Nothing, queued = [], submitting = Nothing, dialog = NoDialog, diamond = Diamond.init, explained = Nothing, mode = MapMode.Select, loading = False, problem = Nothing, saved = Settings.Storage.decode saved, settings = Settings.init, game = Nothing, page = MapPage, columnMenu = Nothing, scores = Scores.init, research = Research.init, technologies = Technologies.init, designer = Designer.init, drag = Nothing, border = Nothing, window = { width = 1280, height = 720 } }
 
         measured =
             Browser.Dom.getViewport |> Task.perform (\{ viewport } -> Resized viewport.width viewport.height)
@@ -96,7 +99,8 @@ init flags =
 
 
 {-| `opening` is the last request for a turn, and `previewing` the last one for a preview, `drawing` the last one for the
-figures of a design: the answers to the others are ignored. `submitting` is Nothing when the orders are not being sent. `submits` is false when the host cannot send them.
+figures of a design: the answers to the others are ignored. `submitting` is Nothing when the orders are not being sent. `submits` is false when the host cannot send them, and
+`generates` is true when the host generates the next year as soon as it gets them.
 
 What the player does to a fleet needs the turn with their last orders. Until the engine gives it (`waiting`), or the warp of a
 new leg (`plotting`), it goes to `queued`. `mode` is what a click on the map does.
@@ -105,6 +109,7 @@ new leg (`plotting`), it goes to `queued`. `mode` is what a click on the map doe
 type alias Model =
     { choosesTurn : Bool
     , submits : Bool
+    , generates : Bool
     , lastRequest : RequestId
     , opening : RequestId
     , previewing : RequestId
@@ -399,7 +404,15 @@ update msg model =
             ( model, Cmd.none )
 
         GotAnswer _ (Ok Bridge.Submitted) ->
-            keepDraft { model | submitting = Nothing, game = Maybe.map (\game -> { game | draft = Draft.submit game.draft }) model.game }
+            let
+                ( sent, keeping ) =
+                    keepDraft { model | submitting = Nothing, game = Maybe.map (\game -> { game | draft = Draft.submit game.draft }) model.game }
+            in
+            if model.generates then
+                update OpenTurn sent |> Tuple.mapSecond (\opening -> Cmd.batch [ keeping, opening ])
+
+            else
+                ( sent, keeping )
 
         GotAnswer id (Err error) ->
             if id == model.opening then
@@ -1783,6 +1796,13 @@ press action model =
         Keyboard.OpenRace ->
             update (Show RacePage) model
 
+        Keyboard.Generate ->
+            if model.generates then
+                update Submit model
+
+            else
+                ( model, Cmd.none )
+
         Keyboard.OpenScores ->
             update (Show ScoresPage) model
 
@@ -1963,7 +1983,7 @@ viewOrders model { draft } =
                     "Turn Submitted"
 
                  else
-                    (if model.submits then
+                    (if model.submits && not model.generates then
                         "Submit Turn"
 
                      else
@@ -1978,6 +1998,11 @@ viewOrders model { draft } =
                            )
                 )
             ]
+        , if model.generates then
+            button [ class "join-item btn btn-sm btn-primary", Html.Attributes.title "F9", onClick Submit, disabled (model.loading || not (canOrder model draft)) ] [ text "Generate" ]
+
+          else
+            text ""
         ]
 
 
@@ -1997,7 +2022,7 @@ viewDialog model game =
                     else
                         Nothing
                 , submit =
-                    if model.submits && not (Draft.submitted game.draft) then
+                    if model.submits && not model.generates && not (Draft.submitted game.draft) then
                         Just Submit
 
                     else
@@ -2040,7 +2065,7 @@ viewDialog model game =
             Parameters.view { close = CloseDialog, none = NoOp } game.turn
 
         ShortcutsDialog ->
-            Shortcuts.view CloseDialog
+            Shortcuts.view { close = CloseDialog, generates = model.generates }
 
         FindDialog state ->
             Find.view { change = ChangeFind, ok = AcceptFind, cancel = CloseDialog } state

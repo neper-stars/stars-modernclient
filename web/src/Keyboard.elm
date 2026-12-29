@@ -33,6 +33,7 @@ type Action
     | OpenScores
     | Rename
     | ChangeProduction
+    | Generate
     | Step { next : Bool, starbase : Bool }
     | StepWarp Int
     | StepOthersFleet { next : Bool }
@@ -188,6 +189,9 @@ alone { code, key, shift, repeated } =
                 ( "f8", False ) ->
                     once OpenRace
 
+                ( "f9", False ) ->
+                    once Generate
+
                 ( "f10", False ) ->
                     once OpenScores
 
@@ -223,14 +227,14 @@ alone { code, key, shift, repeated } =
 -}
 isGlobal : Action -> Bool
 isGlobal wanted =
-    List.member wanted [ OpenFind, OpenShortcuts, OpenTechnologies, OpenNextReport, OpenDesigner, OpenResearch, OpenBattlePlans, OpenRelations, OpenRace, OpenScores ]
+    List.member wanted [ OpenFind, OpenShortcuts, OpenTechnologies, OpenNextReport, OpenDesigner, OpenResearch, OpenBattlePlans, OpenRelations, OpenRace, OpenScores, Generate ]
 
 
 {-| Those that a browser also uses, or could.
 -}
 own : List { key : String, ctrl : Bool }
 own =
-    { key = "f", ctrl = True } :: List.map (\number -> { key = "f" ++ String.fromInt number, ctrl = False }) [ 1, 2, 3, 4, 5, 6, 7, 8, 10 ]
+    { key = "f", ctrl = True } :: List.map (\number -> { key = "f" ++ String.fromInt number, ctrl = False }) (List.range 1 10)
 
 
 {-| With the map, all of them. Without it, only the global ones.
@@ -249,8 +253,14 @@ subscription { onMap } =
         |> Browser.Events.onKeyDown
 
 
+isFunctionKey : String -> Bool
+isFunctionKey key =
+    String.startsWith "F" key && String.length key > 1
+
+
 {-| Fails, so that nothing happens, for other keys, for the shortcuts of the browser and when the player writes
-in a field. Enter also presses the button that has the focus.
+in a field. A choice, that has the focus after a click, only keeps the keys that change it. Enter also presses the button
+that has the focus.
 -}
 decoder : Decoder Action
 decoder =
@@ -261,11 +271,20 @@ decoder =
                     Decode.fail "a shortcut of the browser"
 
                 else
-                    Decode.at [ "target", "tagName" ] Decode.string
+                    Decode.map2 Tuple.pair
+                        (Decode.at [ "target", "tagName" ] Decode.string)
+                        (Decode.maybe (Decode.at [ "target", "type" ] Decode.string))
             )
         |> Decode.andThen
-            (\tag ->
-                if List.member tag [ "INPUT", "SELECT", "TEXTAREA" ] then
+            (\( tag, kind ) ->
+                let
+                    isField =
+                        List.member tag [ "INPUT", "SELECT", "TEXTAREA" ]
+
+                    isChoice =
+                        List.member kind [ Just "radio", Just "checkbox", Just "select-one" ]
+                in
+                if isField && not isChoice then
                     Decode.fail "a field"
 
                 else
@@ -279,6 +298,9 @@ decoder =
                             (\pressed ->
                                 if tag == "BUTTON" && pressed.key == "Enter" then
                                     Decode.fail "a button"
+
+                                else if isField && not (isFunctionKey pressed.key) then
+                                    Decode.fail "a key of the choice"
 
                                 else
                                     Decode.succeed pressed

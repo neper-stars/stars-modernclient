@@ -24,6 +24,9 @@ artwork/original
 # the terraforming pictures as the user drew them, before their rings and signs were corrected
 artwork/before-rings
 
+# the games of `mise run solo`
+/games/
+
 # order files contain the registration of a player
 *.x[0-9]
 *.x1[0-6]

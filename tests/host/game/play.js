@@ -154,7 +154,7 @@ class Player {
     await this.add("Mines (Auto Build)", 1);
     await this.add("Max Terraform (Auto Build)");
     await this.button("Production templates", this.dialog).click();
-    await this.page.getByRole("menuitem", { name: "<Customize>" }).click();
+    await this.client.getByRole("menuitem", { name: "<Customize>" }).click();
     await this.button("Import", this.dialog).click();
     await this.button("OK", this.dialog).click();
     await this.button("OK", this.dialog).click();
@@ -410,7 +410,7 @@ class Player {
           await this.command("Fleets", fleet.name);
           await this.go(this.home);
           await this.task("Transport");
-          await this.button("QuikDrop", this.pane).click();
+          await this.quikDrop();
         });
         continue;
       }
@@ -425,11 +425,16 @@ class Player {
         await this.pane.getByRole("combobox", { name: "Germanium" }).selectOption("Load All Available");
         await this.go(this.home);
         await this.task("Transport");
-        await this.button("QuikDrop", this.pane).click();
+        await this.quikDrop();
         // Some continue alone, without colonists after the first time
         if (this.turn.year > 2425 && fleet.number % 2) await this.pane.getByRole("checkbox", { name: "Repeat Orders" }).check();
       });
     }
+  }
+
+  async quikDrop() {
+    await this.button("Zip Orders", this.pane).click();
+    await this.client.getByRole("menuitem", { name: "QuikDrop" }).click();
   }
 
   async mineAway() {

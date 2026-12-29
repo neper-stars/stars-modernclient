@@ -1,7 +1,9 @@
 // Command game is a small neper for one player against the computer, to test complete games: it serves the page, takes the
 // orders and lets stars-host generate the turns. After each turn, it compares the orders with their effect.
 //
-//	game serve FOLDER PORT  needs STARS_HOST, and a game created by stars-host in the folder
+//	game new FOLDER RACE    creates a game for one player alone, with their race file (.r1); needs STARS_HOST
+//	game solo FOLDER PORT   lets a person play it: each year is generated when they ask for it
+//	game serve FOLDER PORT  the same for the robot of play.js; both need STARS_HOST and a game in the folder
 //	game compare FOLDER     compares again the turns of a game that was played
 //
 // The folder keeps each turn and its orders as JSON.
@@ -35,12 +37,16 @@ func main() {
 
 func run(args []string) error {
 	switch {
+	case len(args) == 3 && args[0] == "new":
+		return folder(args[1]).create(args[2])
+	case len(args) == 3 && args[0] == "solo":
+		return serve(folder(args[1]), args[2], "&generates")
 	case len(args) == 3 && args[0] == "serve":
-		return serve(folder(args[1]), args[2])
+		return serve(folder(args[1]), args[2], "")
 	case len(args) == 2 && args[0] == "compare":
 		return folder(args[1]).compare()
 	default:
-		return errors.New("usage: game serve FOLDER PORT | game compare FOLDER")
+		return errors.New("usage: game new FOLDER RACE | game solo FOLDER PORT | game serve FOLDER PORT | game compare FOLDER")
 	}
 }
 
@@ -63,26 +69,83 @@ func (f folder) load(name string, v any) error {
 func turnName(year int) string   { return fmt.Sprintf("turn-%d.json", year) }
 func ordersName(year int) string { return fmt.Sprintf("orders-%d.json", year) }
 
+// A small and normal universe with one player, who cannot win by conditions.
+const alone = `Solo
+1 1 2
+0 0 0 0 0 0 0
+1
+game.r1
+0
+1 26 4
+0
+0
+0
+0
+0
+1 200
+game.xy
+`
+
+// create never touches a game that exists.
+func (f folder) create(race string) error {
+	host, err := hostProgram()
+	if err != nil {
+		return err
+	}
+	if _, err := f.read("game.hst"); err == nil {
+		return fmt.Errorf("there is already a game in %s", f)
+	}
+	data, err := os.ReadFile(race) //nolint:gosec // the file that the player chose
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(string(f), 0o750); err != nil {
+		return err
+	}
+	if err := errors.Join(f.write("game.r1", data), f.write("game.def", []byte(alone))); err != nil {
+		return err
+	}
+	cmd := exec.Command(host, "-a", "game.def") //nolint:gosec // the program of the player
+	cmd.Dir = string(f)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("stars-host: %w %s", err, out)
+	}
+	_, err = f.read("game.hst")
+	return err
+}
+
+func hostProgram() (string, error) {
+	if host := os.Getenv("STARS_HOST"); host != "" {
+		return host, nil
+	}
+	host, err := exec.LookPath("stars-host")
+	if err != nil {
+		return "", errors.New("STARS_HOST is not set, and stars-host is not in the PATH")
+	}
+	return host, nil
+}
+
 // The page of astrum around the client: the token means nothing here.
 const outside = `<!DOCTYPE html><title>Game</title>
-<iframe src="/play/?session=game" style="position: fixed; inset: 0; width: 100%; height: 100%; border: 0"></iframe>
+<iframe src="/play/?session=game%s" onload="this.focus()" style="position: fixed; inset: 0; width: 100%%; height: 100%%; border: 0"></iframe>
 <script>
 addEventListener("message", ({ source, origin, data }) => {
 	if (data.type === "stars-modernclient:token" && origin === location.origin) source.postMessage({ ...data, token: "none" }, origin);
 });
 </script>`
 
-func serve(f folder, port string) error {
-	host := os.Getenv("STARS_HOST")
-	if host == "" {
-		return errors.New("STARS_HOST is not set")
+// parameters are added to the address of the client.
+func serve(f folder, port, parameters string) error {
+	host, err := hostProgram()
+	if err != nil {
+		return err
 	}
 	turn, err := f.next()
 	if err != nil {
 		return err
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprint(w, outside) })
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprintf(w, outside, parameters) })
 	mux.Handle("GET /play/", http.StripPrefix("/play/", http.FileServer(http.Dir("build/neper"))))
 	const session = "/api/v1/sessions/game/turn"
 	mux.HandleFunc("GET "+session+"/latest/state", func(w http.ResponseWriter, _ *http.Request) {
@@ -178,11 +241,13 @@ func (f folder) play(host string, turn *game.Turn, request *http.Request) (*game
 	if err != nil {
 		return nil, err
 	}
-	report, err := referee.Compare(turn, submission.Orders, after)
-	if err != nil {
-		return nil, err
+
+	// The year is generated: a problem here must not keep the player in the one before. The command compare finds it again
+	if report, err := referee.Compare(turn, submission.Orders, after); err != nil {
+		fmt.Fprintln(os.Stderr, turn.Year, err)
+	} else {
+		show(report)
 	}
-	show(report)
 	return after, nil
 }
 

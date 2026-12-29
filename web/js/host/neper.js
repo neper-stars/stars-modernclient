@@ -11,9 +11,10 @@ async function problem(response) {
 /**
  * api: address of the API, without a / at the end.
  * session: identifier of the session that the player opens.
+ * generates: whether the server generates the next turn when it gets the orders, for a player alone.
  * token(): Promise of a token that is still valid. It is asked for each call, and never stored.
  */
-export function neperHost({ api, session, token }) {
+export function neperHost({ api, session, token, generates = false }) {
   async function call(path, options = {}) {
     const headers = { Accept: "application/json", Authorization: `Bearer ${await token()}`, ...options.headers };
     let response;
@@ -30,6 +31,7 @@ export function neperHost({ api, session, token }) {
 
   return {
     choosesTurn: false,
+    generates,
     loadSettings,
     saveSettings,
     loadTurn: async () => (await call("/turn/latest/state")).json(),

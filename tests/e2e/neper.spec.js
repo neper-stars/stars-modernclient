@@ -17,8 +17,8 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => outer.close());
 
-async function astrum(page, baseURL, reply) {
-  body = `<iframe src="${baseURL}/play.html?session=my%20game" style="width: 1200px; height: 650px"></iframe>
+async function astrum(page, baseURL, reply, parameters = "") {
+  body = `<iframe src="${baseURL}/play.html?session=my%20game${parameters}" style="width: 1200px; height: 650px"></iframe>
     <script>
       let asked = 0;
       addEventListener("message", ({ source, origin, data }) => {
@@ -104,3 +104,32 @@ test("sends the orders once, after a problem of the server", async ({ page, base
   const again = await astrum(page, baseURL, `() => ({ token: "short" })`);
   await expect(again.getByRole("button", { name: "Turn Submitted" })).toBeVisible();
 });
+
+for (const [server, parameters] of [["neper", ""], ["a player alone", "&generates"]]) {
+  test(`F9 generates the next year, only for a player alone: with ${server}`, async ({ page, baseURL }) => {
+    const { year } = JSON.parse(turn);
+    let now = year;
+    await page.route(answer, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...JSON.parse(turn), year: now }) }));
+    await page.route("**/api/v1/sessions/my%20game/turn/*/orders", (route) => {
+      expect(route.request().url()).toContain(`/turn/${now}/orders`);
+      now += 1;
+      return route.fulfill({ status: 200 });
+    });
+    const client = await astrum(page, baseURL, `() => ({ token: "short" })`, parameters);
+    const generate = client.getByRole("button", { name: "Generate" });
+    await expect(client.getByText(`Year: ${year}`)).toBeVisible();
+    await client.getByRole("button", { name: "Research" }).click();
+    await client.getByRole("radio", { name: "Weapons" }).press("F9");
+    if (!parameters) {
+      await expect(generate).toHaveCount(0);
+      await client.getByRole("button", { name: "Submit Turn" }).click();
+      await expect(client.getByRole("dialog")).toContainText("Orders cannot be changed after the turn is submitted.");
+      expect(now).toBe(year);
+      return;
+    }
+    await expect(client.getByText(`Year: ${year + 1}`)).toBeVisible();
+    await generate.click();
+    await expect(client.getByText(`Year: ${year + 2}`)).toBeVisible();
+    await expect(generate).toBeEnabled();
+  });
+}

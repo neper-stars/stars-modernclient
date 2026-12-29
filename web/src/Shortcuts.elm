@@ -9,14 +9,16 @@ import Html.Attributes exposing (class, type_)
 import Html.Events exposing (onClick)
 
 
-view : msg -> Html msg
-view close =
+{-| `generates` tells whether the player has the years generated.
+-}
+view : { close : msg, generates : Bool } -> Html msg
+view { close, generates } =
     let
         line ( keys, what ) =
             [ dt [ class "flex flex-wrap gap-1 content-start" ] (List.map (\key -> kbd [ class "kbd kbd-sm" ] [ text key ]) keys), dd [] [ text what ] ]
     in
     Dialog.view { title = "Keyboard Shortcuts", cancel = close }
-        [ dl [ class "grid grid-cols-[minmax(4rem,9rem)_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm" ] (List.concatMap line shortcuts)
+        [ dl [ class "grid grid-cols-[minmax(4rem,9rem)_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm" ] (shortcuts |> List.filter (\( keys, _ ) -> generates || keys /= [ "F9" ]) |> List.concatMap line)
         , div [ class "flex justify-end" ] [ button [ type_ "button", class "btn btn-sm", onClick close ] [ text "Close" ] ]
         ]
 
@@ -31,6 +33,7 @@ shortcuts =
     , ( [ "F6" ], "Battle Plans" )
     , ( [ "F7" ], "Player Relations" )
     , ( [ "F8" ], "Race" )
+    , ( [ "F9" ], "Generate" )
     , ( [ "F10" ], "Score" )
     , ( [ "Esc" ], "Close the page or the dialog" )
     , ( [ "Ctrl F" ], "Find a planet or a fleet" )

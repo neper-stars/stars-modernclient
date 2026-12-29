@@ -101,6 +101,15 @@ description = "Build the client and open it at http://127.0.0.1:4170"
 depends = ["build"]
 run = "node tools/serve.js dist 4170"
 
+[tasks.solo]
+description = "Play alone at http://127.0.0.1:4171, F9 generates the next year: GAME is its name, RACE a race file for a new game (needs stars-host in the PATH, or STARS_HOST)"
+depends = ["build:neper"]
+run = """
+go build -o build/solo ./tests/host/game
+[ -e "games/${GAME:-solo}/game.hst" ] || build/solo new "games/${GAME:-solo}" "${RACE:-testdata/engine/humans.r1}"
+exec build/solo solo "games/${GAME:-solo}" 4171
+"""
+
 [tasks.clean]
 description = "Remove what was built"
 run = "rm -rf dist build web/elm-stuff"

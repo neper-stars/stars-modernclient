@@ -52,7 +52,7 @@ neper sees. **This is temporary**: files, houston and `stars-host` will go away,
   `styles/main.css`). The user has not looked at steps 1 and 2 yet.
 - 2026-12-29: step 3 done: jettison, minerals of salvages and packets, and transfers of any size. It needs houston after v0.14.0:
   `go.mod` has a `replace`, to remove when houston is released (CI fails until then).
-  `vendir.yml` takes astrum from `../astrum` too (branch `shared-rules`), until astrum is released: then its version.
+  `vendir.yml` takes astrum from `../astrum` too (branch `master`), until astrum is released: then its version.
 - 2026-12-29: step 4 done: Find (`Find.elm`), the status bar under the map (`StatusBar.elm`), and the other keys of the original
   (`Keyboard.elm`). Elm gives the page the list of its keys, and the browser does nothing with them (port `ownKeys`): F5 opens the research.
 - 2026-12-29: step 5 done: a click explains a value (`Explain.elm`), in the command pane and in the summary; in the reports with step 6.
@@ -143,6 +143,8 @@ Decided by the user:
 - **Fair play**: the `.m` file holds things the game does not show. The engine only gives Elm what a
   human sees. Before adding a field, find where the game shows it (`stars-bot/FAIRPLAY.md` already
   documents many of them: use it as notes, not as code).
+- `mise r solo` lets a person play alone at http://127.0.0.1:4171, to try the client: it creates the game in `games/` with
+  `stars-host`, and F9 generates the next year at once (`generates` of the host, never with neper).
 - **After a change in the orders, run `mise r test:game`** (needs `STARS_HOST`, about a minute): a robot plays 50 years in
   the page that neper serves, against the computer, and `tests/host/game/referee` compares each promise of the page with the
   next turn. It fails for a difference that nothing explains.

@@ -11,6 +11,7 @@ import { loadDraft, saveDraft } from "./host/drafts.js";
  *   choosesTurn: whether loadTurn asks the player for a turn. Otherwise it is called at start
  *   loadSettings(): what saveSettings(settings) got last time, or null
  *   submit(year, submission): Promise, for good. Missing when the host cannot send orders
+ *   generates: whether the next turn is there as soon as submit is done
  */
 export function start({ node, host, engine }) {
   let open = null; // the turn that the interface shows
@@ -42,7 +43,7 @@ export function start({ node, host, engine }) {
 
   const app = globalThis.Elm.Main.init({
     node,
-    flags: { settings: host.loadSettings(), choosesTurn: host.choosesTurn, submits: Boolean(host.submit) },
+    flags: { settings: host.loadSettings(), choosesTurn: host.choosesTurn, submits: Boolean(host.submit), generates: Boolean(host.generates) },
   });
   // The keys that the interface keeps for itself: it gives the list, the browser must not use them too
   let own = [];
