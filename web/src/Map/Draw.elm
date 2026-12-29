@@ -7,7 +7,7 @@ module Map.Draw exposing (draw, populationRadius, valueRadius)
 import Canvas exposing (Renderable, Shape)
 import Canvas.Settings exposing (Setting, fill, stroke)
 import Canvas.Settings.Advanced exposing (alpha)
-import Canvas.Settings.Line exposing (lineWidth)
+import Canvas.Settings.Line exposing (LineCap(..), lineCap, lineWidth)
 import Canvas.Settings.Text as Text
 import Color exposing (Color)
 import Dict exposing (Dict)
@@ -16,7 +16,7 @@ import Map.Viewport as Viewport exposing (Size, Viewport)
 import PlayerColor
 import Set exposing (Set)
 import Settings exposing (Settings, View(..))
-import Turn exposing (Course, Fleet, Minerals, Planet, Point, Relation(..), Turn)
+import Turn exposing (Course, Fleet, Minerals, Planet, Point, Relation(..), Turn, Wormhole)
 
 
 {-| With more names than this on an image, they cover each other, and they are slow to draw. It gives each one
@@ -102,8 +102,11 @@ draw settings size viewport ({ selected } as marked) turn =
                 |> List.filter (\{ owner } -> List.member (relation owner) wanted)
                 |> fleetShapes color project
 
-        marks color =
-            shapes [ fill color ]
+        wormholes style quarters =
+            turn.wormholes
+                |> List.filter (\{ position } -> visible 20 position)
+                |> List.concatMap (\{ position } -> List.map (arm (project position)) quarters)
+                |> Canvas.shapes (lineCap RoundCap :: style)
 
         outlines color =
             shapes [ stroke color ]
@@ -133,8 +136,13 @@ draw settings size viewport ({ selected } as marked) turn =
         , [ flying (Color.rgb255 90 90 255) [ Self ]
           , flying Color.yellow [ Friend ]
           , flying red [ Neutral, Enemy ]
-          , marks (Color.rgb255 160 90 240) (square 4) turn.wormholes
-          , marks (Color.rgb255 0 255 255) (square 4) turn.traders
+          , Canvas.shapes [ stroke (Color.rgb255 138 43 226) ] (List.filterMap (passage project) turn.wormholes)
+          , wormholes [ stroke Color.black, lineWidth 4 ] [ 0, 1, 2, 3 ]
+          , wormholes [ stroke (Color.rgb255 255 60 255), lineWidth 1.5 ] [ 0, 2 ]
+          , wormholes [ stroke (Color.rgb255 165 70 240), lineWidth 1.5 ] [ 1, 3 ]
+          , turn.traders
+                |> List.map (\{ position, course } -> triangle (project position) (Maybe.withDefault { x = 0, y = 1 } course))
+                |> Canvas.shapes [ fill (Color.rgb255 0 255 255) ]
           , outlines (Color.rgb255 0 255 0) (square (outline viewport.scale)) (List.filter (.owner >> mine) turn.packets)
           , outlines red (square (outline viewport.scale)) (List.filter (.owner >> mine >> not) turn.packets)
           , outlines Color.yellow (diamond (outline viewport.scale + 1)) turn.salvages
@@ -555,6 +563,24 @@ triangle ( x, y ) course =
             )
     in
     Canvas.path (place 6 0) [ Canvas.lineTo (place -4 4), Canvas.lineTo (place -4 -4) ]
+
+
+{-| A wormhole is a whirl of four arms, one for each quarter of a turn.
+-}
+arm : Canvas.Point -> Int -> Shape
+arm ( x, y ) quarter =
+    let
+        place radius angle =
+            ( x + radius * cos (angle + turns (toFloat quarter / 4)), y + radius * sin (angle + turns (toFloat quarter / 4)) )
+    in
+    Canvas.path ( x, y ) [ Canvas.quadraticCurveTo (place 5.5 0) (place 6.5 (degrees 75)) ]
+
+
+{-| The line between the two ends of a wormhole, when the player knows them.
+-}
+passage : (Point -> Canvas.Point) -> Wormhole -> Maybe Shape
+passage project { position, destination } =
+    Maybe.map (\end -> Canvas.path (project position) [ Canvas.lineTo (project end) ]) destination
 
 
 square : Float -> Canvas.Point -> Shape

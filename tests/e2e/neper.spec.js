@@ -3,6 +3,8 @@ import { createServer } from "node:http";
 
 import { expect, test } from "@playwright/test";
 
+import { colorsOf } from "./image.js";
+
 const answer = "**/api/v1/sessions/my%20game/turn/latest/state";
 const example = await readFile(new URL("../../web/tests/Example.elm", import.meta.url), "utf8");
 const turn = example.slice(example.indexOf('"""') + 3, example.lastIndexOf('"""')).trim().replaceAll("\\\\", "\\");
@@ -146,4 +148,35 @@ test("each planet and fleet named in a message leads to itself", async ({ page, 
     await expect(client.getByTestId("flash")).toHaveCount(1);
     await expect(client.getByRole("complementary").getByRole("heading", { name })).toBeVisible();
   }
+});
+
+test("a wormhole is a whirl, with a line to its other end, and a trader is an arrow", async ({ page, baseURL }) => {
+  const with_ = (changes) => JSON.stringify({ ...JSON.parse(turn), planets: [], fleets: [], minefields: [], packets: [], salvages: [], scanners: [], ...changes });
+  const wormhole = (x, y, number, destination) => ({ x, y, owner: 0, number, destination });
+  const trader = (x, y, number, course) => ({ x, y, owner: 0, number, warp: 7, course });
+  let body = "";
+  await page.route(answer, (route) => route.fulfill({ contentType: "application/json", body }));
+  const show = async (changes) => {
+    body = with_(changes);
+    const client = await astrum(page, baseURL, `() => ({ token: "any" })`);
+    await client.locator("#map[data-scale]").waitFor();
+    const canvas = client.locator("#map canvas");
+    return (color) => colorsOf(canvas, color);
+  };
+  const [pink, violet, cyan] = [[255, 60, 255], [138, 43, 226], [0, 255, 255]];
+  // On a screen that may have several dots for each pixel
+  const dots = (await page.evaluate(() => devicePixelRatio)) ** 2;
+  const ends = [{ x: 1150, y: 1150 }, { x: 1250, y: 1300 }];
+  let count = await show({ wormholes: ends.map(({ x, y }, i) => wormhole(x, y, i, null)), traders: [] });
+  await expect.poll(() => count(pink)).toBeGreaterThan(0);
+  expect(await count(violet)).toBeLessThan(20 * dots);
+
+  const joined = ends.map(({ x, y }, i) => wormhole(x, y, i, ends[1 - i]));
+  count = await show({ wormholes: joined, traders: [trader(1300, 1200, 2, { x: 1, y: 0 })] });
+  // The line is as many pixels long, or more
+  await expect.poll(() => count(violet)).toBeGreaterThan(20 * dots);
+  // Less than a square of 8 pixels
+  await expect.poll(() => count(cyan)).toBeGreaterThan(8 * dots);
+  expect(await count(cyan)).toBeLessThan(60 * dots);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/wormholes-${test.info().project.name}.png` });
 });
