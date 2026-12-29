@@ -140,7 +140,16 @@ draw settings size viewport ({ selected } as marked) turn =
           , outlines Color.yellow (diamond (outline viewport.scale + 1)) turn.salvages
           ]
         , if settings.ships && Dict.size ships <= 2 * roomForLabels size then
-            shipCounts (Maybe.map colorOf >> Maybe.withDefault plainText) project ships
+            shipCounts (Maybe.map colorOf >> Maybe.withDefault plainText)
+                (\place ->
+                    if Set.member place places then
+                        nameOffset settings viewport.scale - 4
+
+                    else
+                        14
+                )
+                project
+                ships
 
           else
             []
@@ -470,9 +479,13 @@ populationRadius scale people =
 
 
 {-| On the right of each place.
+
+`beside` is how far they are: out of the ring of the selected object, whose radius is 12 with its line, and nearer to the
+fleets in deep space, or the count could be the one of a planet beside them.
+
 -}
-shipCounts : (Maybe Int -> Color) -> (Point -> Canvas.Point) -> Dict ( Int, Int ) Crowd -> List Renderable
-shipCounts colorOf project places =
+shipCounts : (Maybe Int -> Color) -> (( Int, Int ) -> Float) -> (Point -> Canvas.Point) -> Dict ( Int, Int ) Crowd -> List Renderable
+shipCounts colorOf beside project places =
     Dict.toList places
         |> List.map
             (\( ( x, y ), { count, owner } ) ->
@@ -480,7 +493,7 @@ shipCounts colorOf project places =
                     ( screenX, screenY ) =
                         project { x = x, y = y }
                 in
-                label (colorOf owner) Text.Start ( screenX + 11, screenY + 4 ) (String.fromInt count)
+                label (colorOf owner) Text.Start ( screenX + beside ( x, y ), screenY + 4 ) (String.fromInt count)
             )
 
 
