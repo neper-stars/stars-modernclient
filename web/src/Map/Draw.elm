@@ -88,6 +88,9 @@ draw settings size viewport ({ selected } as marked) turn =
                 |> List.filter (\{ owner } -> List.member (relation owner) wanted)
                 |> fleetShapes color project
 
+        traders =
+            List.map (\{ position, course } -> triangle (project position) (Maybe.withDefault { x = 0, y = 1 } course)) turn.traders
+
         wormholes style parts =
             turn.wormholes
                 |> List.filter (\{ position } -> visible 20 position)
@@ -113,16 +116,17 @@ draw settings size viewport ({ selected } as marked) turn =
             []
         , drawPlanets settings viewport.scale project turn planets
         , drawOrbits project mine inOrbit
-        , [ flying (Color.rgb255 90 90 255) [ Self ]
+        , [ -- A black edge, or the dots of the minefields touch the fleets
+            (List.map (\fleet -> triangle (project fleet.position) (heading fleet)) inSpace ++ traders)
+                |> Canvas.shapes [ stroke Color.black, fill Color.black, lineWidth 4 ]
+          , flying (Color.rgb255 90 90 255) [ Self ]
           , flying Color.yellow [ Friend ]
           , flying red [ Neutral, Enemy ]
           , Canvas.shapes [ stroke (Color.rgb255 138 43 226) ] (List.filterMap (passage project) turn.wormholes)
           , wormholes [ stroke Color.black, fill Color.black, lineWidth 3.2 ] (\center -> eye center :: arms center)
           , wormholes [ stroke (Color.rgb255 165 70 240), lineWidth 1.4 ] arms
           , wormholes [ stroke (Color.rgb255 255 60 255), fill Color.black, lineWidth 1.6 ] (eye >> List.singleton)
-          , turn.traders
-                |> List.map (\{ position, course } -> triangle (project position) (Maybe.withDefault { x = 0, y = 1 } course))
-                |> Canvas.shapes [ fill (Color.rgb255 0 255 255) ]
+          , Canvas.shapes [ fill (Color.rgb255 0 255 255) ] traders
           , outlines (Color.rgb255 0 255 0) (square (outline viewport.scale)) (List.filter (.owner >> mine) turn.packets)
           , outlines red (square (outline viewport.scale)) (List.filter (.owner >> mine >> not) turn.packets)
           , outlines Color.yellow (diamond (outline viewport.scale + 1)) turn.salvages
@@ -542,7 +546,8 @@ triangle ( x, y ) course =
             , y - course.y * forward - course.x * side
             )
     in
-    Canvas.path (place 6 0) [ Canvas.lineTo (place -4 4), Canvas.lineTo (place -4 -4) ]
+    -- The first side twice: its edge goes all around, with its corners
+    Canvas.path (place 6 0) (List.map Canvas.lineTo [ place -4 4, place -4 -4, place 6 0, place -4 4 ])
 
 
 {-| A wormhole is a whirl: a dark eye with a ring around it, and short arms that curl around the ring.

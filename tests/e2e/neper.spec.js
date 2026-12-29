@@ -162,13 +162,16 @@ test("a minefield is made of dots, that show what is under it", async ({ page, b
     field(1330, 1200, 5, "Standard", { detonating: true }),
   ];
   const scanners = [{ x: 1200, y: 1200, range: 150, penetrating: 75 }];
-  await page.route(answer, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...game, planets: [], fleets: [], packets: [], salvages: [], wormholes: [], traders: [], scanners, minefields }) }));
+  const fleets = [{ ...game.fleets.find(({ owner }) => owner === game.player), x: 1260, y: 1200 }];
+  await page.route(answer, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...game, planets: [], fleets, packets: [], salvages: [], wormholes: [], traders: [], scanners, minefields }) }));
   const client = await astrum(page, baseURL, `() => ({ token: "any" })`);
   const map = client.locator("#map[data-scale]");
   await map.waitFor();
   const ground = client.getByTestId("ground");
   // The two scanners' areas, then the fields
   await expect(ground.locator("circle")).toHaveCount(2 + 5);
+  // A mark in the center of each field, but where the fleet is
+  await expect(ground.locator("> rect")).toHaveCount(5 - 1);
   // The fields of the same kind and color share a pattern
   await expect(ground.locator("pattern")).toHaveCount(4);
   const fills = () => ground.locator("pattern").evaluateAll((all) => all.map((one) => one.getAttribute("fill")));

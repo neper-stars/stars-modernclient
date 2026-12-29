@@ -57,8 +57,12 @@ view size viewport selected turn =
         minefields ( index, ( _, fields ) ) =
             List.filterMap (\field -> circle (Svg.fill ("url(#" ++ patternId index ++ ")")) field.radius field) fields
 
+        place { x, y } =
+            ( x, y )
+
+        -- Something shows the center already, and a fleet has nearly the color of its field
         places =
-            turn.planets |> List.map (\{ position } -> ( position.x, position.y )) |> Set.fromList
+            Set.fromList (List.map (.position >> place) turn.planets ++ List.map (.position >> place) turn.fleets)
 
         centers =
             turn.minefields
@@ -193,7 +197,7 @@ viewPattern viewport index pattern =
         (List.map dot pattern.dots)
 
 
-{-| A small square, where no planet shows the center already.
+{-| A small square, where no planet nor fleet shows the center already.
 -}
 viewCenter : Viewport -> (Minefield -> String) -> Minefield -> Svg msg
 viewCenter viewport colorOf field =
