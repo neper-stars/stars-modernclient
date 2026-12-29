@@ -11,7 +11,7 @@ const open = async (page) => {
 async function cargo(tile, name) {
   const others = tile("Other Fleets Here");
   await others.getByRole("combobox").selectOption(await others.getByRole("option", { name }).textContent().then((label) => ({ label })));
-  await others.getByRole("button", { name: "Cargo" }).click();
+  await others.getByRole("button", { name: "Cargo", exact: true }).click();
 }
 
 test("cargo goes from a planet to a fleet, then to another one", async ({ page }) => {
@@ -24,22 +24,22 @@ test("cargo goes from a planet to a fleet, then to another one", async ({ page }
   await expect(dialog.getByText("Fuel")).toHaveCount(0);
   const ours = dialog.getByLabel("Colonists of Santa Maria #14");
   await dialog.getByRole("button", { name: "<- Colonists" }).click();
-  await expect(ours).toHaveText("1kT");
+  await expect(ours).toHaveAttribute("aria-valuetext", "1kT");
   await dialog.getByRole("button", { name: "<- Colonists" }).click({ modifiers: ["Shift"] });
-  await expect(ours).toHaveText("11kT");
+  await expect(ours).toHaveAttribute("aria-valuetext", "11kT");
   await dialog.getByRole("button", { name: "<- Colonists" }).click({ modifiers: ["Control"] });
-  await expect(dialog.getByText("Cargo Hold: 25 of 25kT")).toBeVisible();
+  await expect(dialog.getByText("25 of 25kT")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "<- Ironium" })).toBeDisabled();
   await dialog.getByRole("button", { name: "OK" }).click();
   await expect(colonists).toHaveText("25kT");
   await orders(1);
 
-  // The slider gives, and the forecasts have the first transfer
+  // The gauge of the other fleet gives, and the forecasts have the first transfer
   await others.getByRole("combobox").selectOption("Santa Maria #18");
-  await others.getByRole("button", { name: "Cargo" }).click();
-  await dialog.getByRole("slider", { name: "Colonists" }).fill("10");
+  await others.getByRole("button", { name: "Cargo", exact: true }).click();
+  await dialog.getByRole("slider", { name: "Colonists of Santa Maria #18" }).fill("10");
   await expect(dialog.getByRole("button", { name: "-> Fuel" })).toBeDisabled(); // both tanks are full
-  await expect(dialog.getByLabel("Colonists of Santa Maria #18")).toHaveText("10kT");
+  await expect(dialog.getByLabel("Colonists of Santa Maria #14")).toHaveAttribute("aria-valuetext", "15kT");
   await dialog.getByRole("button", { name: "OK" }).click();
   await expect(colonists).toHaveText("15kT");
   await orders(2);
@@ -87,7 +87,7 @@ test("fleets are merged, split and renamed", async ({ page }) => {
   // To a new fleet, that can be opened
   await pane.getByRole("button", { name: "Split", exact: true }).click();
   await expect(dialog).toHaveAttribute("aria-label", "Ship Transfer");
-  await dialog.getByRole("slider", { name: "Santa Maria" }).fill("3");
+  await dialog.getByRole("slider", { name: /^Santa Maria of/ }).last().fill("3");
   await expect(dialog.getByRole("button", { name: "OK" })).toBeDisabled();
   await dialog.getByRole("button", { name: "<- Santa Maria" }).click();
   await dialog.getByRole("button", { name: "OK" }).click();
@@ -114,7 +114,7 @@ test("fleets are merged, split and renamed", async ({ page }) => {
   // All the ships go to the other fleet: it receives the orders then
   await tile("Other Fleets Here").getByRole("combobox").selectOption("Santa Maria #19");
   await tile("Other Fleets Here").getByRole("button", { name: "Merge" }).click();
-  await dialog.getByRole("slider", { name: "Santa Maria" }).fill("3");
+  await dialog.getByRole("slider", { name: /^Santa Maria of/ }).last().fill("4");
   await dialog.getByRole("button", { name: "OK" }).click();
   await expect(tile("Other Fleets Here").getByRole("option", { name: "Colonizers" })).toHaveCount(0);
   await expect(title).not.toHaveText("Colonizers");
@@ -128,6 +128,7 @@ test("fuel is given to the fleet of another player", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await command("Fleets", "Stealth Scout #13");
   await cargo(tile, /Mini-Miner #6$/);
+  await expect(tile("Other Fleets Here").getByRole("slider")).toHaveCount(0);
   await expect(dialog.getByText("Colonists")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "<- Fuel" })).toBeDisabled(); // the player does not see any
   await dialog.getByRole("button", { name: "-> Fuel" }).click({ modifiers: ["Shift"] });
@@ -142,7 +143,7 @@ test("a thief takes the minerals that its scanner shows", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await command("Fleets", "Pickpocket #4");
   await cargo(tile, /Privateer #4$/);
-  await dialog.getByRole("slider", { name: "Ironium" }).fill("-60"); // the thief gets it
+  await dialog.getByRole("slider", { name: "Ironium of Pickpocket #4" }).fill("60");
   await expect(dialog.getByRole("button", { name: "<- Boranium" })).toBeDisabled();
   await dialog.getByRole("button", { name: "OK" }).click();
   await orders(1);
@@ -166,7 +167,7 @@ test("cargo is thrown away in deep space, and taken back", async ({ page }) => {
   await expect(value("Colonists")).toHaveText("210kT");
   await tile("In Deep Space").getByRole("button", { name: "Jettison" }).click();
   await expect(dialog).toContainText("Deep Space");
-  await dialog.getByRole("slider", { name: "Colonists" }).fill("50");
+  await dialog.getByRole("slider", { name: "Colonists of Medium Freighter #2" }).fill("160");
   await dialog.getByRole("button", { name: "OK" }).click();
   await expect(value("Colonists")).toHaveText("160kT");
   await orders(1);
@@ -179,4 +180,54 @@ test("cargo is thrown away in deep space, and taken back", async ({ page }) => {
   await page.getByRole("button", { name: "Orders (2)" }).click();
   await expect(dialog).toContainText("Colonists: 50kT -> Deep Space");
   await expect(dialog).toContainText("Colonists: 1kT <- Deep Space");
+});
+
+// From where the gauge is now to a part of its width
+async function drag(page, gauge, part) {
+  await gauge.scrollIntoViewIfNeeded();
+  const { x, y, width, height } = await gauge.boundingBox();
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width * part, y + height / 2, { steps: 8 });
+}
+
+test("the gauges go from 0 on the left to all that fits on the right", async ({ page }) => {
+  const { dialog, pane } = await open(page);
+  await pane.getByRole("button", { name: "Transfer" }).click();
+  const colonists = dialog.getByRole("slider", { name: "Colonists of Santa Maria #14" });
+  await drag(page, colonists, 0.8);
+  await expect(colonists).toHaveAttribute("aria-valuetext", "20kT");
+  await page.mouse.move(0, 0);
+  await expect(colonists).toHaveAttribute("aria-valuetext", "0kT");
+  await page.mouse.up();
+  await expect(dialog.getByRole("button", { name: "-> Colonists" })).toBeDisabled();
+});
+
+test("fuel is dragged from a fleet to another one, without a dialog", async ({ page }) => {
+  const { command, orders, tile, undo } = await openTurn(page, "battle-starbase/game.xy", "battle-starbase/game.m6");
+  await command("Fleets", "Long John Silver #21");
+  const others = tile("Other Fleets Here");
+  await others.getByRole("combobox").selectOption("Long John Silver #26");
+  const [ours, theirs] = [tile("Fuel & Cargo"), others.getByRole("slider", { name: "Fuel of Long John Silver #26" })];
+  await expect(ours).toContainText("27 of 900mg");
+  await expect(theirs).toHaveAttribute("aria-valuetext", "27 of 900mg");
+
+  // Both gauges follow the mouse, and the order is given when it leaves
+  await drag(page, theirs, 0.98);
+  await expect(theirs).toHaveAttribute("aria-valuetext", "54 of 900mg");
+  await expect(ours).toContainText("0 of 900mg");
+  await orders(0);
+  await page.mouse.move(0, 300);
+  await expect(ours).toContainText("54 of 900mg");
+  await page.mouse.up();
+  await orders(1);
+  await expect(theirs).toHaveAttribute("aria-valuetext", "0 of 900mg");
+  await undo();
+  await expect(theirs).toHaveAttribute("aria-valuetext", "27 of 900mg");
+});
+
+test("a click on the cargo of the other fleet opens the transfer", async ({ page }) => {
+  const { dialog, tile } = await open(page);
+  await tile("Other Fleets Here").getByRole("button", { name: /^Cargo \d/ }).click();
+  await expect(dialog).toHaveAttribute("aria-label", "Cargo Transfer");
 });

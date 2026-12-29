@@ -56,6 +56,40 @@
     box-shadow: inset 0 1px 3px #000;
     overflow-y: auto;
   }
+
+  /* Over a gauge, that shows where it is */
+  .gauge-slider {
+    appearance: none;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+
+    &:disabled {
+      cursor: default;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-accent);
+    }
+
+    /* Each browser refuses the whole rule when it does not know one of the two */
+    &::-webkit-slider-thumb {
+      appearance: none;
+      width: 1px;
+      height: 100%;
+    }
+
+    &::-moz-range-thumb {
+      width: 1px;
+      height: 100%;
+      border: 0;
+      background: transparent;
+    }
+  }
 }
 
 /* The window layouts: Layout.elm gives the sizes. Each pane is at its place in the grid, whatever is around it. */

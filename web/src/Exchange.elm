@@ -1,34 +1,68 @@
-module Exchange exposing (view)
+module Exchange exposing (Line, Side, grid, heads, view)
 
-{-| One line of a dialog where two sides exchange something: cargo or ships.
+{-| The lines of a dialog where two sides exchange something, cargo or ships: the arrows are in the middle, and the player can
+drag in the gauges, from nothing on the left to all that fits on the right (DrawXferDlg in shipui.c of the original).
 -}
 
-import Html exposing (Html, button, input, span, text)
-import Html.Attributes as Attributes exposing (attribute, class, disabled, type_, value)
-import Html.Events exposing (on, onInput)
+import Format exposing (number)
+import Html exposing (Attribute, Html, button, div, span, text)
+import Html.Attributes exposing (attribute, class, disabled, type_)
+import Html.Events exposing (on)
 import Json.Decode as Decode
+import Pane
 
 
-{-| `now` is what the left side gets, negative for what it gives, from `least` to `most`. The line has 6 cells of a grid.
+{-| `now` is what the left side gets, negative for what it gives, from `least` to `most`. `text` and `fill` are colors. With
+`showsRoom`, the gauges say how much fits too.
 -}
 type alias Line =
     { name : String
-    , color : String
-    , left : { name : String, amount : String }
-    , right : { name : String, amount : String }
+    , text : String
+    , fill : String
+    , unit : String
+    , showsRoom : Bool
+    , left : Side
+    , right : Side
     , now : Int
     , least : Int
     , most : Int
     }
 
 
+{-| Before the exchange. Without `room`, there is no gauge, only the amount.
+-}
+type alias Side =
+    { name : String
+    , has : Int
+    , room : Maybe Int
+    }
+
+
+{-| Each line has the 5 cells of `view`.
+-}
+grid : List (Html msg) -> Html msg
+grid =
+    div [ class "grid gap-x-2 gap-y-1 items-center grid-cols-[auto_1fr_auto_auto_1fr]" ]
+
+
+{-| The names of the two sides.
+-}
+heads : String -> String -> List (Html msg)
+heads left right =
+    let
+        head name =
+            div [ class "font-bold text-center" ] [ text name ]
+    in
+    [ span [] [], head left, span [] [], span [] [], head right ]
+
+
 {-| The new `now` can be too much. Each key makes the steps of the buttons larger, as in the original.
 -}
 view : (Int -> msg) -> Line -> List (Html msg)
-view set { name, color, left, right, now, least, most } =
+view set line =
     let
-        amount side =
-            span [ class "text-right tabular-nums", attribute "aria-label" (name ++ " of " ++ side.name) ] [ text side.amount ]
+        { name, now, least, most } =
+            line
 
         arrow label sign useless =
             button
@@ -44,23 +78,37 @@ view set { name, color, left, right, now, least, most } =
                 ]
                 [ text label ]
     in
-    [ span [ class color ] [ text name ]
-    , amount left
+    [ span [ class line.text ] [ text name ]
+    , viewSide line (\amount -> set (amount - line.left.has)) (line.left.has + now) line.left
     , arrow "<-" 1 (now >= most)
-    , input
-        [ type_ "range"
-        , class "range range-sm w-full"
-        , attribute "aria-label" name
-        , Attributes.min (String.fromInt -most)
-        , Attributes.max (String.fromInt -least)
-        , value (String.fromInt -now)
-        , disabled (least == most)
-        , onInput (String.toInt >> Maybe.withDefault -now >> negate >> set)
-        ]
-        []
     , arrow "->" -1 (now <= least)
-    , amount right
+    , viewSide line (\amount -> set (line.right.has - amount)) (line.right.has - now) line.right
     ]
+
+
+viewSide : Line -> (Int -> msg) -> Int -> Side -> Html msg
+viewSide line set amount side =
+    let
+        label =
+            number amount
+                ++ (case ( side.room, line.showsRoom ) of
+                        ( Just room, True ) ->
+                            " of " ++ number room
+
+                        _ ->
+                            ""
+                   )
+                ++ line.unit
+
+        name =
+            line.name ++ " of " ++ side.name
+    in
+    case side.room of
+        Just room ->
+            Pane.slider { name = name, bars = [ { color = line.fill, amount = amount } ], most = room, now = amount, label = label, disabled = line.least == line.most } set []
+
+        Nothing ->
+            div [ class "text-center tabular-nums", attribute "aria-label" name ] [ text label ]
 
 
 step : Bool -> Bool -> Int

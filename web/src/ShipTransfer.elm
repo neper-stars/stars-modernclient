@@ -6,8 +6,7 @@ module ShipTransfer exposing (Msg(..), State, init, orders, splitAll, update, vi
 import Dialog
 import Dict exposing (Dict)
 import Exchange
-import Html exposing (Html, div, span, text)
-import Html.Attributes exposing (class)
+import Html exposing (Html)
 import Order exposing (Order)
 import Turn exposing (Fleet, Turn)
 
@@ -153,25 +152,23 @@ view { change, ok, cancel } state =
     let
         line { design, name } =
             let
-                now =
-                    countIn design state.gets
-
-                side sign { ships } fleet =
-                    { name = fleet, amount = String.fromInt (countIn design ships + sign * now) }
+                ( ours, theirs ) =
+                    ( countIn design state.left.ships, countIn design state.right.ships )
             in
             Exchange.view (Set design >> change)
                 { name = name
-                , color = ""
-                , left = side 1 state.left state.left.name
-                , right = side -1 state.right state.right.name
-                , now = now
-                , least = -(countIn design state.left.ships)
-                , most = countIn design state.right.ships
+                , text = ""
+                , fill = "bg-primary"
+                , unit = ""
+                , showsRoom = False
+                , left = { name = state.left.name, has = ours, room = Just (ours + theirs) }
+                , right = { name = state.right.name, has = theirs, room = Just (ours + theirs) }
+                , now = countIn design state.gets
+                , least = -ours
+                , most = theirs
                 }
     in
     Dialog.view { title = "Ship Transfer", cancel = cancel }
-        [ div [ class "grid grid-cols-2 gap-4 font-bold" ]
-            [ span [] [ text state.left.name ], span [ class "text-right" ] [ text state.right.name ] ]
-        , div [ class "grid gap-x-2 gap-y-1 items-center grid-cols-[auto_auto_auto_1fr_auto_auto]" ] (List.concatMap line state.designs)
+        [ Exchange.grid (Exchange.heads state.left.name state.right.name ++ List.concatMap line state.designs)
         , Dialog.buttons { ok = orders state |> Maybe.map (always ok), cancel = cancel }
         ]

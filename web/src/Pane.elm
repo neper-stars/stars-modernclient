@@ -1,13 +1,15 @@
-module Pane exposing (Bar, cargoGauge, fuelGauge, gauge, mineralColor, mineralText, minerals, rows, rowsOf, scheduleColor, section)
+module Pane exposing (Bar, bar, cargoBars, cargoGauge, fuelGauge, fuelSlider, gauge, mineralColor, mineralText, minerals, rows, rowsOf, scheduleColor, section, slider)
 
 {-| What the command pane and the summary draw in the same way.
 -}
 
 import Format exposing (number)
-import Html exposing (Html, dd, div, dl, dt, h3, span, text)
-import Html.Attributes exposing (attribute, class, style)
+import Html exposing (Attribute, Html, dd, div, dl, dt, h3, input, span, text)
+import Html.Attributes as Attributes exposing (attribute, class, style, type_, value)
+import Html.Events exposing (on, onInput)
+import Json.Decode as Decode
 import Orders
-import Turn exposing (CargoKind(..), Fleet, Production)
+import Turn exposing (Cargo, CargoKind(..), Fleet, Production)
 
 
 section : String -> Html msg -> Html msg
@@ -72,16 +74,51 @@ type alias Bar =
 -}
 gauge : String -> List Bar -> Int -> String -> Html msg
 gauge name bars most label =
+    named name (bar bars most label [])
+
+
+named : String -> Html msg -> Html msg
+named name content =
+    div [ class "flex gap-2 items-center" ] [ span [ class "opacity-70 w-14" ] [ text name ], content ]
+
+
+{-| A gauge without its name. `over` is what covers it.
+-}
+bar : List Bar -> Int -> String -> List (Html msg) -> Html msg
+bar bars most label over =
     let
         width { color, amount } =
             div [ class "h-full", class color, style "width" (String.fromFloat (100 * toFloat amount / toFloat (max 1 most)) ++ "%") ] []
     in
-    div [ class "flex gap-2 items-center" ]
-        [ span [ class "opacity-70 w-14" ] [ text name ]
-        , div [ class "relative grow h-5 bg-black text-sm" ]
-            [ div [ class "absolute inset-0 flex overflow-hidden", attribute "aria-hidden" "true" ] (List.map width bars)
-            , div [ class "relative text-center text-white" ] [ text label ]
-            ]
+    div [ class "relative grow h-5 bg-black text-sm" ]
+        ([ div [ class "absolute inset-0 flex overflow-hidden", attribute "aria-hidden" "true" ] (List.map width bars)
+         , div [ class "relative text-center text-white whitespace-nowrap" ] [ text label ]
+         ]
+            ++ over
+        )
+
+
+{-| A gauge where the player can click and drag, from 0 on the left to `most` on the right.
+-}
+slider : { name : String, bars : List Bar, most : Int, now : Int, label : String, disabled : Bool } -> (Int -> msg) -> List (Attribute msg) -> Html msg
+slider { name, bars, most, now, label, disabled } set more =
+    bar bars
+        most
+        label
+        [ input
+            ([ type_ "range"
+             , class "gauge-slider"
+             , attribute "aria-label" name
+             , attribute "aria-valuetext" label
+             , Attributes.min "0"
+             , Attributes.max (String.fromInt most)
+             , value (String.fromInt now)
+             , Attributes.disabled disabled
+             , onInput (String.toInt >> Maybe.withDefault now >> set)
+             ]
+                ++ more
+            )
+            []
         ]
 
 
@@ -89,9 +126,26 @@ gauge name bars most label =
 -}
 fuelGauge : Fleet -> Html msg
 fuelGauge fleet =
+    ofFuel fleet (\fuel most label -> bar [ { color = mineralColor Fuel, amount = fuel } ] most label [])
+
+
+{-| `end` comes when the player leaves the gauge.
+-}
+fuelSlider : { pull : Int -> msg, end : msg } -> Fleet -> Html msg
+fuelSlider { pull, end } fleet =
+    ofFuel fleet
+        (\fuel most label ->
+            slider { name = "Fuel of " ++ fleet.name, bars = [ { color = mineralColor Fuel, amount = fuel } ], most = most, now = fuel, label = label, disabled = False }
+                pull
+                [ on "change" (Decode.succeed end) ]
+        )
+
+
+ofFuel : Fleet -> (Int -> Int -> String -> Html msg) -> Html msg
+ofFuel fleet toGauge =
     case ( fleet.cargo, fleet.orders ) of
         ( Just { fuel }, Just { fuelCapacity } ) ->
-            gauge "Fuel" [ { color = "bg-red-700", amount = fuel } ] fuelCapacity (number fuel ++ " of " ++ number fuelCapacity ++ "mg")
+            named "Fuel" (toGauge fuel fuelCapacity (number fuel ++ " of " ++ number fuelCapacity ++ "mg"))
 
         _ ->
             text ""
@@ -103,16 +157,23 @@ cargoGauge fleet =
         ( Just cargo, Just { cargoCapacity } ) ->
             let
                 bars =
-                    [ { color = mineralColor Ironium, amount = cargo.minerals.ironium }
-                    , { color = mineralColor Boranium, amount = cargo.minerals.boranium }
-                    , { color = mineralColor Germanium, amount = cargo.minerals.germanium }
-                    , { color = mineralColor Colonists, amount = cargo.colonists // 100 }
-                    ]
+                    cargoBars cargo
             in
             gauge "Cargo" bars cargoCapacity (number (List.sum (List.map .amount bars)) ++ " of " ++ number cargoCapacity ++ "kT")
 
         _ ->
             text ""
+
+
+{-| All but the fuel, in kT.
+-}
+cargoBars : Cargo -> List Bar
+cargoBars cargo =
+    [ { color = mineralColor Ironium, amount = cargo.minerals.ironium }
+    , { color = mineralColor Boranium, amount = cargo.minerals.boranium }
+    , { color = mineralColor Germanium, amount = cargo.minerals.germanium }
+    , { color = mineralColor Colonists, amount = cargo.colonists // 100 }
+    ]
 
 
 mineralText : CargoKind -> String

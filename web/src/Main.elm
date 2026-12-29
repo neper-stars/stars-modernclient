@@ -185,6 +185,9 @@ type alias Game =
     , writing : Letters.State
     , waypoint : Int
     , other : Maybe Object
+
+    -- While the player drags in the gauge of the fuel, until the turn with the order is there
+    , fueling : Maybe Cargo.State
     , templates : Templates
     }
 
@@ -250,6 +253,8 @@ type Msg
     | OpenJettison Turn.Fleet
     | OpenGift Planet Turn.Fleet
     | ChangeCargo Cargo.Msg
+    | PullFuel Turn.Fleet Turn.Fleet Int
+    | GiveFuel
     | OpenShips Turn.Fleet (Maybe Turn.Fleet)
     | ChangeShips ShipTransfer.Msg
     | SplitAll Turn.Fleet
@@ -828,6 +833,25 @@ update msg model =
                 _ ->
                     ( model, Cmd.none )
 
+        PullFuel fleet other amount ->
+            if model.waiting || model.plotting /= Nothing then
+                ( model, Cmd.none )
+
+            else
+                ( { model | game = model.game |> Maybe.map (\game -> { game | fueling = Cargo.pullFuel game.turn fleet other amount game.fueling }) }, Cmd.none )
+
+        GiveFuel ->
+            case model.game |> Maybe.andThen .fueling |> Maybe.map Cargo.orders of
+                Just (order :: more) ->
+                    if model.waiting || model.plotting /= Nothing then
+                        ( model, Cmd.none )
+
+                    else
+                        give (order :: more) model
+
+                _ ->
+                    ( { model | game = model.game |> Maybe.map (\game -> { game | fueling = Nothing }) }, Cmd.none )
+
         OpenShips fleet other ->
             openFleetDialog msg
                 fleet
@@ -1071,6 +1095,7 @@ open turn saved model =
             , writing = Letters.init
             , waypoint = 0
             , other = Nothing
+            , fueling = Nothing
             , templates = templates
             }
 
@@ -1106,6 +1131,7 @@ setTurn settings turn game =
     in
     { game
         | turn = turn
+        , fueling = Nothing
         , shown = Settings.shown settings turn
         , map = map
         , waypoint = min game.waypoint (commandedFleet { turn = turn, map = map } |> Maybe.map (.route >> List.length) |> Maybe.withDefault 0)
@@ -2139,6 +2165,9 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                 [ case Map.commanded map of
                     Just object ->
                         let
+                            present =
+                                game.fueling |> Maybe.map (\state -> Cargo.shown state turn) |> Maybe.withDefault turn
+
                             ( previous, next ) =
                                 Report.neighbours settings.zipOrders turn settings.reports object
                         in
@@ -2158,10 +2187,10 @@ viewGame model ({ turn, shown, map, messages, waypoint } as game) =
                             , waypoint = waypoint
                             , production = ifOrders model game { change = OpenProduction, clear = \planet -> Give (Order.ChangeQueue planet.id []), packets = \planet target -> EditPlanet planet.id (SetPacketTarget target) }
                             , route = commandedFleet game |> Maybe.andThen (\{ number } -> ifOrders model game { edit = EditRoute number, zipOrders = ZipOrders.all settings.zipOrders, customize = OpenZipOrders })
-                            , fleets = ifOrders model game { cargo = OpenCargo, jettison = OpenJettison, hold = openingHold turn, gift = OpenGift, ships = OpenShips, splitAll = SplitAll, merge = OpenMerge, rename = OpenRename, battlePlan = \{ number } plan -> Give (Order.UseBattlePlan { fleet = number, plan = plan }), battlePlans = .number >> Just >> OpenBattlePlans }
+                            , fleets = ifOrders model game { cargo = OpenCargo, jettison = OpenJettison, hold = openingHold turn, fuel = { pull = PullFuel, end = GiveFuel }, gift = OpenGift, ships = OpenShips, splitAll = SplitAll, merge = OpenMerge, rename = OpenRename, battlePlan = \{ number } plan -> Give (Order.UseBattlePlan { fleet = number, plan = plan }), battlePlans = .number >> Just >> OpenBattlePlans }
                             }
-                            turn
-                            object
+                            present
+                            (Object.refresh present object |> Maybe.withDefault object)
 
                     Nothing ->
                         text ""

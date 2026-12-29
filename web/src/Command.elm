@@ -47,6 +47,7 @@ type alias Config msg =
             { cargo : Fleet -> Object -> msg
             , jettison : Fleet -> msg
             , hold : Fleet -> Maybe msg
+            , fuel : { pull : Fleet -> Fleet -> Int -> msg, end : msg }
             , gift : Planet -> Fleet -> msg
             , ships : Fleet -> Maybe Fleet -> msg
             , splitAll : Fleet -> msg
@@ -474,7 +475,12 @@ fleetTile config turn fleet orders cargo wanted =
 -}
 cargoButton : Config msg -> Fleet -> Html msg -> Html msg
 cargoButton config fleet content =
-    case config.fleets |> Maybe.andThen (\{ hold } -> hold fleet) of
+    opens (config.fleets |> Maybe.andThen (\{ hold } -> hold fleet)) content
+
+
+opens : Maybe msg -> Html msg -> Html msg
+opens opening content =
+    case opening of
         Just msg ->
             button [ type_ "button", class "w-full cursor-pointer", onClick msg ] [ content ]
 
@@ -764,6 +770,27 @@ fleetsHere config turn object =
                 _ ->
                     Nothing
 
+        -- As in the original, a drag in the gauge of the fuel moves it between two fleets of the player, and a click on the
+        -- one of the cargo opens the transfer
+        gaugesOf other =
+            case config.fleets of
+                Just orders ->
+                    [ case object of
+                        Object.Fleet fleet ->
+                            if other.owner == turn.player then
+                                Pane.fuelSlider { pull = orders.fuel.pull fleet other, end = orders.fuel.end } other
+
+                            else
+                                Pane.fuelGauge other
+
+                        _ ->
+                            Pane.fuelGauge other
+                    , opens (transfer orders (Object.Fleet other)) (Pane.cargoGauge other)
+                    ]
+
+                Nothing ->
+                    [ Pane.fuelGauge other, Pane.cargoGauge other ]
+
         merge orders other =
             case ( object, other ) of
                 ( Object.Fleet fleet, Object.Fleet present ) ->
@@ -781,7 +808,7 @@ fleetsHere config turn object =
         (List.indexedMap (\index other -> option [ value (String.fromInt index), selected (isChosen other) ] [ text (Object.name turn other) ]) fleets)
     , case ( chosen, config.small ) of
         ( Just (Object.Fleet fleet), False ) ->
-            div [ class "flex flex-col gap-1 empty:hidden" ] [ Pane.fuelGauge fleet, Pane.cargoGauge fleet ]
+            div [ class "flex flex-col gap-1 empty:hidden" ] (gaugesOf fleet)
 
         _ ->
             text ""

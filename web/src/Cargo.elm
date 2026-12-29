@@ -1,4 +1,4 @@
-module Cargo exposing (Giver(..), Msg(..), State, init, jettison, limits, ofPlanet, orders, update, view)
+module Cargo exposing (Giver(..), Msg(..), State, init, jettison, limits, ofPlanet, orders, pullFuel, shown, update, view)
 
 {-| The dialog where a fleet gives cargo to a planet, to another fleet, to a mineral packet or to a salvage, or takes it, where
 it throws cargo away, and where a planet gives to a fleet of another player (TransferDlg in shipui.c of the
@@ -8,8 +8,7 @@ original, with the limits of ChgCargo in ship.c).
 import Dialog
 import Exchange
 import Format exposing (number)
-import Html exposing (Html, div, span, text)
-import Html.Attributes exposing (class)
+import Html exposing (Html, span, text)
 import Map.Object as Object exposing (Object)
 import Order exposing (Order)
 import Orders
@@ -278,6 +277,56 @@ update (Set kind amount) state =
     { state | load = withAmount kind (amount |> min most |> max least) state.load }
 
 
+{-| The player drags in the gauge of the fuel of the other fleet, that gets `amount`. Before that, nothing is moved yet.
+-}
+pullFuel : Turn -> Fleet -> Fleet -> Int -> Maybe State -> Maybe State
+pullFuel turn fleet other amount before =
+    let
+        start =
+            init turn fleet (Object.Fleet other)
+
+        isSame state =
+            Maybe.map (\{ from, with } -> ( from, with )) start == Just ( state.from, state.with )
+
+        pull state =
+            update (Set Fuel (state.right.has.fuel - amount)) state
+    in
+    case before of
+        Just state ->
+            if isSame state then
+                Just (pull state)
+
+            else
+                Maybe.map pull start
+
+        Nothing ->
+            Maybe.map pull start
+
+
+{-| The turn while the player moves the fuel, before the order is given.
+-}
+shown : State -> Turn -> Turn
+shown { from, with, load } turn =
+    let
+        gets amount fleet =
+            { fleet | cargo = fleet.cargo |> Maybe.map (\cargo -> { cargo | fuel = cargo.fuel + amount }) }
+
+        change fleet =
+            if fleet.owner /= turn.player then
+                fleet
+
+            else if from == FleetGives fleet.number then
+                gets load.fuel fleet
+
+            else if with.kind == ToFleet && with.number == fleet.number then
+                gets -load.fuel fleet
+
+            else
+                fleet
+    in
+    { turn | fleets = List.map change turn.fleets }
+
+
 orders : State -> List Order
 orders { from, with, load } =
     case ( load == none, from ) of
@@ -305,61 +354,89 @@ type alias Config msg =
 
 view : Config msg -> State -> Html msg
 view config state =
+    let
+        ( fuel, others ) =
+            List.partition ((==) Fuel) state.kinds
+
+        lines =
+            List.concatMap (viewKind config state)
+    in
     Dialog.view { title = "Cargo Transfer", cancel = config.cancel }
-        [ div [ class "grid grid-cols-2 gap-4 font-bold" ]
-            [ span [] [ text state.left.name ], span [ class "text-right" ] [ text state.right.name ] ]
-        , div [ class "grid gap-x-2 gap-y-1 items-center grid-cols-[auto_auto_auto_1fr_auto_auto]" ] (List.concatMap (viewKind config state) state.kinds)
-        , div [ class "grid grid-cols-2 gap-4 opacity-70" ]
-            [ div [] (viewRoom state.kinds 1 state.left state.load), div [ class "text-right" ] (viewRoom state.kinds -1 state.right state.load) ]
+        [ Exchange.grid
+            (Exchange.heads state.left.name state.right.name
+                ++ lines fuel
+                ++ viewHold state
+                ++ lines others
+            )
         , Dialog.buttons { ok = Just config.ok, cancel = config.cancel }
         ]
 
 
-{-| How full a fleet is.
+{-| How full the fleets are.
 -}
-viewRoom : List CargoKind -> Int -> Side -> Cargo -> List (Html msg)
-viewRoom kinds sign { room, has } load =
-    case room of
-        Just { cargo, fuel } ->
-            [ div [] [ text ("Cargo Hold: " ++ number (weight has + sign * weight load) ++ " of " ++ number cargo ++ "kT") ]
-            , if List.member Fuel kinds then
-                div [] [ text ("Fuel: " ++ number (has.fuel + sign * load.fuel) ++ " of " ++ number fuel ++ "mg") ]
+viewHold : State -> List (Html msg)
+viewHold { left, right, load } =
+    let
+        hold sign side =
+            case side.room of
+                Just { cargo } ->
+                    Pane.bar
+                        (List.map2 (\has loaded -> { has | amount = has.amount + sign * loaded.amount }) (Pane.cargoBars side.has) (Pane.cargoBars load))
+                        cargo
+                        (number (weight side.has + sign * weight load) ++ " of " ++ number cargo ++ "kT")
+                        []
 
-              else
-                text ""
-            ]
+                Nothing ->
+                    span [] []
+    in
+    if left.room == Nothing && right.room == Nothing then
+        []
 
-        Nothing ->
-            []
+    else
+        [ span [] [ text "Cargo Hold" ], hold 1 left, span [] [], span [] [], hold -1 right ]
 
 
 viewKind : Config msg -> State -> CargoKind -> List (Html msg)
-viewKind { change } state kind =
+viewKind { change } ({ from, left, right, load } as state) kind =
     let
-        now =
-            amountOf kind state.load
-
         { least, most } =
             limits kind state
 
-        side sign { name, has } =
+        side { name, has, room } =
             { name = name
-            , amount =
-                number (amountOf kind has + sign * now)
-                    ++ (if kind == Fuel then
-                            "mg"
+            , has = amountOf kind has
+            , room =
+                room
+                    |> Maybe.map
+                        (if kind == Fuel then
+                            .fuel
 
-                        else
-                            "kT"
-                       )
+                         else
+                            .cargo
+                        )
             }
     in
     Exchange.view (Set kind >> change)
         { name = Orders.cargoName kind
-        , color = Pane.mineralText kind
-        , left = side 1 state.left
-        , right = side -1 state.right
-        , now = now
+        , text = Pane.mineralText kind
+        , fill = Pane.mineralColor kind
+        , unit =
+            if kind == Fuel then
+                "mg"
+
+            else
+                "kT"
+        , showsRoom = kind == Fuel
+        , left = side left
+        , right =
+            case from of
+                -- Nobody knows the room of the fleet that gets it
+                PlanetGives _ ->
+                    side right |> (\one -> { one | room = Just (amountOf kind left.has) })
+
+                FleetGives _ ->
+                    side right
+        , now = amountOf kind load
         , least = least
         , most = most
         }
