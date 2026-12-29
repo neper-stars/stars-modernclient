@@ -2,13 +2,14 @@
 export function mapImage(page) {
   return page.locator("#map canvas").evaluate(async (canvas) => {
     const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-    // The canvas starts empty, with the size of any canvas
-    const pixel = () => canvas.getContext("2d").getImageData(0, 0, 1, 1).data[3];
-    while (pixel() === 0) await frame();
+    // The canvas starts empty. Then it has planets at least
+    const isEmpty = () => !canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data.some((value) => value > 0);
+    while (isEmpty()) await frame();
     let last = null;
     for (let same = 0; same < 5; ) {
       await frame();
-      const image = canvas.toDataURL();
+      // With the scanners and the minefields, that are under it
+      const image = canvas.toDataURL() + document.querySelector("#map [data-testid=ground]").outerHTML;
       same = image === last ? same + 1 : 0;
       last = image;
     }
@@ -18,13 +19,13 @@ export function mapImage(page) {
   });
 }
 
-// How many pixels of the map nearly have this color.
+// How many pixels of the map nearly have this color. Without the scanners and the minefields, that are under it.
 export function colorsOf(canvas, wanted) {
   return canvas.evaluate((element, [red, green, blue]) => {
     const { data } = element.getContext("2d").getImageData(0, 0, element.width, element.height);
     let count = 0;
     for (let i = 0; i < data.length; i += 4) {
-      if (Math.abs(data[i] - red) + Math.abs(data[i + 1] - green) + Math.abs(data[i + 2] - blue) < 30) count++;
+      if (data[i + 3] > 225 && Math.abs(data[i] - red) + Math.abs(data[i + 1] - green) + Math.abs(data[i + 2] - blue) < 30) count++;
     }
     return count;
   }, wanted);

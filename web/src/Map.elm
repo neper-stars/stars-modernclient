@@ -20,6 +20,7 @@ import Icon
 import Json.Decode as Decode exposing (Decoder)
 import Map.Circle as Circle exposing (Circle)
 import Map.Draw
+import Map.Ground
 import Map.Object as Object exposing (Object)
 import Map.Viewport as Viewport exposing (Place, Size, Viewport)
 import Process
@@ -1331,11 +1332,15 @@ viewCanvas settings size drawn object receiver waypoint turn =
     let
         larger =
             { width = size.width + 2 * margin, height = size.height + 2 * margin }
+
+        viewport =
+            Viewport.moveBy margin margin drawn
     in
     div [ class "absolute", style "top" (px -margin), style "left" (px -margin) ]
-        [ Canvas.toHtml ( round larger.width, round larger.height )
-            []
-            (Map.Draw.draw settings larger (Viewport.moveBy margin margin drawn) { selected = object, commanded = receiver, waypoint = waypoint } turn)
+        [ Map.Ground.view larger viewport object turn
+        , Canvas.toHtml ( round larger.width, round larger.height )
+            [ class "relative" ]
+            (Map.Draw.draw settings larger viewport { selected = object, commanded = receiver, waypoint = waypoint } turn)
         ]
 
 

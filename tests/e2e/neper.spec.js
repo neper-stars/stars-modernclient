@@ -150,6 +150,38 @@ test("each planet and fleet named in a message leads to itself", async ({ page, 
   }
 });
 
+test("a minefield is made of dots, that show what is under it", async ({ page, baseURL }) => {
+  const game = JSON.parse(turn);
+  const other = game.players.map(({ id }) => id).find((id) => id !== game.player);
+  const field = (x, y, number, type, changes = {}) => ({ x, y, number, type, owner: game.player, radius: 60, technology: "Mine Dispenser 50", mines: 3600, decay: 10, canDetonate: false, detonating: false, ...changes });
+  const minefields = [
+    field(1200, 1200, 1, "Standard"),
+    field(1260, 1200, 2, "Standard"),
+    field(1200, 1260, 3, "Heavy"),
+    field(1260, 1260, 4, "Speed Bump", { owner: other }),
+    field(1330, 1200, 5, "Standard", { detonating: true }),
+  ];
+  const scanners = [{ x: 1200, y: 1200, range: 150, penetrating: 75 }];
+  await page.route(answer, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...game, planets: [], fleets: [], packets: [], salvages: [], wormholes: [], traders: [], scanners, minefields }) }));
+  const client = await astrum(page, baseURL, `() => ({ token: "any" })`);
+  const map = client.locator("#map[data-scale]");
+  await map.waitFor();
+  const ground = client.getByTestId("ground");
+  // The two scanners' areas, then the fields
+  await expect(ground.locator("circle")).toHaveCount(2 + 5);
+  // The fields of the same kind and color share a pattern
+  await expect(ground.locator("pattern")).toHaveCount(4);
+  const fills = () => ground.locator("pattern").evaluateAll((all) => all.map((one) => one.getAttribute("fill")));
+  expect(await fills()).toEqual(["#6464ff", "#6464ff", "#ff0000", "#ff00ff"]);
+
+  // The selected one is cyan
+  const [scale, left, top] = await Promise.all(["scale", "x", "y"].map(async (name) => Number(await map.getAttribute(`data-${name}`))));
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/mines-${test.info().project.name}.png` });
+  await map.click({ position: { x: left + 1200 * scale, y: top - 1260 * scale } });
+  await expect.poll(fills).toContain("#00ffff");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/mines-selected-${test.info().project.name}.png` });
+});
+
 test("a wormhole is a whirl, with a line to its other end, and a trader is an arrow", async ({ page, baseURL }) => {
   const with_ = (changes) => JSON.stringify({ ...JSON.parse(turn), planets: [], fleets: [], minefields: [], packets: [], salvages: [], scanners: [], ...changes });
   const wormhole = (x, y, number, destination) => ({ x, y, owner: 0, number, destination });

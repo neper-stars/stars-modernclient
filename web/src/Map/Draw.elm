@@ -1,6 +1,6 @@
 module Map.Draw exposing (draw, populationRadius, valueRadius)
 
-{-| The image of the map. Colors and shapes follow the original game and craig-stars
+{-| The image of the map, over its ground (`Map.Ground`). Colors and shapes follow the original game and craig-stars
 (scanner/canvas/{draw,colors}.ts, see THIRD\_PARTY.md).
 -}
 
@@ -49,15 +49,6 @@ draw settings size viewport ({ selected } as marked) turn =
             in
             x > -margin && y > -margin && x < size.width + margin && y < size.height + margin
 
-        circle radius point =
-            Canvas.circle (project point) radius
-
-        area style radius items =
-            items
-                |> List.filter (\item -> radius item > 0 && visible (toFloat (radius item) * viewport.scale) item.position)
-                |> List.map (\item -> circle (toFloat (radius item) * viewport.scale) item.position)
-                |> Canvas.shapes style
-
         planets =
             List.filter (\planet -> visible 80 planet.position) turn.planets
 
@@ -92,11 +83,6 @@ draw settings size viewport ({ selected } as marked) turn =
         relation =
             Turn.relation turn
 
-        minefields color wanted =
-            turn.minefields
-                |> List.filter (\{ owner } -> List.member (relation owner) wanted)
-                |> area [ fill color, alpha 0.35 ] .radius
-
         flying color wanted =
             inSpace
                 |> List.filter (\{ owner } -> List.member (relation owner) wanted)
@@ -118,14 +104,8 @@ draw settings size viewport ({ selected } as marked) turn =
                 |> Canvas.shapes style
     in
     List.concat
-        [ -- Whole pixels, or the last ones keep something of the previous image
-          [ Canvas.shapes [ fill Color.black ] [ Canvas.rect ( 0, 0 ) (toFloat (ceiling size.width)) (toFloat (ceiling size.height)) ]
-          , area [ fill (Color.rgb255 60 0 0) ] .range turn.scanners
-          , area [ fill (Color.rgb255 56 56 0) ] .penetrating turn.scanners
-          , minefields (Color.rgb255 60 60 255) [ Self ]
-          , minefields Color.yellow [ Friend ]
-          , minefields red [ Neutral, Enemy ]
-          ]
+        [ -- The ground is seen through it. Whole pixels, or the last ones keep something of the previous image
+          [ Canvas.clear ( 0, 0 ) (toFloat (ceiling size.width)) (toFloat (ceiling size.height)) ]
         , if settings.routes then
             [ Canvas.shapes [ stroke (Color.rgb255 60 60 255) ] (List.filterMap (route project) turn.fleets) ]
 
