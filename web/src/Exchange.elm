@@ -6,7 +6,7 @@ drag in the gauges, from nothing on the left to all that fits on the right (Draw
 
 import Format exposing (number)
 import Html exposing (Attribute, Html, button, div, span, text)
-import Html.Attributes exposing (attribute, class, disabled, type_)
+import Html.Attributes exposing (attribute, class, disabled, title, type_)
 import Html.Events exposing (on)
 import Json.Decode as Decode
 import Pane
@@ -70,10 +70,14 @@ view set line =
                 , class "btn btn-sm px-2"
                 , disabled useless
                 , attribute "aria-label" (label ++ " " ++ name)
+                , title "Shift-click: 10, Ctrl-click: 100"
+
+                -- Command is the Ctrl of a Mac, where Ctrl makes a right click
                 , on "click"
-                    (Decode.map2 (\shift ctrl -> set (now + sign * step shift ctrl))
+                    (Decode.map3 (\shift ctrl meta -> set (now + sign * step shift (ctrl || meta)))
                         (Decode.field "shiftKey" Decode.bool)
                         (Decode.field "ctrlKey" Decode.bool)
+                        (Decode.field "metaKey" Decode.bool)
                     )
                 ]
                 [ text label ]

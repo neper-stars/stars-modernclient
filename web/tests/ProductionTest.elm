@@ -54,7 +54,24 @@ factory =
 suite : Test
 suite =
     describe "Production queue"
-        [ test "a product goes after the selected line, then grows" <|
+        [ test "Shift is for 10, Ctrl for 100, and both for as many as possible" <|
+            \() ->
+                let
+                    with shift ctrl =
+                        With { shift = shift, ctrl = ctrl }
+                in
+                [ [ with True False (AddThis ship) ]
+                , [ with False True (AddThis ship) ]
+                , [ with True True (AddThis ship) ]
+                , [ with True True (AddThis factory) ]
+                , [ with False True (AddThis ship), with True False Remove ]
+                , [ with False True (AddThis ship), with True False (RemoveThis 1), Remove ]
+                , [ with False True (AddThis ship), with True True Remove ]
+                , [ SetAmount 1000, with False False (AddThis ship), with False True Remove ]
+                ]
+                    |> List.map (\msgs -> play msgs (start [] 0) |> Tuple.first)
+                    |> Expect.equal [ [ ships 10 ], [ ships 100 ], [ ships 1020 ], [ factories 15 ], [ ships 90 ], [ ships 89 ], [], [ ships 900 ] ]
+        , test "a product goes after the selected line, then grows" <|
             \() ->
                 start [ factories 5, factories 1 ] 1
                     |> play [ AddThis ship, Add, SetAmount 10, Add ]

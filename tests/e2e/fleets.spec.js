@@ -114,7 +114,9 @@ test("fleets are merged, split and renamed", async ({ page }) => {
   // All the ships go to the other fleet: it receives the orders then
   await tile("Other Fleets Here").getByRole("combobox").selectOption("Santa Maria #19");
   await tile("Other Fleets Here").getByRole("button", { name: "Merge" }).click();
-  await dialog.getByRole("slider", { name: /^Santa Maria of/ }).last().fill("4");
+  // Shift moves 10 ships, or all there are
+  await dialog.getByRole("button", { name: "-> Santa Maria" }).click({ modifiers: ["Shift"] });
+  await expect(dialog.getByRole("slider", { name: /^Santa Maria of/ }).last()).toHaveValue("4");
   await dialog.getByRole("button", { name: "OK" }).click();
   await expect(tile("Other Fleets Here").getByRole("option", { name: "Colonizers" })).toHaveCount(0);
   await expect(title).not.toHaveText("Colonizers");

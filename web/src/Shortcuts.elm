@@ -52,6 +52,7 @@ shortcuts =
     , ( [ "Home", "End" ], "First, last message" )
     , ( [ "Enter" ], "Go to what the message is about" )
     , ( [ "q" ], "Production of the planet" )
+    , ( [ "Shift", "Ctrl" ], "With a click that adds, removes or moves one thing: 10, 100, and more with both" )
     , ( [ "r" ], "Rename the fleet" )
     , ( [ ",", "." ], "Warp speed of the fleet to the waypoint: one less, one more" )
     , ( [ "Delete", "Backspace" ], "Delete the selected waypoint, or the selected circle" )

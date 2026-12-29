@@ -88,6 +88,33 @@ test("production: nothing is ordered before OK", async ({ page }) => {
   await expect(pane.getByText("--- Queue is Empty ---")).toHaveCount(0);
 });
 
+test("production: Shift is for 10, Ctrl for 100", async ({ page }) => {
+  await page.goto("/");
+  await open(page);
+  await page.getByRole("region", { name: "Command pane" }).getByRole("button", { name: "Change" }).click();
+  const dialog = page.getByRole("dialog");
+  const queue = dialog.getByRole("list", { name: "Production Queue" });
+  const [add, remove] = ["Add ->", "<- Remove"].map((name) => dialog.getByRole("button", { name }));
+  const mines = dialog.getByRole("list", { name: "Products" }).getByRole("button", { name: "Mines (Auto Build)" });
+  const has = (count) => expect(queue.getByRole("button").nth(1)).toContainText(new RegExp(`^${count} Mines \\(Auto\\)`));
+  await dialog.getByRole("button", { name: "Clear" }).click();
+  await mines.click();
+  await add.click();
+  await has(1);
+  await add.click({ modifiers: ["Shift"] });
+  await has(11);
+  await add.click({ modifiers: ["Control"] });
+  await has(111);
+  await mines.dblclick({ modifiers: ["Shift"] });
+  await has(121);
+  await remove.click({ modifiers: ["Control"] });
+  await has(21);
+  await queue.getByRole("button").nth(1).dblclick({ modifiers: ["Shift"] });
+  await has(11);
+  await remove.click({ modifiers: ["Control", "Shift"] });
+  await expect(queue.getByRole("button")).toHaveCount(1);
+});
+
 test("production: the dialog keeps its height", async ({ page }) => {
   await page.goto("/");
   await open(page);

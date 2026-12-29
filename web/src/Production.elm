@@ -7,8 +7,9 @@ import Dialog
 import Diamond
 import Format exposing (number)
 import Html exposing (Html, button, dd, div, dl, dt, h3, input, label, li, p, span, text, ul)
-import Html.Attributes exposing (attribute, checked, class, classList, disabled, type_)
-import Html.Events exposing (onCheck, onClick, onDoubleClick)
+import Html.Attributes exposing (attribute, checked, class, classList, disabled, title, type_)
+import Html.Events exposing (on, onCheck, onClick)
+import Json.Decode as Decode
 import Order exposing (Order)
 import Pane
 import Templates exposing (Template)
@@ -78,6 +79,7 @@ type Msg
     | Clear
     | SetLeftovers Bool
     | Apply Template
+    | With { shift : Bool, ctrl : Bool } Msg
 
 
 {-| `products` are what the planet can build.
@@ -120,6 +122,43 @@ update products msg state =
 
         Apply template ->
             apply products template state
+
+        With keys one ->
+            let
+                after =
+                    update products one { state | amount = amountWith keys state.amount }
+            in
+            { after | amount = state.amount }
+
+
+{-| As in the original: 10 with Shift, 100 with Ctrl, and as many as possible with both. Without any, what the buttons say.
+-}
+amountWith : { shift : Bool, ctrl : Bool } -> Int -> Int
+amountWith { shift, ctrl } chosen =
+    case ( shift, ctrl ) of
+        ( True, True ) ->
+            1020
+
+        ( False, True ) ->
+            100
+
+        ( True, False ) ->
+            10
+
+        ( False, False ) ->
+            chosen
+
+
+{-| A click or a double click, with the keys that are down. Command is the Ctrl of a Mac, where Ctrl makes a right click.
+-}
+onWith : String -> (Msg -> msg) -> Msg -> Html.Attribute msg
+onWith event change msg =
+    on event
+        (Decode.map3 (\shift ctrl meta -> change (With { shift = shift, ctrl = ctrl || meta } msg))
+            (Decode.field "shiftKey" Decode.bool)
+            (Decode.field "ctrlKey" Decode.bool)
+            (Decode.field "metaKey" Decode.bool)
+        )
 
 
 {-| The automatic orders of the template take the place of those of the queue, after the rest. A race may not build some of them.
@@ -416,7 +455,18 @@ neighbour name action =
 
 command : Config msg -> String -> Bool -> Msg -> Html msg
 command { change } name useless msg =
-    button [ type_ "button", class "btn btn-sm px-1", disabled useless, onClick (change msg) ] [ text name ]
+    button
+        [ type_ "button"
+        , class "btn btn-sm px-1"
+        , disabled useless
+        , if msg == Add || msg == Remove then
+            title "Shift-click: 10, Ctrl-click: 100"
+
+          else
+            class ""
+        , onWith "click" change msg
+        ]
+        [ text name ]
 
 
 viewAmount : Config msg -> Int -> Int -> Html msg
@@ -464,7 +514,7 @@ viewProduct { change } selected buildable =
             ( buildable.product, buildable.auto )
     in
     choice (selected == Just buildable)
-        [ onClick (change (SelectProduct product)), onDoubleClick (change (AddThis product)) ]
+        [ onClick (change (SelectProduct product)), onWith "dblclick" change (AddThis product) ]
         [ text
             (buildable.name
                 ++ (if buildable.auto then
@@ -487,7 +537,7 @@ viewLine { change } economy state index ( item, forecast ) =
             Format.production { name = Turn.nameIn economy item, auto = item.auto, count = item.count }
     in
     choice chosen
-        [ onClick (change (SelectLine (index + 1))), onDoubleClick (change (RemoveThis (index + 1))) ]
+        [ onClick (change (SelectLine (index + 1))), onWith "dblclick" change (RemoveThis (index + 1)) ]
         [ span
             [ class
                 (case ( chosen, forecast ) of
